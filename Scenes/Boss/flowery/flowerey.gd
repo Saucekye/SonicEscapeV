@@ -400,11 +400,14 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 @export var word_blue_color: Color = Color(0.3, 0.7, 1.0)
 
 @export_subgroup("3. Heart: Ricochet Shots")
-# Attack 4, after the word walls: blue projectiles are fired at a WALL (the top, bottom or right edge of the
-# screen), bounce off it and fly at the heart (aimed at where the heart is at the moment of the bounce).
-# Every shot is faster than the one before. A dash does NOT break them: it pushes the heart back (like the
-# first lilypad landing) and the projectile flies off to the back. Touching one without a dash hurts.
-# The attack is over once every shot has been deflected or has left the screen.
+# Attack 4, after the word walls: blue projectiles come in from the RIGHT of the screen, fly at a WALL (only the top
+# or the bottom edge of the screen), bounce off it and then HOME straight into the heart: they keep steering at
+# the heart's current position until one of two things happens:
+#   - the shot hits the heart (the heart is hurt) -> it flies off the screen to the LEFT
+#   - the heart dashes into it -> it is deflected and flies off the screen to the RIGHT (the heart is pushed back,
+#     like the first lilypad landing)
+# Every shot is faster than the one before. A dash does NOT break them.
+# The attack is over once every shot has left the screen.
 @export var ricochet_enabled: bool = true
 @export var ricochet_texture: Texture2D # the projectile (it points to the right in the image)
 @export var ricochet_scale: Vector2 = Vector2.ONE
@@ -412,13 +415,12 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 @export var ricochet_color: Color = Color(0.3, 0.7, 1.0) # placeholder colour (used when there is no texture)
 @export var ricochet_bounce_sound: AudioStream # played when a shot hits the wall
 @export var ricochet_deflect_sound: AudioStream # played when the heart dashes into a shot
-@export var ricochet_wall_top: bool = true # the walls a shot may bounce off (at least one; none = top)
+@export var ricochet_wall_top: bool = true # the walls a shot may bounce off (top and/or bottom; none = top)
 @export var ricochet_wall_bottom: bool = true
-@export var ricochet_wall_right: bool = true
 @export_range(0.0, 1.0, 0.05) var ricochet_wall_x_min: float = 0.45 # where on the top/bottom wall a shot bounces (fractions of the screen width)
 @export_range(0.0, 1.0, 0.05) var ricochet_wall_x_max: float = 0.85
-@export_range(0.0, 1.0, 0.05) var ricochet_wall_y_min: float = 0.2 # where on the right wall a shot bounces (fractions of the screen height)
-@export_range(0.0, 1.0, 0.05) var ricochet_wall_y_max: float = 0.8
+@export_range(0.0, 1.0, 0.05) var ricochet_spawn_y_min: float = 0.2 # height at which a shot comes in from the right (fractions of the screen height)
+@export_range(0.0, 1.0, 0.05) var ricochet_spawn_y_max: float = 0.8
 @export var ricochet_start_delay: float = 1.0 # pause after the word walls, before the first shot
 @export var ricochet_count: int = 8
 @export var ricochet_first_interval: float = 1.6 # seconds from the first shot to the second
@@ -427,8 +429,10 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 @export var ricochet_start_speed: float = 380.0 # px/s of the first shot (before AND after the bounce)
 @export var ricochet_speed_gain: float = 1.12 # every shot is this much faster than the last
 @export var ricochet_max_speed: float = 1400.0
-@export var ricochet_flyoff_direction: Vector2 = Vector2(-1.0, -0.3) # where a deflected shot flies off to (to the back)
+@export var ricochet_flyoff_direction: Vector2 = Vector2.RIGHT # where a shot flies off to when the heart's dash deflects it
 @export var ricochet_flyoff_speed: float = 1600.0
+@export var ricochet_hit_flyoff_direction: Vector2 = Vector2.LEFT # where a shot flies off to after it hits the heart
+@export var ricochet_hit_flyoff_speed: float = 1600.0
 
 @export_subgroup("3. Heart: Rising Bullets")
 # Attack 5, after every ricochet shot is gone: rows of bullets start below the screen and rise. The bullets of a
@@ -514,11 +518,26 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 @export var finale_hit_sound: AudioStream # played when the character hits him
 @export var finale_push_texture: Texture2D # his look while he is shot off (empty = he keeps his clash look). Same facing as the clash art.
 @export var finale_push_scale: Vector2 = Vector2.ONE
-@export var finale_drift_time: float = 2.0 # seconds he takes to reach finale_stop_pos
+@export var finale_drift_time: float = 5.0 # seconds he drifts for before he stops at finale_stop_pos (the centre by default)
 @export var finale_stop_pos: Vector2 = Vector2(0.5, 0.5) # where he ends up (fractions of the screen width and height)
 @export var finale_left_behind_time: float = 1.6 # how long the character takes to fall off the left edge
 @export var finale_speed_lines: bool = true
 @export var finale_line_color: Color = Color(1.0, 1.0, 1.0, 0.5)
+
+@export_subgroup("4. Finale: Video & White Fade")
+# The video is added to the scene when the knockback starts: it is loaded and PAUSED on its first frame, parked off
+# the right edge of the screen (no separate picture needed). During the LAST finale_video_slide_time seconds of his
+# drift (the one where he slows down) that first frame slides in from the right, slowing down together with him, and
+# the speed lines fade out over the same time. It lands exactly when he stops in the centre, covering the whole
+# background (he stays in front of it). Then the video starts playing, and the screen fades to white during the
+# LAST finale_white_fade_time seconds of the video (needs finale_video_length, see below).
+# Godot only plays Ogg Theora video (.ogv), not .mp4: convert it first and drop the .ogv here.
+@export var finale_video: VideoStream # the animation (a .ogv file); empty = no video, it goes straight to the white fade
+@export var finale_video_length: float = 0.0 # length of the video in seconds. TYPE IT IN: Godot can't read it from .ogv files. Needed to start the white fade in the last moments of the video (0 = the fade starts only after the video has ended)
+@export var finale_video_slide_time: float = 2.0 # the first frame slides in during the last this-many seconds of finale_drift_time (not longer than the drift itself)
+@export var finale_video_start_delay: float = 0.0 # pause between the video covering the screen and it starting to play
+@export var finale_video_volume_db: float = 0.0
+@export var finale_white_fade_time: float = 0.25 # the fade to white takes this long and ends together with the video (the last 0.25 s)
 
 @export_group("Phase 2")
 # =====================================================================
@@ -628,6 +647,9 @@ var _shake_zoom: float = 1.0 # current clash zoom (the shake is scaled by it)
 var _zoom_saved: Array = [] # one entry per zoomed node: [node, position before the zoom, scale before the zoom]
 var _speed_lines_on: bool = false
 var _lines_timer: float = 0.0
+var _lines_strength: float = 1.0 # 1 = full speed lines, 0 = none (faded out while the video slides in)
+var _finale_video: VideoStreamPlayer # the finale video: paused on its first frame, off screen, until it slides in
+var _finale_video_ready: bool = false # true once the first frame has been decoded and the video is paused
 
 # One list per phase. Phase 2 has no attacks yet: add them to the second list when they exist.
 var attack_pools: Array = [
@@ -744,7 +766,9 @@ class HeartBullet extends Node2D:
 			draw_line(Vector2.ZERO, Vector2(hit_size.x * 0.5, 0.0), Color.WHITE, 2.0) # shows the spin
 
 
-# A blue projectile that first flies at a wall, bounces off it and then flies at the heart.
+# A blue projectile that first flies at a wall (top or bottom of the screen), bounces off it and then HOMES
+# straight into the heart: every frame it steers at the heart's current position, until fly_off() is called
+# (the heart was hit -> it leaves to the left, or the heart dashed into it -> it leaves to the right).
 # A dash does not break it: the hazard check calls fly_off() on it and pushes the heart back.
 class HeartRicochet extends Node2D:
 	signal bounced # emitted when it hits the wall
@@ -758,7 +782,7 @@ class HeartRicochet extends Node2D:
 	var velocity: Vector2 = Vector2.ZERO
 	var wall_point: Vector2 = Vector2.ZERO # a point on the wall it flies at
 	var wall_normal: Vector2 = Vector2.DOWN # the wall's normal, pointing into the screen
-	var aim_at: Callable # returns where the heart is (called at the moment of the bounce)
+	var aim_at: Callable # returns where the heart is (called every frame once it is homing)
 	var bounced_off: bool = false
 	var flying_off: bool = false
 	var bounds: Rect2 = Rect2() # it is removed once it leaves this area
@@ -769,12 +793,25 @@ class HeartRicochet extends Node2D:
 		rotation = velocity.angle()
 
 	func _process(delta: float) -> void:
+		# After the bounce it homes straight into the heart until it is sent flying off
+		if bounced_off and not flying_off:
+			_steer_at_target()
 		position += velocity * delta
 		# It reaches the wall once it has crossed the wall's line
 		if not bounced_off and not flying_off and (position - wall_point).dot(wall_normal) <= 0.0:
 			_bounce()
 		if not bounds.has_point(position):
 			queue_free()
+
+	func _steer_at_target() -> void:
+		if not aim_at.is_valid():
+			return
+		var target: Vector2 = aim_at.call()
+		var dir := (target - position).normalized()
+		if dir == Vector2.ZERO:
+			return
+		velocity = dir * speed
+		rotation = velocity.angle()
 
 	func _bounce() -> void:
 		bounced_off = true
@@ -786,7 +823,7 @@ class HeartRicochet extends Node2D:
 		rotation = velocity.angle()
 		bounced.emit()
 
-	# Deflected by a dash: it stops being a hazard and flies off to the back.
+	# Sent flying (hit the heart, or deflected by a dash): it stops being a hazard and homing, and flies off.
 	func fly_off(direction: Vector2, fly_speed: float) -> void:
 		flying_off = true
 		deflects = false
@@ -1909,7 +1946,7 @@ func _on_phase_started(_new_phase: int) -> void:
 #   wipe_start_delay later the rectangles start covering the screen (it ends fully black)
 #   when voice 2 AND the wipe are both done: the heart fades in and the player controls it
 #   then                  the attacks (lilypads, bomb flowers, words, ricochet shots, rising bullets)
-#   then                  the finale (voice line, lunge, clash + timing meter, knockback). The fight stops there.
+#   then                  the finale (voice line, lunge, clash + timing meter, knockback, video, white). The fight stops there.
 # NOTE: _update_phase() is NOT called here, so phase 2 hasn't started yet. When you add the
 # next part, call _update_phase() once the transition is over.
 func _start_transition() -> void:
@@ -2777,7 +2814,7 @@ func _spawn_lilypad_pattern(spacing: float, x: float) -> HeartLilypad:
 #   attack 3  the word walls
 #   attack 4  the ricochet shots
 #   attack 5  the rising bullets
-#   finale    voice line, lunge, clash + timing meter, knockback (the fight stops there for now)
+#   finale    voice line, lunge, clash + timing meter, knockback, video, white (the fight stops there for now)
 # Each one starts once the one before it is completely over. Add the next part at the end of this list.
 func _run_bomb_attack() -> void:
 	await _bomb_flowers_sequence()
@@ -3065,9 +3102,9 @@ func _spawn_word_wall(index: int, x: float, lane_width: float) -> HeartWordWall:
 
 
 # ---------------- TRANSITION: RICOCHET SHOTS ----------------
-# Attack 4: blue projectiles, each one faster than the last. A shot flies at a wall (top, bottom or right edge
-# of the screen), bounces off it and then flies at the heart. A dash into a shot does not break it: the heart is
-# pushed back and the shot flies off to the back (see _deflect_ricochet). Touching one without a dash hurts.
+# Attack 4: blue projectiles, each one faster than the last. A shot comes in from the right of the screen, flies at
+# a wall (the top or the bottom edge), bounces off it and then homes straight into the heart until it either hits
+# the heart (it flies off to the left) or the heart dashes into it (it flies off to the right, see _deflect_ricochet).
 func _run_ricochet_attack() -> void:
 	if not ricochet_enabled:
 		return
@@ -3087,51 +3124,43 @@ func _run_ricochet_attack() -> void:
 		interval = maxf(interval * ricochet_interval_factor, ricochet_min_interval)
 		speed = minf(speed * ricochet_speed_gain, ricochet_max_speed)
 
-	# The attack is over once every shot has been deflected or has left the screen
+	# The attack is over once every shot has left the screen
 	while not get_tree().get_nodes_in_group("heart_ricochet").is_empty():
 		await get_tree().process_frame
 		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
 			return
 
 
-# One shot: it appears just outside the screen and flies at a randomly chosen wall.
+# One shot: it appears just outside the RIGHT edge of the screen and flies at the top or the bottom wall.
 func _spawn_ricochet(speed: float) -> void:
 	var rect := _screen_rect()
 
-	# The walls a shot may use: 0 = top, 1 = bottom, 2 = right edge
+	# The walls a shot may use: 0 = top, 1 = bottom
 	var walls: Array[int] = []
 	if ricochet_wall_top:
 		walls.append(0)
 	if ricochet_wall_bottom:
 		walls.append(1)
-	if ricochet_wall_right:
-		walls.append(2)
 	if walls.is_empty():
 		walls.append(0)
 	var wall: int = walls.pick_random()
 
 	var x_lo := rect.size.x * minf(ricochet_wall_x_min, ricochet_wall_x_max)
 	var x_hi := rect.size.x * maxf(ricochet_wall_x_min, ricochet_wall_x_max)
-	var y_lo := rect.size.y * minf(ricochet_wall_y_min, ricochet_wall_y_max)
-	var y_hi := rect.size.y * maxf(ricochet_wall_y_min, ricochet_wall_y_max)
+	var y_lo := rect.size.y * minf(ricochet_spawn_y_min, ricochet_spawn_y_max)
+	var y_hi := rect.size.y * maxf(ricochet_spawn_y_min, ricochet_spawn_y_max)
 
-	var spawn := Vector2.ZERO
-	var wall_pt := Vector2.ZERO
 	var normal := Vector2.DOWN # the wall's normal, pointing into the screen
-	match wall:
-		0: # top wall: from the right, up and left
-			normal = Vector2.DOWN
-			wall_pt = Vector2(randf_range(x_lo, x_hi), rect.position.y)
-			spawn = Vector2(rect.end.x + 60.0, randf_range(rect.size.y * 0.4, rect.size.y * 0.9))
-		1: # bottom wall: from the right, down and left
-			normal = Vector2.UP
-			wall_pt = Vector2(randf_range(x_lo, x_hi), rect.end.y)
-			spawn = Vector2(rect.end.x + 60.0, randf_range(rect.size.y * 0.1, rect.size.y * 0.6))
-		_: # right wall: from above or below, towards the right edge
-			normal = Vector2.LEFT
-			wall_pt = Vector2(rect.end.x, randf_range(y_lo, y_hi))
-			var from_top := randi() % 2 == 0
-			spawn = Vector2(randf_range(x_lo, x_hi), rect.position.y - 60.0 if from_top else rect.end.y + 60.0)
+	var wall_pt := Vector2.ZERO
+	if wall == 0: # top wall
+		normal = Vector2.DOWN
+		wall_pt = Vector2(randf_range(x_lo, x_hi), rect.position.y)
+	else: # bottom wall
+		normal = Vector2.UP
+		wall_pt = Vector2(randf_range(x_lo, x_hi), rect.end.y)
+
+	# Always comes in from the right
+	var spawn := Vector2(rect.end.x + 60.0, randf_range(y_lo, y_hi))
 
 	var r := HeartRicochet.new()
 	r.texture = ricochet_texture
@@ -3151,7 +3180,7 @@ func _spawn_ricochet(speed: float) -> void:
 	_heart_layer.move_child(r, _heart.get_index()) # behind the heart
 
 
-# A dash hit a ricochet shot: it flies off to the back and the heart is pushed back (like the first lilypad
+# A dash hit a ricochet shot: it flies off to the right and the heart is pushed back (like the first lilypad
 # landing, but never forward). No reward: the shot is not broken.
 func _deflect_ricochet(h: Node) -> void:
 	if h.has_method("fly_off"):
@@ -3244,6 +3273,10 @@ func _spawn_rise_row(index: int, y: float) -> HeartRiseRow:
 #   3) rings by how close the press was to the centre
 #   4) he is knocked away: he drifts for finale_drift_time seconds and stops at the centre of the screen, while
 #      the camera zooms back out to normal. Then the "camera" follows him while the character is left behind.
+#      Towards the end of the drift the video (paused on its first frame) slides in from the right like wind,
+#      slowing down with him, while the speed lines fade out.
+#   5) once he has stopped and the video covers the whole frame: it plays, and in its last moments the screen
+#      quickly fades to white.
 # The fight stops at the end (nothing follows yet).
 func _finale_alive() -> bool:
 	return is_inside_tree() and _heart != null and is_instance_valid(_heart)
@@ -3335,7 +3368,109 @@ func _run_finale() -> void:
 		clasher.visible = false
 	else:
 		clasher.queue_free()
-	# (nothing follows yet: the fight stops here, Flowery stays where he is with the lines rushing past)
+
+	# 5) he has stopped and the video covers the frame: it plays, then a quick fade to white
+	await _finale_video_and_white()
+	# (nothing follows yet: the fight stops here, on the white screen)
+
+
+# The video for the finale. It is added NOW (when the knockback starts), off the right edge of the screen, and
+# played for a moment so its first frame gets decoded, then paused on that frame (muted until it really plays).
+# This is why no separate picture of the first frame is needed. It sits at the very bottom of the heart's layer:
+# behind him, behind the speed lines (those are kept above it).
+func _prepare_finale_video() -> void:
+	_finale_video = null
+	_finale_video_ready = false
+	if finale_video == null:
+		return
+	var rect := _screen_rect()
+	var video := VideoStreamPlayer.new()
+	video.stream = finale_video
+	video.autoplay = false
+	video.loop = false
+	video.expand = true # stretched over the whole frame
+	video.volume_db = -80.0 # silent while it is only showing its first frame
+	video.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	video.size = rect.size
+	video.position = Vector2(rect.end.x, 0.0) # parked off screen to the right
+	_heart_layer.add_child(video)
+	_heart_layer.move_child(video, 0)
+	_finale_video = video
+
+	# A paused player that never ran shows nothing, so it runs for two frames (silently), then stops on the frame
+	video.play()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(video):
+		video.paused = true
+	_finale_video_ready = true
+
+
+# After the drift: the video (already covering the frame, paused on its first frame) plays, then white.
+# Layer order on the heart's layer: video (bottom), everything else (him), then the white on top.
+func _finale_video_and_white() -> void:
+	if not _finale_alive():
+		return
+	var rect := _screen_rect()
+	_speed_lines_on = false # the camera has stopped following him
+	_lines_strength = 0.0
+
+	# The white that fades in over everything (added now so it sits above him; the video is underneath)
+	var white := ColorRect.new()
+	white.color = Color.WHITE
+	white.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	white.position = rect.position
+	white.size = rect.size
+	white.modulate.a = 0.0
+	_heart_layer.add_child(white)
+	var white_tween: Tween = null
+
+	var video: VideoStreamPlayer = _finale_video if (_finale_video != null and is_instance_valid(_finale_video)) else null
+	if video != null:
+		# Make sure its first frame is ready (it normally has been for seconds by now)
+		while not _finale_video_ready:
+			await get_tree().process_frame
+			if not _finale_alive():
+				return
+		video.position = Vector2.ZERO # exactly covering the frame, whatever the slide left it at
+
+		if finale_video_start_delay > 0.0:
+			await get_tree().create_timer(finale_video_start_delay).timeout
+			if not _finale_alive() or not is_instance_valid(video):
+				return
+
+		# Now it plays for real, from the frame it was paused on
+		video.volume_db = finale_video_volume_db
+		video.paused = false
+		await get_tree().process_frame
+
+		# Length of the video: typed in, or asked from the stream (Theora can't report it, so this is usually 0)
+		var length := finale_video_length
+		if length <= 0.0 and is_instance_valid(video):
+			length = video.get_stream_length()
+		var fade := maxf(finale_white_fade_time, 0.01)
+
+		# is_playing() turns false when the video reaches its end
+		while _finale_alive() and is_instance_valid(video) and video.is_playing():
+			# The white fade starts so that it ends together with the video
+			if white_tween == null and length > 0.0 and video.get_stream_position() >= length - fade:
+				white_tween = _start_white_fade(white, fade)
+			await get_tree().process_frame
+		if not _finale_alive():
+			return
+
+	# No length known (or no video): the fade starts now, after the video
+	if white_tween == null:
+		white_tween = _start_white_fade(white, maxf(finale_white_fade_time, 0.01))
+	if white_tween.is_running():
+		await white_tween.finished
+
+
+func _start_white_fade(white: ColorRect, time: float) -> Tween:
+	var wt := white.create_tween()
+	wt.tween_property(white, "modulate:a", 1.0, time)
+	return wt
+
 
 # Flowery's visual in the finale: finale_boss_texture, or a copy of his normal sprite (its current frame).
 func _make_finale_boss() -> Sprite2D:
@@ -3510,7 +3645,8 @@ func _add_finale_boost(clasher: Node2D) -> void:
 
 # The hit lands: he is shot off and the "camera" follows him. He is thrown to finale_stop_pos (fast, slowing down)
 # while the zoom goes back to normal. The character stays where the hit was, so it slides off the left edge and
-# the speed lines rush past.
+# the speed lines rush past. In the last finale_video_slide_time seconds of the drift the video's first frame slides
+# in from the right with the same slowing-down motion, and the speed lines fade out, so it lands as he stops.
 func _finale_shoot_off(boss: Sprite2D, clasher: Node2D) -> void:
 	var rect := _screen_rect()
 	var z := maxf(_shake_zoom, 0.01)
@@ -3533,13 +3669,26 @@ func _finale_shoot_off(boss: Sprite2D, clasher: Node2D) -> void:
 	_zoom_saved = []
 
 	_speed_lines_on = finale_speed_lines
+	_lines_strength = 1.0
 	var stop := Vector2(rect.size.x * finale_stop_pos.x, rect.size.y * finale_stop_pos.y)
 	var zoom_out := maxf(finale_zoom_out_time, 0.01)
 	var needs_scale := not is_equal_approx(z, 1.0) or finale_push_texture != null
+	var drift := maxf(finale_drift_time, 0.01)
+
+	# The video: parked off screen right, paused on its first frame (see _prepare_finale_video). It slides in
+	# during the LAST part of the drift with the same ease-out as him, so both slow down and stop together.
+	_prepare_finale_video() # runs on its own
+	if _finale_video != null:
+		var slide := minf(maxf(finale_video_slide_time, 0.01), drift)
+		var st := _finale_video.create_tween().set_parallel(true)
+		st.tween_property(_finale_video, "position:x", 0.0, slide) \
+			.set_delay(drift - slide).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		# The speed lines fade out over the same stretch
+		st.tween_property(self, "_lines_strength", 0.0, slide).set_delay(drift - slide)
 
 	# Him: thrown fast, slowing down until he stops
 	var tw := boss.create_tween().set_parallel(true)
-	tw.tween_property(boss, "position", stop, maxf(finale_drift_time, 0.01)) \
+	tw.tween_property(boss, "position", stop, drift) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if needs_scale:
 		tw.tween_property(boss, "scale", boss_end_scale, zoom_out) \
@@ -3685,6 +3834,7 @@ func _finale_timing_meter(center: Vector2) -> float:
 
 
 # Thin streaks that rush across the screen from the right: it looks like the camera is following Flowery.
+# They fade out (_lines_strength) while the video slides in, and they are drawn above the video but behind him.
 func _update_speed_lines(delta: float) -> void:
 	if not _speed_lines_on or _heart_layer == null or not is_instance_valid(_heart_layer):
 		return
@@ -3692,15 +3842,21 @@ func _update_speed_lines(delta: float) -> void:
 	if _lines_timer > 0.0:
 		return
 	_lines_timer = 0.03
+	if _lines_strength <= 0.01:
+		return
 	var rect := _screen_rect()
 	var line := ColorRect.new()
 	line.color = finale_line_color
-	line.color.a = finale_line_color.a * randf_range(0.4, 1.0)
+	line.color.a = finale_line_color.a * randf_range(0.4, 1.0) * _lines_strength
 	line.size = Vector2(randf_range(120.0, 380.0), randf_range(2.0, 5.0))
 	line.position = Vector2(rect.end.x + 20.0, randf_range(0.0, rect.size.y))
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_heart_layer.add_child(line)
-	_heart_layer.move_child(line, 0) # behind everything else on the layer
+	# Behind everything else on the layer, except the video (which is at the very bottom)
+	var line_index := 0
+	if _finale_video != null and is_instance_valid(_finale_video):
+		line_index = _finale_video.get_index() + 1
+	_heart_layer.move_child(line, line_index)
 	var tw := line.create_tween()
 	tw.tween_property(line, "position:x", -line.size.x - 20.0, randf_range(0.25, 0.5))
 	tw.tween_callback(line.queue_free)
@@ -3771,6 +3927,7 @@ func get_chain_speed_multiplier() -> float:
 #  - a dash (strong, or any dash if heart_weak_dash_attacks) breaks BLUE attacks and flies through them
 #    (except blue attacks that "deflect": the dash pushes the heart back and the attack flies off instead)
 #  - anything else that touches the heart hurts it (hurt_heart handles the invincibility)
+#  - a ricochet shot that hurts the heart stops homing and flies off to the left
 func _check_heart_hazards(pos: Vector2, ex: Vector2) -> void:
 	var half := ex * heart_hitbox_scale
 	var heart_rect := Rect2(pos - half, half * 2.0)
@@ -3789,6 +3946,8 @@ func _check_heart_hazards(pos: Vector2, ex: Vector2) -> void:
 				_break_hazard(h, r)
 		elif not (_dashing and heart_dash_invulnerable):
 			hurt_heart()
+			if h.has_method("fly_off") and h.is_in_group("heart_ricochet"):
+				h.fly_off(ricochet_hit_flyoff_direction, ricochet_hit_flyoff_speed)
 
 
 func _break_hazard(h: Node, r: Rect2) -> void:

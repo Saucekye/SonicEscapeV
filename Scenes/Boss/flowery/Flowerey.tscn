@@ -37,6 +37,7 @@
 [ext_resource type="Texture2D" uid="uid://bcs8cm38k6cr" path="res://Sprites/Boss/Flowery/download (1).png" id="28_opfg0"]
 [ext_resource type="AudioStream" uid="uid://cfwqh213xhgh2" path="res://Scenes/Boss/flowery/snd_closet_impact.ogg" id="29_nprdo"]
 [ext_resource type="Texture2D" uid="uid://dnrcwbnp356g" path="res://Sprites/Boss/Flowery/hurt/hurt_00.png" id="30_myojj"]
+[ext_resource type="VideoStream" uid="uid://j2trap1ktxy4" path="res://Scenes/Boss/flowery/finallyihatethisactually.ogv" id="31_f28l4"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_wlcxu"]
 shader = ExtResource("9_x4kqd")
@@ -921,6 +922,8 @@ ricochet_scale = Vector2(0.25, 0.25)
 ricochet_hit_size = Vector2(12, 12)
 ricochet_bounce_sound = ExtResource("13_5uxqj")
 ricochet_deflect_sound = ExtResource("20_8h5u5")
+ricochet_count = 4
+ricochet_max_speed = 800.0
 rise_bullet_texture = ExtResource("24_lh2mj")
 rise_blue_chance = 0.0
 rise_scroll_speed = 120.0
@@ -935,6 +938,8 @@ finale_meter_size = Vector2(250, 48)
 finale_press_sound = ExtResource("29_nprdo")
 finale_hit_sound = ExtResource("12_8h5u5")
 finale_push_texture = ExtResource("30_myojj")
+finale_video = ExtResource("31_f28l4")
+finale_video_length = 7.0
 skip_intro = true
 
 [node name="TextureRect" type="ColorRect" parent="." unique_id=1711039593]
