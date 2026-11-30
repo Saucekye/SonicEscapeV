@@ -21,13 +21,13 @@ point_count = 4
 
 [sub_resource type="Curve2D" id="Curve2D_2hlsv"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, -131.36853, -10.046509, -180.67682, -45.91686, 180.67682, 45.91686, 94.14746, 14.065186, -305.50342, -53.67531, 305.50342, 53.67531, 458.69458, 730.3815, 0, 0, 0, 0, 761.93677, 768.5582)
+"points": PackedVector2Array(0, 0, 0, 0, -131.36853, -10.046509, -129.00525, -12.16058, 129.00525, 12.16058, 27.368408, -11.051147, -270.89948, -28.066849, 270.89948, 28.066849, 255.07373, 752.48376, 0, 0, 0, 0, 552.84204, 760.521)
 }
 point_count = 4
 
 [sub_resource type="Curve2D" id="Curve2D_uociw"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, -71, -34, 0, 0, 0, 0, 218, -29, 0, 0, 0, 0, 1142, 486)
+"points": PackedVector2Array(0, 0, 0, 0, 114, 144, 0, 0, 0, 0, 434, 208, 0, 0, 0, 0, 1010, 592)
 }
 point_count = 3
 
@@ -50,7 +50,7 @@ position = Vector2(20177.996, 2408.4077)
 position = Vector2(20167.996, 1970.4077)
 
 [node name="Ring Strand7" parent="Rings" unique_id=1879927781 instance=ExtResource("1_8o7s3")]
-position = Vector2(20726.996, 1244.4077)
+position = Vector2(20736.996, 1270.4077)
 
 [node name="Ring Strand" parent="Rings" unique_id=1483134834 instance=ExtResource("1_8o7s3")]
 position = Vector2(22044.996, 1883.4077)
@@ -81,7 +81,7 @@ scale = Vector2(0.91346157, 0.9953704)
 curve = SubResource("Curve2D_2hlsv")
 
 [node name="Path2D" parent="Rails" unique_id=1557074746 instance=ExtResource("2_wlxpq")]
-position = Vector2(20725.996, 1374.4077)
+position = Vector2(20717.996, 1206.4077)
 curve = SubResource("Curve2D_uociw")
 
 [node name="Level" type="Node2D" parent="." unique_id=437059084]

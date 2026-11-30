@@ -22,27 +22,30 @@ script = ExtResource("2_dql84")
 [node name="Springs" type="Node2D" parent="." unique_id=1417684018]
 
 [node name="Node2D" parent="Springs" unique_id=571172564 instance=ExtResource("3_xtbhr")]
-position = Vector2(1007, 52)
-show_arc = true
+position = Vector2(1004, 52)
+rotation = 0.0016145501
+spring_velocity = Vector2(0, -1400)
 
 [node name="Node2D2" parent="Springs" unique_id=512445776 instance=ExtResource("3_xtbhr")]
-position = Vector2(949, 52)
+position = Vector2(942, 52)
+spring_velocity = Vector2(0, -1400)
 
 [node name="Node2D3" parent="Springs" unique_id=1850575231 instance=ExtResource("3_xtbhr")]
-position = Vector2(890, 52)
+position = Vector2(880, 52)
+spring_velocity = Vector2(0, -1400)
 
 [node name="Node2D4" parent="Springs" unique_id=543268096 instance=ExtResource("3_xtbhr")]
 position = Vector2(819, -332)
-show_arc = true
+spring_velocity = Vector2(0, -1400)
 
 [node name="Node2D5" parent="Springs" unique_id=1659442374 instance=ExtResource("3_xtbhr")]
 position = Vector2(759, -332)
+spring_velocity = Vector2(0, -1400)
 
 [node name="Node2D6" parent="Springs" unique_id=804510728 instance=ExtResource("3_xtbhr")]
 position = Vector2(664, -678)
 spring_velocity = Vector2(0, -1100)
 gravityarc = 1100.0
-show_arc = true
 
 [node name="Node2D7" parent="Springs" unique_id=155884656 instance=ExtResource("3_xtbhr")]
 position = Vector2(605, -678)
@@ -51,13 +54,15 @@ gravityarc = 1100.0
 
 [node name="Node2D8" parent="Springs" unique_id=1007492222 instance=ExtResource("3_xtbhr")]
 position = Vector2(951, -870)
+spring_velocity = Vector2(0, -1400)
 
 [node name="Node2D9" parent="Springs" unique_id=513712640 instance=ExtResource("3_xtbhr")]
 position = Vector2(1009, -870)
-show_arc = true
+spring_velocity = Vector2(0, -1400)
 
 [node name="Node2D10" parent="Springs" unique_id=1949704970 instance=ExtResource("3_xtbhr")]
 position = Vector2(856, -1216)
+spring_velocity = Vector2(0, -1400)
 
 [node name="Node2D11" parent="Springs" unique_id=1350827345 instance=ExtResource("3_xtbhr")]
 position = Vector2(798, -1216)

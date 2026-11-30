@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" uid="uid://6hegb4jp74ty" path="res://Scenes/Obstacles/Enemies/enemy.tscn" id="1_ufeot"]
 [ext_resource type="PackedScene" uid="uid://krepg5q57tkh" path="res://Scenes/Obstacles/Enemies/enemyfly.tscn" id="2_j6iun"]
 [ext_resource type="PackedScene" uid="uid://budhiifw7reft" path="res://Scenes/Obstacles/Rings/Rings.tscn" id="3_j1kog"]
+[ext_resource type="PackedScene" uid="uid://b6pwlvi67j877" path="res://Scenes/Obstacles/Rings/ring_strand.tscn" id="4_j6iun"]
 [ext_resource type="PackedScene" uid="uid://c3senyyvaehpt" path="res://Scenes/Obstacles/Rail/Rail.tscn" id="4_o6yvv"]
 [ext_resource type="TileSet" uid="uid://mgepbxbl6ur7" path="res://Tileset/TestTilesBlue.tres" id="5_y4ssw"]
 [ext_resource type="Script" uid="uid://bg42bc20ofxy0" path="res://Scripts/UI/map.gd" id="6_gcfgi"]
@@ -10,7 +11,7 @@
 
 [sub_resource type="Curve2D" id="Curve2D_ufeot"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, -1.6000977, 18.560059, -207.05339, 1.6976509, 207.05339, -1.6976509, 454.3999, -77.43994, -175.84297, 2.2343292, 175.84297, -2.2343292, 822.3999, -173.43994, 0, 0, 0, 0, 1094.3999, -277.43994, 0, 0, 0, 0, 1230.3999, -285.43994)
+"points": PackedVector2Array(0, 0, 0, 0, -1.6000977, 18.560059, -207.05339, 1.6976509, 207.05339, -1.6976509, 478.3999, -37.43994, -175.84297, 2.2343292, 175.84297, -2.2343292, 862.3999, -141.43994, 0, 0, 0, 0, 1110.3999, -229.43994, 0, 0, 0, 0, 1230.3994, -281.6869)
 }
 point_count = 5
 
@@ -209,10 +210,26 @@ position = Vector2(8268.801, 253.43994)
 [node name="Ring56" parent="Rings" unique_id=1997492919 instance=ExtResource("3_j1kog")]
 position = Vector2(8345.6, 253.43994)
 
+[node name="Ring Strand" parent="Rings" unique_id=271297255 instance=ExtResource("4_j6iun")]
+position = Vector2(7704, 1406)
+
+[node name="Ring Strand2" parent="Rings" unique_id=1019265192 instance=ExtResource("4_j6iun")]
+position = Vector2(7703, 1344)
+
+[node name="Ring Strand3" parent="Rings" unique_id=433211075 instance=ExtResource("4_j6iun")]
+position = Vector2(7703, 1285)
+
+[node name="Ring Strand4" parent="Rings" unique_id=328477247 instance=ExtResource("4_j6iun")]
+position = Vector2(7552, 1406)
+
+[node name="Ring Strand5" parent="Rings" unique_id=257363812 instance=ExtResource("4_j6iun")]
+position = Vector2(7552, 1348)
+
 [node name="Rails" type="Node2D" parent="." unique_id=1792187236]
 
 [node name="Rail1" parent="Rails" unique_id=386877770 instance=ExtResource("4_o6yvv")]
-position = Vector2(5561.6, 1117.44)
+position = Vector2(5561.59, 1121.1642)
+scale = Vector2(0.9935065, 0.7993421)
 curve = SubResource("Curve2D_ufeot")
 
 [node name="Rail2" parent="Rails" unique_id=2041030979 instance=ExtResource("4_o6yvv")]
@@ -243,3 +260,6 @@ position = Vector2(3488, 1440)
 
 [node name="End" type="Marker2D" parent="." unique_id=1632696202]
 position = Vector2(9248, 57.599976)
+
+[node name="Ring Strand" parent="." unique_id=1468036805 instance=ExtResource("4_j6iun")]
+position = Vector2(7552, 1288)
