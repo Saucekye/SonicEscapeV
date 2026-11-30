@@ -239,6 +239,9 @@ position = Vector2(1274, 637)
 
 [node name="FloweryLyrics" parent="CanvasLayer" unique_id=1495710990 instance=ExtResource("15_kknbe")]
 position = Vector2(0, -600)
+ghost_grow_x = 0.4
+ghost_grow_y = 0.24
+pulse_interval = 0.15
 
 [node name="Node2D" type="Node2D" parent="." unique_id=1528303241]
 z_index = 1
@@ -265,16 +268,16 @@ texture = SubResource("AtlasTexture_wmdh2")
 
 [node name="Sun" type="Sprite2D" parent="RotatingPlant/Sky" unique_id=1418359861]
 material = SubResource("ShaderMaterial_pt2ef")
-position = Vector2(464.6056, 638.05316)
+position = Vector2(464.6056, 782.5959)
 scale = Vector2(0.56640375, 3.4931173)
 texture = SubResource("AtlasTexture_pt2ef")
 
 [node name="Clouds" type="TextureRect" parent="RotatingPlant/Sky/Sun" unique_id=146342316]
 material = SubResource("ShaderMaterial_jkcnm")
-offset_left = -802.18317
-offset_top = -172.61084
-offset_right = 288.3045
-offset_bottom = 39.936096
+offset_left = -800.3118
+offset_top = -212.80786
+offset_right = 290.17584
+offset_bottom = -0.2609253
 scale = Vector2(0.89807266, 0.8621682)
 texture = ExtResource("22_m0inr")
 expand_mode = 1
@@ -308,7 +311,7 @@ sheet = ExtResource("22_m0inr")
 shader = SubResource("Shader_jkcnm")
 top_y = 400.0
 step = 20.0
-repeats = 8.0
+repeats = 5.0
 strip_ids = Array[int]([1, 2, 3, 4, 5, 6])
 
 [connection signal="update_health_bar" from="Flowery" to="BossHPDisplay" method="_on_node_2d_update_health_bar"]

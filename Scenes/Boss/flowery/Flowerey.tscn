@@ -889,6 +889,7 @@ size = Vector2(37.499954, 46.25)
 [node name="Flowery" type="Node2D" unique_id=14096194]
 scale = Vector2(2.4, 2.4)
 script = ExtResource("1_rfw5f")
+max_health = 100
 chase_push_speed = 650.0
 jarona_voice_lines = Array[AudioStream]([ExtResource("2_24yww"), ExtResource("3_6my17"), ExtResource("4_op860"), ExtResource("5_x4kqd")])
 jarona2HitboxScene = ExtResource("6_24yww")

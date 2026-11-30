@@ -10,6 +10,25 @@ extends Node2D
 @export var font_size: int = 28
 @export var lyric_offset: float = 0.0 # seconds; raise if text feels late, lower if early
 
+@export_group("Chorus ghost pulse")
+@export var ghost_alpha: float = 0.45          # starting opacity of each ghost
+@export var ghost_duration: float = 0.6        # seconds for a ghost to grow and fade out
+@export var ghost_grow_x: float = 0.25         # extra horizontal scale at the end (0.25 = 125%)
+@export var ghost_grow_y: float = 0.0          # extra vertical scale (0 = ghosts stay exactly on the lyric line)
+@export var pulse_interval: float = 0.3        # seconds between ghosts
+@export var pulse_on_syllable: bool = true     # also spawn a ghost whenever a new syllable is sung
+@export var max_ghosts: int = 12
+
+@export_group("Lyric glow")
+@export var glow_color: Color = Color(1.0, 0.95, 0.6)  # halo color behind the lyrics
+@export var glow_size: int = 14                        # halo thickness in px
+@export var glow_alpha: float = 0.6                    # halo opacity
+@export var glow_pulse_speed: float = 6.0              # how fast the halo breathes (0 = steady)
+@export var glow_in_chorus_only: bool = true           # false = glow on every lyric line
+
+# Chorus time ranges: first "Flower Man, Flower Man" up to "Flowers", in both halves
+const CHORUS_RANGES := [[47.25, 72.0], [167.25, 192.0]]
+
 # [start_time, text]. "-" splits syllables. Times are the GML values (the -0.02 is applied in _process).
 const LINES := [
 	[0.0, ""],
@@ -65,6 +84,16 @@ var _line_first_note: Array[int] = []  # index in _note_time of each line's firs
 
 var _line := -1
 
+# Glow layer (drawn behind the main label)
+var _glow: RichTextLabel
+
+# Ghost pulse state
+var _ghost_pool: Array[RichTextLabel] = []   # free ghosts
+var _ghosts: Array = []                      # active: {node: RichTextLabel, age: float}
+var _pulse_timer := 0.0
+var _last_sung := 0
+var _last_sung_line := -1
+
 
 func _ready() -> void:
 	# Build the full note list
@@ -97,7 +126,9 @@ func _ready() -> void:
 		var vp := get_viewport().get_visible_rect().size
 		label.position = Vector2(0.0, vp.y - 120.0)
 		label.size = Vector2(vp.x, 90.0)
-		
+
+		_make_glow()
+
 	set_process(false)
 
 
@@ -125,6 +156,12 @@ func _parse() -> void:
 
 func start(from_time: float = 0.0) -> void:
 	_line = -1
+	_pulse_timer = 0.0
+	_last_sung = 0
+	_last_sung_line = -1
+	_clear_ghosts()
+	if _glow:
+		_glow.visible = false
 	if label:
 		label.text = ""
 	music.volume_db = 0.0
@@ -134,6 +171,9 @@ func start(from_time: float = 0.0) -> void:
 
 func stop(fade_time: float = 0.0) -> void:
 	set_process(false)
+	_clear_ghosts()
+	if _glow:
+		_glow.visible = false
 	if label:
 		label.text = ""
 	if fade_time > 0.0:
@@ -152,7 +192,22 @@ func song_time() -> float:
 		+ lyric_offset
 
 
-func _process(_delta: float) -> void:
+func _is_chorus_line(line: int) -> bool:
+	var s: float = LINES[line][0]
+	for r in CHORUS_RANGES:
+		if s >= r[0] - 0.01 and s < r[1]:
+			return true
+	return false
+
+
+func _markup(plain: String, cut: int) -> String:
+	return "[center][color=#%s]%s[/color]%s[/center]" % [
+		sung_color.to_html(false), plain.substr(0, cut), plain.substr(cut)]
+
+
+func _process(delta: float) -> void:
+	_update_ghosts(delta)
+
 	if not music.playing or label == null:
 		return
 	var t := song_time()
@@ -165,9 +220,14 @@ func _process(_delta: float) -> void:
 		return
 
 	var plain: String = _plain[_line]
+	var in_chorus := plain != "" and _is_chorus_line(_line)
+	var glow_active := plain != "" and (in_chorus or not glow_in_chorus_only)
 
 	if not highlight_syllables:
-		label.text = "[center]%s[/center]" % plain
+		var flat := "[center]%s[/center]" % plain
+		label.text = flat
+		_set_glow(flat, glow_active, t)
+		_chorus_pulse(delta, flat, in_chorus, false)
 		return
 
 	# Advance the syllable highlight inside the current line
@@ -178,5 +238,122 @@ func _process(_delta: float) -> void:
 		sung += 1
 
 	var cut: int = ends[sung - 1] if sung > 0 else 0
-	label.text = "[center][color=#%s]%s[/color]%s[/center]" % [
-		sung_color.to_html(false), plain.substr(0, cut), plain.substr(cut)]
+	var text := _markup(plain, cut)
+	label.text = text
+	_set_glow(text, glow_active, t)
+
+	# Detect a freshly sung syllable (only counts within the same line)
+	var new_syllable := false
+	if _last_sung_line == _line:
+		new_syllable = sung > _last_sung
+	_last_sung = sung
+	_last_sung_line = _line
+
+	_chorus_pulse(delta, text, in_chorus, new_syllable)
+
+
+# ------------------------------------------------------------------ lyric glow
+
+func _make_glow() -> void:
+	_glow = label.duplicate() as RichTextLabel
+	_glow.name = "LyricGlow"
+	_glow.visible = false
+	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Additive blending so the halo brightens what's behind it
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow.material = mat
+	# Thick, soft-colored outline = the halo
+	_glow.add_theme_color_override("font_outline_color", glow_color)
+	_glow.add_theme_constant_override("outline_size", glow_size)
+	var parent := label.get_parent()
+	parent.add_child(_glow)
+	parent.move_child(_glow, label.get_index())  # behind the main label
+
+
+func _set_glow(text: String, active: bool, t: float) -> void:
+	if _glow == null:
+		return
+	_glow.visible = active
+	if not active:
+		return
+	_glow.text = text
+	_glow.position = label.position
+	_glow.modulate.a = glow_alpha * (0.75 + 0.25 * sin(t * glow_pulse_speed))
+
+
+# ----------------------------------------------------------------- ghost pulse
+
+func _chorus_pulse(delta: float, text: String, in_chorus: bool, new_syllable: bool) -> void:
+	if not in_chorus:
+		_pulse_timer = 0.0
+		return
+
+	_pulse_timer -= delta
+	if _pulse_timer <= 0.0:
+		_pulse_timer = pulse_interval
+		_spawn_ghost(text)
+	elif pulse_on_syllable and new_syllable:
+		_spawn_ghost(text)
+
+
+func _spawn_ghost(text: String) -> void:
+	if _ghosts.size() >= max_ghosts:
+		return
+
+	var g: RichTextLabel
+	if _ghost_pool.size() > 0:
+		g = _ghost_pool.pop_back()
+	else:
+		g = label.duplicate() as RichTextLabel
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.get_parent().add_child(g)
+
+	# Always draw on top of the main label
+	var p := label.get_parent()
+	p.move_child(g, p.get_child_count() - 1)
+
+	g.text = text
+	g.position = label.position
+	g.size = label.size
+	g.scale = Vector2.ONE
+	_set_ghost_pivot(g)
+	g.modulate = Color(1, 1, 1, ghost_alpha)
+	g.visible = true
+	_ghosts.append({"node": g, "age": 0.0})
+
+
+# Pivot at the middle of the actual text line (not the middle of the label box),
+# so scaling never moves the ghost up or down relative to the real lyrics.
+func _set_ghost_pivot(g: RichTextLabel) -> void:
+	g.pivot_offset = Vector2(label.size.x * 0.5, label.get_content_height() * 0.5)
+
+
+func _update_ghosts(delta: float) -> void:
+	var i := _ghosts.size() - 1
+	while i >= 0:
+		var gh: Dictionary = _ghosts[i]
+		gh["age"] += delta
+		var k: float = clampf(gh["age"] / maxf(ghost_duration, 0.001), 0.0, 1.0)
+		var g: RichTextLabel = gh["node"]
+
+		if k >= 1.0:
+			g.visible = false
+			_ghost_pool.append(g)
+			_ghosts.remove_at(i)
+		else:
+			var e := 1.0 - pow(1.0 - k, 2.0)  # ease-out: fast at first, then settles
+			# Keep locked to the main label's position (same y level) every frame
+			g.position = label.position
+			_set_ghost_pivot(g)
+			g.scale = Vector2(1.0 + ghost_grow_x * e, 1.0 + ghost_grow_y * e)
+			g.modulate.a = ghost_alpha * (1.0 - k)
+		i -= 1
+
+
+func _clear_ghosts() -> void:
+	for gh in _ghosts:
+		var g: RichTextLabel = gh["node"]
+		g.visible = false
+		_ghost_pool.append(g)
+	_ghosts.clear()
