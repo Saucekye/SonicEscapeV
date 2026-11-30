@@ -106,6 +106,10 @@ static func _add_water(layer: TileMapLayer, used: Rect2i) -> void:
 	water.z_index = 90
 	water.z_as_relative = false
 	layer.add_child(water)
+	var front := Node.new()
+	front.set_script(preload("res://Scripts/Level/front_of_water.gd"))
+	front.water = water
+	water.add_child(front)
 	var m := water.material as ShaderMaterial
 	if m:
 		m.set_shader_parameter("surface_px", 0.0)    # the floor line is already drawn

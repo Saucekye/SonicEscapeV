@@ -189,6 +189,7 @@ var direction = 0               ## Current horizontal input: -1, 0, or 1
 var just_wall_jumped = false    ## Prevents double-triggering wall jump logic
 var has_jumped = false          ## Prevents coyote jump after a real jump
 var hanging_on_wall : bool = false
+var wall_roll_out := 0.0   # set rolling down a wall, which way and how much you roll out on landing
 
 # Preloaded Scenes
 var smoke = preload("res://Scenes/Effect/Smoke Attack.tscn")          ## Air dash / burst smoke
@@ -308,6 +309,9 @@ func _on_launch_finished():
 	print("Spring path finished! Movement restored.")
 
 func _physics_process(delta):
+	if is_player and not is_player_dead and global_position.y > Test.pit_y:
+		_fell_in_pit()
+		return
 	_ld_carry = maxf(_ld_carry - delta, 0.0)
 	if _light_dash(delta):
 		return
@@ -331,8 +335,14 @@ func _physics_process(delta):
 		flying = false
 		fall_gravity = default
 		has_jumped = false
-		if not inp_pressed("crouch"):
+		if not inp_pressed("crouch") and not inp_pressed("ui_down"):
 			ball = false
+		if wall_roll_out != 0.0 and ball:
+			# Rolled down a wall: the fall carries on as a roll along the floor
+			motion.x = wall_roll_out * absf(motion.y)
+			direction = signf(wall_roll_out)
+			sprite.flip_h = direction < 0
+		wall_roll_out = 0.0
 	
 	# Reset has_jumped on fresh landing (allows coyote jump on next edge)
 	if is_grounded and not prev_grounded:
@@ -393,8 +403,8 @@ func _physics_process(delta):
 	if _insta_spin_left > 0.0:
 		var turn := minf(_insta_spin_left, INSTA_SPIN_SPEED * get_physics_process_delta_time())
 		_insta_spin_left -= turn
-		_insta_spin += turn
-		if _insta_spin_left <= 0.0 or is_on_floor() or grinding or is_player_dead:
+		_insta_spin = fmod(_insta_spin + turn, TAU)
+		if _insta_spin_left <= 0.0 or is_on_floor() or is_on_wall() or grinding or is_player_dead:
 			_insta_spin_left = 0.0
 			_insta_spin = 0.0
 			$Sprite2D.rotation = rot
@@ -1167,7 +1177,7 @@ func handle_floor_logic(delta):
 			control_lock = false
 		
 		# Enter crouch from still
-		if inp_pressed("ui_down") and motion.x == 0 and is_spinning == false and next_bounce == false:
+		if inp_pressed("ui_down") and motion.x == 0 and is_spinning == false and next_bounce == false and not ball:
 			crouch = true
 			ap.play("Crouch")
 			
@@ -1181,10 +1191,11 @@ func handle_floor_logic(delta):
 			crouch = true
 			ball = true
 			
-		# Auto-stand from ball when fully stopped on flat ground
-		if motion.x == 0 and abs(rot) < MIN_ROT_BALL:
+		# Auto-stand from ball when fully stopped on flat ground, unless you're holding down
+		if motion.x == 0 and abs(rot) < MIN_ROT_BALL and not (ball and inp_pressed("ui_down") and not inp_just_pressed("ui_accept")):
 			crouch = false
 			ball = false
+			direction = inp_axis("ui_left", "ui_right")   # a ball keeps its old direction
 			spindash()
 			
 		# Ground attack/action — only triggers if not already mid-aciton
@@ -1644,6 +1655,7 @@ func player_death():
 		return
 	if has_node("DeathRings") and not is_player_dead:
 		$DeathRings.play()
+	Test.died_this_run = true
 	if Test.extra_lives > 0:
 		_use_extra_life()
 		return
@@ -1656,6 +1668,7 @@ func player_death():
 	sfx.play()
 	is_player_dead = true
 	GlobalSignals.set_teto_animation.emit("hurt_loop")
+	Test.note_run_end()
 	# Reset level back to 0
 	if Test.level != 20:
 		Test.level = 0
@@ -1678,6 +1691,38 @@ func _use_extra_life() -> void:
 	if is_inside_tree():
 		load("res://Scripts/Level/level_generator.gd").rest_done_level = Test.level
 		get_tree().change_scene_to_file("res://Scenes/Level/test3.tscn")
+
+
+# Down a bottomless pit: the floor starts over, losing a life (if you have one) and
+# all your rings, but it's never a game over
+const PIT_FADE := 0.3   # seconds to black, and back in on the restarted floor
+
+func _fell_in_pit() -> void:
+	is_player_dead = true
+	Test.died_this_run = true
+	Test.rings = 0
+	if Test.extra_lives > 0:
+		Test.extra_lives -= 1
+	set_physics_process(false)
+	# A black screen that lives on the root, so it can fade back in after the floor restarts
+	var layer := CanvasLayer.new()
+	layer.layer = 1000
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var black := ColorRect.new()
+	black.color = Color(0, 0, 0, 0)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(black)
+	get_tree().root.add_child(layer)
+	var tree := get_tree()
+	var t := black.create_tween()
+	t.tween_property(black, "color:a", 1.0, PIT_FADE).set_ease(Tween.EASE_IN)
+	t.tween_callback(func():
+		load("res://Scripts/Level/level_generator.gd").rest_done_level = Test.level
+		tree.change_scene_to_file("res://Scenes/Level/test3.tscn"))
+	t.tween_interval(0.15)
+	t.tween_property(black, "color:a", 0.0, PIT_FADE).set_ease(Tween.EASE_OUT)
+	t.tween_callback(layer.queue_free)
 
 
 # The shield from Salvage
@@ -1789,10 +1834,50 @@ const INSTA_SPIN_SPEED := 18.0   # how fast
 var _insta_spin_left := 0.0
 var _insta_spin := 0.0
 func _insta_landed(area: Area2D) -> void:
+	# A boss's projectile is knocked out of the air
+	var shot := area.get_parent()
+	if shot and (shot.is_in_group("EnemyProjectile") or (shot.has_node("Timer") and shot.get_node("Timer").is_in_group("EnemyProjectile"))):
+		# A white flash, then gone
+		area.set_deferred("monitoring", false)
+		area.set_deferred("monitorable", false)
+		shot.set_process(false)
+		for part in shot.find_children("*", "CanvasItem", true, false):
+			part.material = _shot_white()   # solid white, whatever colour it was
+			part.modulate = Color.WHITE     # its tint goes on after, so that's white too
+		shot.modulate = Color.WHITE
+		get_tree().create_timer(0.2, false).timeout.connect(shot.queue_free)
+		insta_used = false   # blocked it, so you get another
+		_insta_flash(area.global_position)
+		if _insta_spin_left <= 0.0 and not finish_spinning:
+			_insta_spin_left = INF   # spins like hitting an enemy
+			_insta_spin = 0.0
+		return
 	_on_attackbox_area_entered(area)
+	if area.is_in_group("Enemy"):
+		insta_used = false   # landed it, so you get another
+		_insta_flash(area.global_position)
 	if area.is_in_group("Enemy") and _insta_spin_left <= 0.0 and not finish_spinning:
-		_insta_spin_left = TAU
+		_insta_spin_left = INF   # until you touch a wall, rail or the floor
 		_insta_spin = 0.0
+static var _shot_white_mat: ShaderMaterial
+static func _shot_white() -> ShaderMaterial:
+	if _shot_white_mat == null:
+		var sh := Shader.new()
+		sh.code = "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(1.0, 1.0, 1.0, texture(TEXTURE, UV).a * COLOR.a); }"
+		_shot_white_mat = ShaderMaterial.new()
+		_shot_white_mat.shader = sh
+	return _shot_white_mat
+
+# Landing it: a screen shake and a sparkle sound
+var _insta_flashed := 0
+func _insta_flash(_at: Vector2) -> void:
+	if _insta_flashed == _insta_count:
+		return   # once a shield
+	_insta_flashed = _insta_count
+	GlobalSignals.camerashake.emit()
+	sfx.pitch_scale = 1.6
+	sfx.stream = load("res://Sounds/SonicSFX/sparklesfx.MP3")
+	sfx.play()
 var finish_spinning := false     # spinning from the trick finisher
 const FINISH_SPIN_SPEED := 16.0  # how fast
 var finish_spin := 0.0           # the trick finisher spinning the sprite round

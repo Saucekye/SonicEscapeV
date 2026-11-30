@@ -205,10 +205,10 @@ const TAG_COLORS := [Color(0.25, 0.55, 1.0), Color(1.0, 0.18, 0.18), Color(0.25,
 @export_group("Map")
 @export var map_enabled := true              ## M / Tab, Back on a controller, or the map button on touch screens
 @export var map_color := Color(0.78, 0.78, 0.74)     ## the corridors you've walked
-@export var map_you_color := Color(0.9, 0.1, 0.12)   ## your arrow
+@export var map_you_color := Color(1, 1, 1)   ## your arrow
 @export var map_exit_color := Color(0.25, 0.85, 0.35)  ## the exit, once you've been there
 @export var map_entrance_color := Color(0.35, 0.6, 1.0)  ## the entrance
-@export var map_back_color := Color(0, 0, 0, 0.72)     ## behind the map
+@export var map_back_color := Color(0.77, 0.09, 0.12, 0.85)     ## behind the map
 @export_group("Touch Controls")
 @export var touch_look_speed := 1.6          ## how fast dragging on the right side turns you
 @export var touch_button_scale := 1.0        ## size of the jump, sprint, crouch and map buttons
@@ -593,6 +593,8 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	top_down = force_top_down or Test.salvage_top_down
+	if not Test.jumpscares:
+		jumpscares = false   # Settings: you just see yourself get flung
 	rng.randomize()
 	Pause.current_scene = "Salvage"
 	_size_for_floor()
@@ -4581,6 +4583,16 @@ func _place_mikus() -> void:
 		body.set_meta("miku", i)
 		spr.add_child(body)
 		miku_list.append({"sprite": spr, "body": body, "leader": null})
+
+
+# How far the nearest Miku still waiting is, along the floor
+func miku_distance(from: Vector3) -> float:
+	var best := INF
+	for mk in miku_list:
+		if mk.leader == null and is_instance_valid(mk.sprite):
+			var d: Vector3 = mk.sprite.global_position - from
+			best = minf(best, Vector2(d.x, d.z).length())
+	return best
 
 
 # Asked along: she follows this player

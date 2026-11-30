@@ -32,7 +32,7 @@ var gravity := 900
 
 func _ready():
 	randomize()
-	max_health = min(50, max(10, Test.level * 2))/2
+	max_health = min(75, max(10, Test.level * 2))/2
 	health = max_health
 # PROCESS
 
@@ -88,11 +88,11 @@ func start_attack_loop():
 
 		# Wait until boss is idle
 		if state != BossState.IDLE:
-			await get_tree().process_frame
+			await BossTargets.frame(get_tree())
 			continue
 
 		# Delay before attack
-		await get_tree().create_timer(randf_range(1.0, 2.0)).timeout
+		await get_tree().create_timer(randf_range(1.0, 2.0), false).timeout
 
 		if state == BossState.DEAD:
 			break
@@ -161,7 +161,7 @@ func flash_sprite(duration: float = 0.1):
 
 	sprite_mat.set_shader_parameter("flash_amount", 1.0)
 
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 
 	sprite_mat.set_shader_parameter("flash_amount", 0.0)
 

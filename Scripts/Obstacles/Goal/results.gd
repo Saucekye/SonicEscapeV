@@ -30,6 +30,7 @@ func _on_complete():
 	fade_animation_player.play("complete")
 	if not Test.complete:
 		Test.note_beaten()
+		Test.note_run_end()
 	Test.complete = true
 	
 func _on_vision():

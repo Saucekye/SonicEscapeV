@@ -18,6 +18,8 @@ var speed_multiplier = 1.8
 
 # State
 var is_being_held = false
+var _stuck := 0.0
+var _z_before := 0
 var has_touched_surface = false
 var can_be_picked_up = false
 
@@ -159,7 +161,16 @@ func _physics_process(delta):
 		velocity.x = -velocity.x * wall_bounce_factor
 
 	# MOVE
+	var before := global_position
 	move_and_slide()
+
+	# Stuck in a wall or fell out of the level, she comes back to you
+	if _in_ground() or (not is_on_floor() and global_position.distance_to(before) < 0.5):
+		_stuck += delta
+	else:
+		_stuck = 0.0
+	if _stuck > 1.5 or global_position.y > Test.pit_y:
+		_come_back()
 
 	# STOP CONDITION
 	if is_on_floor() and has_touched_surface and abs(velocity.x) < 10 and abs(velocity.y) < 10:
@@ -199,6 +210,30 @@ func _physics_process(delta):
 	if current_player:
 		$Sprite2D.flip_h = not(current_player.global_position.x > global_position.x)
 
+
+func _in_ground() -> bool:
+	var q := PhysicsPointQueryParameters2D.new()
+	q.position = global_position
+	q.exclude = [get_rid()]
+	for hit in get_world_2d().direct_space_state.intersect_point(q, 4):
+		if hit.collider is TileMapLayer:
+			return true
+	return false
+
+
+func _come_back() -> void:
+	var p := get_tree().get_first_node_in_group("active_player") as Node2D
+	if p == null:
+		return
+	_stuck = 0.0
+	global_position = p.global_position + Vector2(0, -80)
+	velocity = Vector2.ZERO
+	rotation = 0
+	is_spinning = false
+	spin_speed = 0
+	set_item_group(false)
+
+
 # --------------------------------------------------
 # THROW (BECOMES ITEM HERE)
 # --------------------------------------------------
@@ -223,17 +258,47 @@ func start_spinning(throw_direction: Vector2):
 
 	velocity = throw_direction * 900 * speed_multiplier
 
-# Carried, an OC sits where a carried Miku does
+# Carried, an OC sits on top of you like a carried Miku
 const HELD_X := -0.04
-const HELD_FEET := 0.62     # where a carried Miku's feet are
+const HELD_FEET := -0.45    # her feet, on top of your head, when it can't tell how tall you are
+var _carrier: Node2D
 
 func _sit_on_shoulders() -> void:
 	var spr: Sprite2D = $Sprite2D
 	if $AnimationPlayer.is_playing():
 		$AnimationPlayer.stop(true)   # its poses would move the picture back up
-	if spr.texture:
-		var tall := spr.texture.get_height() / float(maxi(spr.vframes, 1)) * absf(spr.scale.y)
-		spr.position = Vector2(HELD_X, HELD_FEET - tall * 0.5)
+	if spr.texture == null:
+		return
+	# Her feet (the lowest drawn row, not the bottom of the picture)
+	var fh := spr.texture.get_height() / float(maxi(spr.vframes, 1))
+	var feet := fh * 0.5
+	var rows: Array = GROUNDED._rows(spr)
+	if spr.frame < rows.size() and rows[spr.frame] >= 0:
+		feet = float(rows[spr.frame] + 1) - fh * 0.5
+	var down := (feet + spr.offset.y) * spr.global_scale.y   # centre to feet, in the world
+	var head := _head_point()
+	if head == Vector2.INF:
+		spr.position = Vector2(HELD_X, HELD_FEET - down / maxf(global_scale.y, 0.001))
+		return
+	# On your head, and tipped with you on slopes, so she stays put on top
+	var tilt := _carrier_tilt()
+	spr.global_position = head - Vector2(0, down).rotated(tilt)
+	spr.global_rotation = tilt
+
+
+# The top of whoever's carrying her, turned with them on a slope
+func _head_point() -> Vector2:
+	var shape := _carrier.get_node_or_null("CollisionShape2D") as CollisionShape2D if is_instance_valid(_carrier) else null
+	if shape == null or shape.shape == null:
+		return Vector2.INF
+	var top: float = shape.global_position.y - shape.shape.get_rect().size.y * 0.5 * absf(shape.global_scale.y)
+	var up := _carrier.global_position.y - top
+	return _carrier.global_position + Vector2(HELD_X * global_scale.x, -up).rotated(_carrier_tilt())
+
+
+func _carrier_tilt() -> float:
+	var s = _carrier.get("sprite") if is_instance_valid(_carrier) else null
+	return s.global_rotation if s is Node2D else 0.0
 
 
 # PICKUP
@@ -244,6 +309,10 @@ func disable_physics(by = null):
 		return
 
 	is_being_held = true
+	_carrier = by
+	_z_before = z_index
+	if by != null and by is CanvasItem:
+		z_index = by.z_index + 1   # in front of whoever's carrying her
 	velocity = Vector2.ZERO
 	is_spinning = false
 	spin_speed = 0
@@ -262,6 +331,7 @@ func disable_physics(by = null):
 
 func enable_physics():
 	is_being_held = false
+	z_index = _z_before
 	has_touched_surface = false
 	velocity = Vector2.ZERO
 	is_spinning = false

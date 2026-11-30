@@ -15,6 +15,8 @@ func _ready():
 	$CanvasLayer/Label.visible = false
 	$CanvasLayer/Button.visible = false
 	_add_menu_options()
+	# Switching while you're here: the one you switch to is the one that counts
+	GlobalSignals.switch_new_active_player.connect(func(_p): _recheck_inside.call_deferred())
 	# Kept out of the red menu style
 	for c in $CanvasLayer.get_children():
 		if c is Control:
@@ -49,6 +51,8 @@ func _ready():
 		$Sprite2D.visible = true
 		$AnimatedSprite2D.visible = false
 		$NiGHTS.visible = false
+	if Test.level == 0 and Test.head_start_floor() > 1:
+		_add_head_start()   # spend your last run's score to start further in
 	if use_alt:
 		_add_market()   # Rewrite's: trade one of your items for another
 	if nights:
@@ -97,13 +101,22 @@ func _toggle_page() -> void:
 		$AudioStreamPlayer2D.play()
 
 
+# Only you count, not the friends following you in and out
+func _is_you(area: Area2D) -> bool:
+	return area.is_in_group("Player") and area.get_parent() and area.get_parent().get("is_player") == true
+
+func _recheck_inside() -> void:
+	if is_inside_tree():
+		player_inside = get_overlapping_areas().any(_is_you)
+		$Arrow.visible = player_inside
+
 func _on_area_entered(area: Area2D) -> void:
-	if area.is_in_group("Player"):
+	if _is_you(area):
 		player_inside = true
 		$Arrow.visible = true
 
 func _on_area_exited(area: Area2D) -> void:
-	if area.is_in_group("Player"):
+	if _is_you(area):
 		player_inside = false
 		$Arrow.visible = false
 		$CanvasLayer/TextSprite.visible = false   
@@ -580,6 +593,64 @@ func _add_market() -> void:
 	watch.get_parent().add_child(b)
 	_extra_buttons.append(b)
 	_market_button = b
+
+
+# Head Start, on the first rest tree: your last run's score buys a later floor to start on
+func _add_head_start() -> void:
+	var watch: Button = $CanvasLayer/Button
+	var b := watch.duplicate(0) as Button
+	b.name = "HeadStart"
+	b.text = "Head\nStart"
+	b.position = watch.position - Vector2(0, (watch.size.y + 12.0) * (_extra_buttons.size() + 1))
+	b.visible = false
+	b.pressed.connect(_open_head_start)
+	watch.get_parent().add_child(b)
+	_extra_buttons.append(b)
+
+
+func _open_head_start() -> void:
+	if _market_open:
+		return
+	var label: RichTextLabel = $CanvasLayer/Label
+	_market_open = true
+	label.self_modulate.a = 0.0
+	$CanvasLayer/Button.visible = false
+	_market = VBoxContainer.new()
+	_market.add_theme_constant_override("separation", 10)
+	$CanvasLayer.add_child(_market)
+	_market.resized.connect(_center_market)
+	var have := Label.new()
+	have.text = "Score to spend: %d" % Test.last_score
+	have.add_theme_font_size_override("font_size", 22)
+	have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_market.add_child(have)
+	var first: Button = null
+	for f in range(2, Test.head_start_floor() + 1):
+		if f % 4 == 0:
+			continue   # boss floors
+		var cost: int = (f - 1) * Test.HEAD_START_SCORE
+		var pick := Button.new()
+		pick.text = "Floor %d   (%d score)" % [20 - f, cost]
+		pick.add_theme_font_size_override("font_size", 22)
+		pick.pressed.connect(_head_start_to.bind(f, cost))
+		_market.add_child(pick)
+		if first == null:
+			first = pick
+	var back := Button.new()
+	back.text = "Back"
+	back.add_theme_font_size_override("font_size", 22)
+	back.pressed.connect(_close_market)
+	_market.add_child(back)
+	_center_market.call_deferred()
+	(first if first else back).grab_focus()
+
+
+func _head_start_to(floor_level: int, cost: int) -> void:
+	Test.last_score = maxi(Test.last_score - cost, 0)
+	Test.save_progress()
+	Test.level = floor_level
+	load("res://Scripts/Level/level_generator.gd").rest_done_level = -1
+	get_tree().change_scene_to_file("res://Scenes/Level/test3.tscn")
 
 
 # The items Salvage can have, from its scene

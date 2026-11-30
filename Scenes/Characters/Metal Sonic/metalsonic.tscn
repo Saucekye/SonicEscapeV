@@ -21,6 +21,7 @@
 [ext_resource type="Texture2D" uid="uid://boo0x73oplsu5" path="res://misc/pickup.png" id="11_pos35"]
 [ext_resource type="Texture2D" uid="uid://0qm713jijmkc" path="res://Sprites/Effects/boosteffect.png" id="18_1onta"]
 [ext_resource type="Texture2D" uid="uid://podp0gtr07oi" path="res://Sprites/Effects/boostshockwave.png" id="19_66byo"]
+[ext_resource type="PackedScene" uid="uid://dbsocjeageuyq" path="res://Scenes/Characters/Components/Ground Actions/drop_dash.tscn" id="20_dropd"]
 
 [sub_resource type="Curve" id="Curve_7xxox"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.528571, 0.505263), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
@@ -2327,6 +2328,8 @@ x_speed = 1000
 [node name="Trick" parent="." unique_id=209616621 instance=ExtResource("5_hvbcv")]
 
 [node name="GroundBoost" parent="." unique_id=861378271 instance=ExtResource("9_hvbcv")]
+
+[node name="DropDash" parent="." unique_id=1483920577 instance=ExtResource("20_dropd")]
 
 [node name="WallJump" parent="." unique_id=964703182 instance=ExtResource("11_ejixm")]
 

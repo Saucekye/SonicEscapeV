@@ -70,6 +70,7 @@ func _physics_process(delta):
 			
 			# Boosting along the rail
 			player_grind_speed = _rail_boost(player, player_grind_speed)
+			_rail_swipe(player)
 				
 			# Set the player's speed so it applies when they jump or exit the rail
 			# And store player grind speed
@@ -155,19 +156,51 @@ func _rail_boost(player, speed: float) -> float:
 	return speed
 
 
-# While boosting on a rail your attack box is on
+# Characters with a swipe can swipe while grinding
+func _rail_swipe(player) -> void:
+	var swipe: Node = player.get_node_or_null("SwipeAttack")
+	if swipe == null:
+		return
+	swipe.action()
+	var ap: AnimationPlayer = player.ap
+	if not player.swipe and ap.current_animation != "skid" and ap.current_animation != "hurt":
+		ap.play("skid")   # back to grinding once the swipe's done
+
+
+# While boosting on a rail you hit like a boost: its own attack area, a bit wider than you,
+# so the enemy's hit first (the grind animation would switch the normal one off)
+const RAIL_HIT_REACH := 1.6
 func _rail_attack(player, on: bool) -> void:
 	var box := player.get_node_or_null("Attackbox") as Area2D
 	if box == null:
 		return
+	var hit := player.get_node_or_null("RailHit") as Area2D
 	if on:
-		box.monitorable = true
-		box.monitoring = true
 		player.set_meta("rail_attack", true)
+		if hit == null:
+			hit = Area2D.new()
+			hit.name = "RailHit"
+			hit.add_to_group("Playerattack")
+			hit.collision_layer = box.collision_layer
+			hit.collision_mask = box.collision_mask
+			var src := box.get_node_or_null("CollisionShape2D") as CollisionShape2D
+			var shape := CollisionShape2D.new()
+			if src and src.shape:
+				shape.shape = src.shape
+				shape.position = src.position
+			else:
+				var circle := CircleShape2D.new()
+				circle.radius = 30.0
+				shape.shape = circle
+			hit.add_child(shape)
+			hit.position = box.position
+			hit.scale = box.scale * RAIL_HIT_REACH
+			hit.area_entered.connect(player._on_attackbox_area_entered)
+			player.add_child(hit)
 	elif player.has_meta("rail_attack"):
 		player.remove_meta("rail_attack")
-		box.set_deferred("monitorable", false)
-		box.set_deferred("monitoring", false)
+		if hit:
+			hit.queue_free()
 
 
 # The grinding sound

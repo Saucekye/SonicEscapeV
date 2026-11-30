@@ -30,6 +30,7 @@ var boss_hits := 1                    # how much each hit takes off a boss
 const SUPER_BOSS_HITS := 2            # super forms hit bosses this many times harder
 var boss_damage: int:                 # what a hit takes off right now
 	get: return boss_hits * (SUPER_BOSS_HITS if anyone_super() else 1)
+var pit_y := INF                      # falling below this is a bottomless pit
 var extra_lives := 0                  # dying with one of these left starts the floor over instead
 const RINGS_FOR_LIFE := 100           # every 100 rings you have
 var _ring_life_at := RINGS_FOR_LIFE   # the ring count for the next one
@@ -131,6 +132,7 @@ var market_done_level := -1   # the floor whose rest area you've had your free i
 var salvage_danger := false   # this Salvage was entered from the Rewrite tree
 var back_from_salvage := false   # the next floor to load is the rest area Salvage brought you back to
 var crt_enabled := false   # analog CRT look over the whole game
+var jumpscares := true     # off in Settings, no Sonic.exe
 var crt: CanvasLayer
 var mobile = force_touch_controls or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 var touch_controls_v2 := false	# true while the new touch controls
@@ -170,6 +172,9 @@ func save_top_down(on: bool) -> void:
 # Progress, kept in the same file under [progress]
 var deepest_floor := 0
 var times_beaten := 0
+var last_score := 0     # the last run's score, for a head start
+var best_score := 0
+const HEAD_START_SCORE := 1500   # score for each floor of head start
 
 func _load_progress() -> void:
 	var cfg := ConfigFile.new()
@@ -180,6 +185,8 @@ func _load_progress() -> void:
 		bestTimeText = "BEST TIME: " + _format_time(bestTimeFloat)
 	deepest_floor = int(cfg.get_value("progress", "deepest_floor", 0))
 	times_beaten = int(cfg.get_value("progress", "times_beaten", 0))
+	last_score = int(cfg.get_value("progress", "last_score", 0))
+	best_score = int(cfg.get_value("progress", "best_score", 0))
 
 func save_progress() -> void:
 	var cfg := ConfigFile.new()
@@ -188,6 +195,8 @@ func save_progress() -> void:
 		cfg.set_value("progress", "best_time", bestTimeFloat)
 	cfg.set_value("progress", "deepest_floor", deepest_floor)
 	cfg.set_value("progress", "times_beaten", times_beaten)
+	cfg.set_value("progress", "last_score", last_score)
+	cfg.set_value("progress", "best_score", best_score)
 	cfg.save(SETTINGS_PATH)
 
 # A floor started
@@ -195,6 +204,22 @@ func note_floor(floor_number: int) -> void:
 	if floor_number > deepest_floor and not playtesting:
 		deepest_floor = floor_number
 		save_progress()
+
+# A run ended, its score kept for a head start next time
+func note_run_end() -> void:
+	if playtesting:
+		return
+	last_score = run_score().total
+	best_score = maxi(best_score, last_score)
+	save_progress()
+
+# The furthest floor your saved score can start you on, never past your highest floor or a boss floor
+func head_start_floor() -> int:
+	var f := 1 + mini(last_score, best_score) / HEAD_START_SCORE
+	f = mini(f, deepest_floor)
+	while f % 4 == 0:
+		f -= 1
+	return f if f > 1 else 0
 
 # The game was beaten
 func note_beaten() -> void:
@@ -323,14 +348,16 @@ func _load_touch_style() -> void:
 		touch_style = int(cfg.get_value("controls", "touch_style", 0))
 		salvage_top_down = bool(cfg.get_value("controls", "salvage_top_down", false))
 		salvage_look = clampf(float(cfg.get_value("controls", "salvage_look", 1.0)), 0.2, 3.0)
+		jumpscares = bool(cfg.get_value("settings", "jumpscares", true))
 var end = false
 var rings = 0
 var mikus_saved := 0	# Mikus brought to the goal
 const MIKU_SCORE := 1000
 var tricks_done := 0	# Air tricks done this run
+var died_this_run := false   # any death, extra life or pit, rules out an S
 const TRICK_SCORE := 50
 const ITEM_SCORE := 500   # each item you still have at the end of the run
-const RANK_S := 20000     # the score you need for each rank
+const RANK_S := 25000     # the score you need for each rank
 const RANK_A := 15000
 const RANK_B := 11000
 
@@ -345,7 +372,7 @@ func run_score() -> Dictionary:
 	var trick_bonus: int = tricks_done * TRICK_SCORE
 	var item_bonus: int = owned_items.size() * ITEM_SCORE   # the Salvage items you've kept
 	var total: int = time_bonus + ring_bonus + miku_bonus + trick_bonus + item_bonus
-	var rank := "S" if total >= RANK_S else ("A" if total >= RANK_A else ("B" if total >= RANK_B else ("C" if total >= 4000 else ("D" if total >= 2000 else "E"))))
+	var rank := "S" if total >= RANK_S and not died_this_run else ("A" if total >= RANK_A else ("B" if total >= RANK_B else ("C" if total >= 4000 else ("D" if total >= 2000 else "E"))))
 	return {"time": time_bonus, "rings": ring_bonus, "mikus": miku_bonus, "tricks": trick_bonus, "items": item_bonus, "total": total, "rank": rank}
 
 
@@ -613,7 +640,12 @@ func _on_button_pressed() -> void:
 	meter = 100
 	get_tree().reload_current_scene()
 	
+var _leaving := false
+
 func fade_and_change_scene() -> void:
+	if _leaving:
+		return
+	_leaving = true
 	# Alternative approach: Add overlay to viewport to ensure it's cleaned up on scene change
 	var overlay_layer = CanvasLayer.new()
 	overlay_layer.layer = 1000
@@ -640,6 +672,8 @@ func fade_and_change_scene() -> void:
 	await tween.finished
 	
 	# Scene change will automatically clean up the overlay
+	get_tree().paused = false
+	_leaving = false
 	get_tree().change_scene_to_file("uid://dwkxx7a6fwjqv")
 
 
@@ -657,25 +691,6 @@ func _check_ring_life() -> void:
 		me.sfx.pitch_scale = 1.5
 		me.sfx.stream = load("res://Sounds/SonicSFX/sparklesfx.MP3")
 		me.sfx.play()
-	var label := Label.new()
-	label.text = "1UP"
-	label.add_theme_font_size_override("font_size", 34)
-	label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.2))
-	label.add_theme_color_override("font_outline_color", Color(0.1, 0.1, 0.2))
-	label.add_theme_constant_override("outline_size", 8)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size = Vector2(200, 50)
-	label.z_index = 50
-	me.get_parent().add_child(label)
-	var follow := func(rise: float):
-		if is_instance_valid(me):
-			label.global_position = me.global_position + Vector2(-100, -95 - rise)
-	follow.call(0.0)
-	var t := label.create_tween()
-	t.set_parallel(true)
-	t.tween_method(follow, 0.0, 40.0, 1.2)
-	t.tween_property(label, "modulate:a", 0.0, 0.4).set_delay(0.8)
-	t.chain().tween_callback(label.queue_free)
 
 
 func _process(delta: float) -> void:

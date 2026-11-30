@@ -53,7 +53,7 @@ script = ExtResource("6_2hwdg")
 
 [node name="Node2D" parent="Level" unique_id=818021857 instance=ExtResource("6_3cmv3")]
 position = Vector2(24939.994, 3023.0093)
-spring_velocity = Vector2(0, -1250)
+spring_velocity = Vector2(0, -1600)
 
 [node name="Node2D" type="Node2D" parent="." unique_id=1957823025]
 

@@ -17,6 +17,7 @@ var speed_multiplier = 1.8
 
 # State
 var is_being_held = false
+var _stuck := 0.0
 var has_touched_surface = false
 
 # Spin
@@ -152,7 +153,16 @@ func _physics_process(delta):
 		velocity.x = -velocity.x * wall_bounce_factor
 
 	# MOVE
+	var before := global_position
 	move_and_slide()
+
+	# Stuck in a wall or fell out of the level, she comes back to you
+	if _in_ground() or (not is_on_floor() and global_position.distance_to(before) < 0.5):
+		_stuck += delta
+	else:
+		_stuck = 0.0
+	if _stuck > 1.5 or global_position.y > Test.pit_y:
+		_come_back()
 
 	# STOP CONDITION
 	if is_on_floor() and has_touched_surface and abs(velocity.x) < 10 and abs(velocity.y) < 10:
@@ -185,6 +195,29 @@ func _physics_process(delta):
 		idle_timer = 0.0
 		is_in_idle_state = false
 		idle_variant = ""
+
+func _in_ground() -> bool:
+	var q := PhysicsPointQueryParameters2D.new()
+	q.position = global_position
+	q.exclude = [get_rid()]
+	for hit in get_world_2d().direct_space_state.intersect_point(q, 4):
+		if hit.collider is TileMapLayer:
+			return true
+	return false
+
+
+func _come_back() -> void:
+	var p := get_tree().get_first_node_in_group("active_player") as Node2D
+	if p == null:
+		return
+	_stuck = 0.0
+	global_position = p.global_position + Vector2(0, -80)
+	velocity = Vector2.ZERO
+	rotation = 0
+	is_spinning = false
+	spin_speed = 0
+	set_item_group(false)
+
 
 # --------------------------------------------------
 # THROW (BECOMES ITEM HERE)

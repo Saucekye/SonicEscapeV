@@ -12,7 +12,7 @@ extends Node2D
 @export var needs: PackedStringArray = []
 
 const SIGN_WIDTH := 430.0          # board text width
-const SIGN_HEIGHT := 120.0         # post height, so boards sit above heads and ring lines
+const SIGN_HEIGHT := 120.0         # how high the board floats, above heads and ring lines
 const RED := Color("c4161f")
 const WHITE := Color("f2f2f2")
 
@@ -34,24 +34,15 @@ func _ready() -> void:
 func _draw() -> void:
 	if not Engine.is_editor_hint():
 		return
-	draw_rect(Rect2(-3, -SIGN_HEIGHT, 6, SIGN_HEIGHT), Color(0.1, 0.1, 0.12))
-	draw_rect(Rect2(-SIGN_WIDTH * 0.5 - 12, -SIGN_HEIGHT - 110, SIGN_WIDTH + 24, 110), RED, false, 3.0)
+	draw_rect(Rect2(-SIGN_WIDTH * 0.5 - 12, -SIGN_HEIGHT - 110, SIGN_WIDTH + 24, 110), WHITE, false, 3.0)
 	draw_string(ThemeDB.fallback_font, Vector2(-SIGN_WIDTH * 0.5, -SIGN_HEIGHT - 80), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
 
 
 func _make_board() -> void:
-	var post := ColorRect.new()
-	post.color = Color(0.1, 0.1, 0.12)
-	post.size = Vector2(6, SIGN_HEIGHT)
-	post.position = Vector2(-3, -SIGN_HEIGHT)
-	add_child(post)
-
-	# Board: dark panel, red bar on the left, title and text
+	# Board: a dark panel floating in the air, title and text
 	panel = PanelContainer.new()
 	box = StyleBoxFlat.new()
 	box.bg_color = Color(0.04, 0.04, 0.05, 0.86)
-	box.border_color = RED
-	box.border_width_left = 5
 	box.set_content_margin_all(8)
 	box.content_margin_left = 12
 	box.anti_aliasing = false
@@ -81,7 +72,7 @@ func _make_board() -> void:
 	note.custom_minimum_size.x = SIGN_WIDTH
 	v.add_child(note)
 	add_child(panel)
-	# Sit the board on top of the post
+	# Float the board above where it's placed
 	panel.reset_size.call_deferred()
 	(func():
 		panel.position = Vector2(-panel.size.x * 0.5, -SIGN_HEIGHT - panel.size.y)
@@ -93,7 +84,6 @@ func mark_clear() -> void:
 		return
 	title_label.text = title + "   CLEAR"
 	title_label.add_theme_color_override("font_color", RED)
-	box.border_color = WHITE
 
 
 static func fill_keys(t: String) -> String:

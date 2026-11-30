@@ -82,6 +82,11 @@ func _ready() -> void:
 	warning.name = "FallWarning"
 	warning.controller = self
 	prompts_layer.add_child(warning)
+	# Knuckles and Rouge can tell how close a Miku is
+	var radar := preload("res://Scripts/UI/miku_radar.gd").new()
+	radar.name = "MikuRadar"
+	radar.controller = self
+	prompts_layer.add_child(radar)
 
 
 func setup_characters():

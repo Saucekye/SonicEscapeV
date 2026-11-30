@@ -604,7 +604,7 @@ scale = Vector2(187.688, 93.4941)
 texture = SubResource("CanvasTexture_klco8")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="Sprite2D3" unique_id=2121691642]
-layer = -100
+layer = -1
 
 [node name="Label2" type="Label" parent="Sprite2D3/CanvasLayer" unique_id=1100194125]
 anchors_preset = -1
@@ -720,6 +720,18 @@ theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_constants/shadow_outline_size = 4
 script = ExtResource("15_ckufi")
+
+[node name="Lives" type="Label" parent="Sprite2D" unique_id=1730518842]
+offset_left = 23.5
+offset_top = -14.5
+offset_right = 43.5
+offset_bottom = 2.5
+scale = Vector2(0.7, 0.7)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_constants/shadow_outline_size = 4
+text = "0"
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=220078427]
 libraries/ = SubResource("AnimationLibrary_yhiut")

@@ -21,7 +21,6 @@ const PAD_NAMES := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_BACK: "Back",
 	JOY_BUTTON_START: "Start", JOY_BUTTON_LEFT_STICK: "LS", JOY_BUTTON_RIGHT_STICK: "RS",
 	JOY_BUTTON_DPAD_UP: "Up", JOY_BUTTON_DPAD_DOWN: "Down", JOY_BUTTON_DPAD_LEFT: "Left", JOY_BUTTON_DPAD_RIGHT: "Right"}
-const PAD_COLOURS := {"A": Color(0.35, 0.8, 0.3), "B": Color(0.9, 0.25, 0.25), "X": Color(0.25, 0.5, 0.95), "Y": Color(0.95, 0.8, 0.2)}
 
 
 func _ready() -> void:
@@ -218,17 +217,17 @@ func _leave(holder: Control) -> void:
 	tw.chain().tween_callback(holder.queue_free)
 
 
-# One prompt: the move's name on a slanted dark-blue bar, then its buttons
+# One prompt: the move's name on a bar like the menu's, then its buttons
 func _row(text: String, actions: Array, hold: bool) -> Control:
 	var bar := PanelContainer.new()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.03, 0.08, 0.22, 0.72)
-	st.border_color = Color(0.35, 0.6, 1.0, 0.55)
-	st.border_width_left = 3
-	st.skew = Vector2(0.35, 0)
-	st.content_margin_left = 16
-	st.content_margin_right = 8
+	st.bg_color = Color(RushTheme.BLACK, RushTheme.BAR_ALPHA)
+	st.border_color = RushTheme.GREY
+	st.set_border_width_all(1)
+	st.anti_aliasing = false
+	st.content_margin_left = 14
+	st.content_margin_right = 6
 	st.content_margin_top = 2
 	st.content_margin_bottom = 2
 	bar.add_theme_stylebox_override("panel", st)
@@ -240,9 +239,9 @@ func _row(text: String, actions: Array, hold: bool) -> Control:
 	var l := Label.new()
 	l.text = text + ("  (hold)" if hold else "")
 	l.add_theme_font_size_override("font_size", FONT_SIZE)
-	l.add_theme_color_override("font_color", Color.WHITE)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_color_override("font_color", RushTheme.WHITE)
+	l.add_theme_color_override("font_outline_color", RushTheme.INK)
+	l.add_theme_constant_override("outline_size", 3)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(l)
 	for i in actions.size():
@@ -267,23 +266,24 @@ func _glyph(action: String) -> Control:
 			tr.custom_minimum_size = Vector2(ROW_HEIGHT - 4, ROW_HEIGHT - 4)
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			return tr
-		return _cap({"ui_up": "Up", "ui_down": "Down", "switch": "Switch", "trick": "Trick", "airspin": "Boost", "ui_accept": "Jump"}.get(action, action), Color(0.2, 0.2, 0.25), false)
+		return _cap({"ui_up": "Up", "ui_down": "Down", "switch": "Switch", "trick": "Trick", "airspin": "Boost", "ui_accept": "Jump"}.get(action, action))
 	if _device == "pad":
 		var n := _pad_name(action)
-		return _cap(n, PAD_COLOURS.get(n, Color(0.25, 0.25, 0.3)), n.length() == 1)
-	return _cap(_key_name(action), Color(0.92, 0.92, 0.95), false, Color.BLACK)
+		return _cap(n)
+	return _cap(_key_name(action))
 
 
-func _cap(text: String, colour: Color, round_button: bool, ink := Color.WHITE) -> Control:
+# A button, white like the menu
+func _cap(text: String) -> Control:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var st := StyleBoxFlat.new()
-	st.bg_color = colour
-	st.border_color = Color(0, 0, 0, 0.8)
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(ROW_HEIGHT if round_button else 5)
-	st.content_margin_left = 8 if not round_button else 6
-	st.content_margin_right = st.content_margin_left
+	st.bg_color = RushTheme.WHITE
+	st.border_color = RushTheme.INK
+	st.set_border_width_all(1)
+	st.anti_aliasing = false
+	st.content_margin_left = 8
+	st.content_margin_right = 8
 	p.add_theme_stylebox_override("panel", st)
 	p.custom_minimum_size = Vector2(ROW_HEIGHT - 6, ROW_HEIGHT - 6)
 	var l := Label.new()
@@ -291,7 +291,7 @@ func _cap(text: String, colour: Color, round_button: bool, ink := Color.WHITE) -
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", FONT_SIZE - 2)
-	l.add_theme_color_override("font_color", ink)
+	l.add_theme_color_override("font_color", RushTheme.INK)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(l)
 	return p

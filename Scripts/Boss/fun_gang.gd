@@ -57,7 +57,7 @@ signal end
 
 
 func _ready():
-	max_health = min(50, max(20, Test.level * 2))
+	max_health = min(75, max(20, Test.level * 2))
 	health = max_health
 	process_priority = 100
 
@@ -110,7 +110,7 @@ func _start():
 	state = BossState.IDLE
 	anim.play("Idle")
 
-	await get_tree().create_timer(IDLE_AFTER_INTRO_TIME).timeout
+	await get_tree().create_timer(IDLE_AFTER_INTRO_TIME, false).timeout
 
 	if dying:
 		return
@@ -191,7 +191,7 @@ func attack_line():
 	anim.play("Attack1")
 
 	var wait_time: float = randf_range(1.5, 2.0)
-	await get_tree().create_timer(wait_time).timeout
+	await get_tree().create_timer(wait_time, false).timeout
 
 	if dying:
 		return
@@ -218,7 +218,7 @@ func attack_line_create_collision() -> void:
 		line_collision.b
 	])
 
-	await get_tree().create_timer(attack_stall_time).timeout
+	await get_tree().create_timer(attack_stall_time, false).timeout
 
 	if dying:
 		return
@@ -226,7 +226,7 @@ func attack_line_create_collision() -> void:
 	line_attack.disabled = false
 	line_2d.visible = true
 
-	await get_tree().create_timer(line_attack_duration).timeout
+	await get_tree().create_timer(line_attack_duration, false).timeout
 
 	line_attack.disabled = true
 	line_2d.visible = false
@@ -258,7 +258,7 @@ func attack_axe_throw():
 			anim.seek(AXE_SPIN_FROM, true)
 			time_left = anim.current_animation_length - anim.current_animation_position
 		axe_chase_x = time_left > AXE_LOCK_TIME
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 		chased += get_process_delta_time()
 
 	axe_chase_x = false
@@ -360,7 +360,7 @@ func flash_sprite(duration: float = 0.1) -> void:
 
 	sprite_mat.set_shader_parameter("flash_amount", 1.0)
 
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 
 	if not is_instance_valid(self) or dying:
 		return

@@ -8,6 +8,7 @@ extends Player
 @onready var homingattack_component: Node = $"Homing Attack"
 @onready var ground_boost_component: Components_Action = $GroundBoost
 @onready var wall_jump_component: Node = $WallJump
+@onready var drop_dash_component: Node = $DropDash
 
 func handle_air_actions(is_grounded) -> void:
 	# Don't Homing Attack if Down + ui_accept are pressed together
@@ -18,12 +19,17 @@ func handle_air_actions(is_grounded) -> void:
 
 	# Normal air actions
 	fly_component.action()
+	if flying:
+		# Holding jump to fly isn't a drop dash
+		drop_dash_charge = 0.0
+		is_drop_dashing = false
 	airspinup_component.action()
 	airspin_component.action()
 	stomp_component.action()
 	trick_component.action()
 
 func handle_ground_action() -> void:
+	drop_dash_component.action()
 	ground_boost_component.action()
 
 func handle_wall_mechanics() -> void:

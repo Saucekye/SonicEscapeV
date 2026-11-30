@@ -127,6 +127,42 @@ position = Vector2(6912, -120)
 [node name="Ring32" parent="Props" unique_id=1830247281 instance=ExtResource("4_hefc4")]
 position = Vector2(6960, -120)
 
+[node name="Ring33" parent="Props" unique_id=795425564 instance=ExtResource("4_hefc4")]
+position = Vector2(8160, -36)
+
+[node name="Ring34" parent="Props" unique_id=423946139 instance=ExtResource("4_hefc4")]
+position = Vector2(8208, -36)
+
+[node name="Ring35" parent="Props" unique_id=947876999 instance=ExtResource("4_hefc4")]
+position = Vector2(8256, -36)
+
+[node name="Ring36" parent="Props" unique_id=1497871144 instance=ExtResource("4_hefc4")]
+position = Vector2(8304, -36)
+
+[node name="Ring37" parent="Props" unique_id=203694312 instance=ExtResource("4_hefc4")]
+position = Vector2(8352, -36)
+
+[node name="Ring38" parent="Props" unique_id=255555737 instance=ExtResource("4_hefc4")]
+position = Vector2(8400, -36)
+
+[node name="Ring39" parent="Props" unique_id=1863673106 instance=ExtResource("4_hefc4")]
+position = Vector2(8448, -36)
+
+[node name="Ring40" parent="Props" unique_id=1250797845 instance=ExtResource("4_hefc4")]
+position = Vector2(8496, -36)
+
+[node name="Ring41" parent="Props" unique_id=302142728 instance=ExtResource("4_hefc4")]
+position = Vector2(8544, -36)
+
+[node name="Ring42" parent="Props" unique_id=885310972 instance=ExtResource("4_hefc4")]
+position = Vector2(8592, -36)
+
+[node name="Ring43" parent="Props" unique_id=1351527726 instance=ExtResource("4_hefc4")]
+position = Vector2(8640, -36)
+
+[node name="Ring44" parent="Props" unique_id=224551738 instance=ExtResource("4_hefc4")]
+position = Vector2(8688, -36)
+
 [node name="Spring" parent="Props" unique_id=571172564 instance=ExtResource("6_x8b30")]
 position = Vector2(5016, -24)
 spring_velocity = Vector2(0, -1400)
@@ -162,7 +198,8 @@ position = Vector2(2256, 0)
 script = ExtResource("17_qmdbc")
 title = "SPINDASH"
 text = "Stand still and hold {down}.
-Tap {jump} to rev up, then let go of {down}."
+Tap {jump} to rev up, then let go of {down}.
+Too slow for a slope? Spindash up it."
 move = "spindash"
 needs = PackedStringArray()
 
@@ -180,7 +217,8 @@ position = Vector2(4752, 0)
 script = ExtResource("17_qmdbc")
 title = "AIR TRICK"
 text = "Bounce on the spring and press {trick} in the air.
-Tricks fill your boost meter."
+Tricks fill your boost meter.
+After 3, hold {down} + {trick} to finish with a burst of speed."
 move = "trick"
 needs = PackedStringArray("Trick")
 
@@ -219,4 +257,22 @@ text = "Hold {up} next to Miku to pick her up, {trick} to throw.
 Tails and Cream: hold {jump} in the air to fly.
 Teammates grab on."
 move = "pickup"
+needs = PackedStringArray()
+
+[node name="Sign_insta" type="Node2D" parent="." unique_id=1189709946]
+position = Vector2(1584, 0)
+script = ExtResource("17_qmdbc")
+title = "INSTA SHIELD"
+text = "Jump, then press {trick}. Your first trick is an insta shield that hits enemies near you.
+Land it on one and you get it back."
+move = "insta"
+needs = PackedStringArray("Trick")
+
+[node name="Sign_lightdash" type="Node2D" parent="." unique_id=561060838]
+position = Vector2(8304, 0)
+script = ExtResource("17_qmdbc")
+title = "LIGHT SPEED DASH"
+text = "Next to a line of rings, hold {up} and press {trick}.
+You zip along the rings at full speed."
+move = "lightdash"
 needs = PackedStringArray()

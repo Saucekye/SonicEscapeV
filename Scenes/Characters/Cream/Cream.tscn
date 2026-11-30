@@ -3026,6 +3026,7 @@ icon_background = ExtResource("6_l05xa")
 flymeter = NodePath("../Flymeter")
 
 [node name="SwipeAttack" parent="." unique_id=368288553 instance=ExtResource("3_q3xbi")]
+cheese = true
 
 [node name="Stomp" parent="." unique_id=1555161471 instance=ExtResource("4_k6j0d")]
 

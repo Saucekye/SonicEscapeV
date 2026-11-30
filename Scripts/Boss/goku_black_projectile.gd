@@ -8,12 +8,15 @@ extends Node2D
 const PROJECTILE_SCALE : float = 3.0
 
 var current_player
-var start_speed : int = 650
-var decelerration : int = 500
-var base_speed : int = 350
+@export var start_speed : int = 650
+@export var decelerration : int = 500
+@export var base_speed : int = 350
+@export var turn : float = 0.0   ## how fast it turns toward you, 0 is instantly
 var speed : int = start_speed
+var heading := Vector2.ZERO
 
 func _ready() -> void:
+	speed = start_speed
 	timer.start(lifetime)
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
@@ -22,7 +25,13 @@ func _process(delta: float) -> void:
 	if current_player == null:
 		return   # nobody to chase right now
 	var to_player = (current_player.global_position- global_position).normalized()
-	global_position += to_player * speed * delta
+	if turn > 0.0 and heading != Vector2.ZERO:
+		# Turns slowly, so you can get out of its way
+		var a := heading.angle_to(to_player)
+		heading = heading.rotated(clampf(a, -turn * delta, turn * delta))
+	else:
+		heading = to_player
+	global_position += heading * speed * delta
 	if speed > base_speed:
 		speed -= int(decelerration * delta)
 

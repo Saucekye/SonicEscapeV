@@ -5,9 +5,9 @@ extends Node2D
 ## Space kept clear round the edge of the screen
 @export var map_margin := 40.0
 ## Panel behind the map
-@export var backing_color := Color(0.62, 0.78, 0.95, 0.85)
+@export var backing_color := Color(0.77, 0.09, 0.12, 0.85)
 ## Dot for each player on the map
-@export var player_dot_color := Color(1.0, 0.25, 0.2)
+@export var player_dot_color := Color(1, 1, 1)
 @export var player_dot_size := 10.0
 
 var _world: Node2D

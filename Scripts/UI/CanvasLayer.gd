@@ -21,6 +21,14 @@ func _ready() -> void:
 	var upgrades = preload("res://Scripts/UI/upgrades_hud.gd").new()
 	upgrades.name = "Upgrades"
 	add_child(upgrades)
+	var lives := get_node_or_null("Sprite2D/Lives") as Label
+	if lives:
+		lives.text = str(Test.extra_lives)
+		var ticker2 := Timer.new()
+		ticker2.wait_time = 0.1
+		ticker2.timeout.connect(func(): lives.text = str(Test.extra_lives))
+		add_child(ticker2)
+		ticker2.start()
 	if MusicManager.has_signal("song_started"):
 		MusicManager.song_started.connect(_on_song_started)
 	_now_playing_left = NOW_PLAYING_SECONDS   # show the current song briefly at the start
@@ -37,7 +45,8 @@ func _ready() -> void:
 	redscale.shader = preload("res://Shaders/ui_redscale.gdshader")
 	_redscale = redscale
 	# (The character HUD itself, Sprite2D and its boost meter, keeps its original
-	for path in ["Sprite2D/Node2D/ProgressBar", "Sprite2D/Node2D/AudioVisualizer", "Sprite2D/Node2D/MusicButtons"]:
+	# (The spectrum keeps the colour of the character you're playing)
+	for path in ["Sprite2D/Node2D/ProgressBar", "Sprite2D/Node2D/MusicButtons"]:
 		var item := get_node_or_null(path) as CanvasItem
 		if item and item.material == null:
 			item.material = redscale

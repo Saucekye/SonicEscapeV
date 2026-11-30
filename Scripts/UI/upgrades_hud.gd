@@ -46,8 +46,6 @@ func _lines() -> Array:
 		out.append(["Lose %d%% fewer rings" % roundi((1.0 - Test.ring_loss_scale) * 100.0), true])
 	if Test.boss_hits > 1:
 		out.append(["Boss hits x%d" % Test.boss_hits, true])
-	if Test.extra_lives > 0:
-		out.append(["Extra life" if Test.extra_lives == 1 else "%d extra lives" % Test.extra_lives, true])
 	if Test.fly_bonus > 0:
 		out.append(["Fly %d%% longer" % Test.fly_bonus, true])
 	if Test.trick_meter_bonus > 0:

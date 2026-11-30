@@ -33,13 +33,13 @@ func _on_node_2d_lunara() -> void:
 func _idle_attack_loop() -> void:
 	while is_idle:
 		var wait_time := randf_range(3.0, 4.0)
-		await get_tree().create_timer(wait_time).timeout
+		await get_tree().create_timer(wait_time, false).timeout
 
 		if not is_idle:
 			break
 
 		anim.play("attack2")
-		await get_tree().create_timer(0.5).timeout
+		await get_tree().create_timer(0.5, false).timeout
 		$LightningEffect/AnimationTree.play("Left")
 		await anim.animation_finished
 

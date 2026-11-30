@@ -5,7 +5,7 @@ const RED := Color("c4161f")        # selected option
 const RED_DARK := Color("6e0a10")   # pressed
 const BLACK := Color("0a0a0c")      # bars, backdrops, tracks
 const GREY := Color("3a3a40")       # thin edges on unselected bars
-const WHITE := Color("f2f2f2")      # text and the selection marker
+const WHITE := Color("f2f2f2")      # text
 const INK := Color("000000")        # text outline
 const TEXT_SIZE := 22               # pause menu text size
 const BAR_ALPHA := 0.72             # how see-through the unselected bars are
@@ -102,12 +102,7 @@ static func _bar(bg: Color, edge: Color, selected := false) -> StyleBoxFlat:
 	b.border_color = edge
 	b.set_border_width_all(1)
 	if selected:
-		# White marker down the left edge of the selected option
-		b.border_color = WHITE
-		b.border_width_left = 4
-		b.border_width_top = 0
-		b.border_width_right = 0
-		b.border_width_bottom = 0
+		b.set_border_width_all(0)
 	b.content_margin_left = 18
 	b.content_margin_right = 18
 	b.content_margin_top = 5

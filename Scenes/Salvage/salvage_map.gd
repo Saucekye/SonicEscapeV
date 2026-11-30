@@ -7,10 +7,10 @@ var visited := {}                # Vector2i -> true
 
 # Set from the Salvage node's Map settings
 var room_color := Color(0.78, 0.78, 0.74)
-var you_color := Color(0.9, 0.1, 0.12)
+var you_color := Color(1, 1, 1)
 var exit_color := Color(0.25, 0.85, 0.35)
 var entrance_color := Color(0.35, 0.6, 1.0)
-var back_color := Color(0, 0, 0, 0.72)
+var back_color := Color(0.77, 0.09, 0.12, 0.85)
 
 
 func setup(game_node: Node3D, who) -> void:
