@@ -31,21 +31,21 @@ size = Vector2(128.0239, 765.8023)
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_wmdh2"]
 shader = ExtResource("19_m2qmp")
 shader_parameter/vine_atlas = ExtResource("20_xjt8x")
-shader_parameter/vine_rect = Vector4(0, 1105, 181, 170)
+shader_parameter/vine_rect = Vector4(1, 1106, 179, 179)
 shader_parameter/depth_atlas = ExtResource("20_xjt8x")
-shader_parameter/depth_rect = Vector4(363, 1105, 181, 181)
+shader_parameter/depth_rect = Vector4(364, 1106, 179, 179)
 shader_parameter/depth_strength = 0.6000000285
 shader_parameter/use_depth = true
 shader_parameter/decor_atlas = ExtResource("20_xjt8x")
 shader_parameter/decor_rect = Vector4(0, 104, 20, 20)
 shader_parameter/use_decor = true
 shader_parameter/decor_grid = Vector2(6, 3)
-shader_parameter/decor_density = 0.7
+shader_parameter/decor_density = 1.0
 shader_parameter/decor_scale = 0.10000000149012
 shader_parameter/decor_jitter = 1.0
-shader_parameter/decor_seed = 1
+shader_parameter/decor_seed = 4
 shader_parameter/key_color = Color(0.47, 0.9, 0.92, 1)
-shader_parameter/key_tolerance = 0.06
+shader_parameter/key_tolerance = 0.5
 shader_parameter/tiles_around = 3.0
 shader_parameter/tiles_vertical = 1.0
 shader_parameter/spin_speed = 0.25
@@ -59,7 +59,7 @@ region = Rect2(1120, 1656, 560, 1400)
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_pt2ef"]
 shader = ExtResource("23_jkcnm")
 shader_parameter/key_color = Color(0.475, 0.902, 0.918, 1)
-shader_parameter/key_tolerance = 0.06
+shader_parameter/key_tolerance = 0.5
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_pt2ef"]
 atlas = ExtResource("22_m0inr")
@@ -239,9 +239,11 @@ position = Vector2(1274, 637)
 
 [node name="FloweryLyrics" parent="CanvasLayer" unique_id=1495710990 instance=ExtResource("15_kknbe")]
 position = Vector2(0, -600)
+ghost_alpha = 0.25
 ghost_grow_x = 0.4
 ghost_grow_y = 0.24
 pulse_interval = 0.15
+glow_color = Color(1, 0.9490196, 0.2627451, 1)
 
 [node name="Node2D" type="Node2D" parent="." unique_id=1528303241]
 z_index = 1
