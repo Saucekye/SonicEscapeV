@@ -25,7 +25,6 @@ func action() -> void:
 		player.my_meter += Test.trick_meter(2)
 		GlobalCanvasLayer.tricks += 1
 		Test.tricks_done += 1   # run total, scored on the results screen
-		_points_popup(Test.TRICK_SCORE)
 		player.boost_sprite.visible = false
 		
 	var tricks = ["trick1", "trick2", "trick3", "trick4"]
@@ -69,8 +68,6 @@ func _finish() -> void:
 	player.ap.play("trick4")
 	_spin_sprite()
 	_confetti(tricks)
-	if player.has_meta("trick_counter") and is_instance_valid(player.get_meta("trick_counter")):
-		player.get_meta("trick_counter").finish()
 	var cam := get_viewport().get_camera_2d()
 	if cam and cam.has_method("shake"):
 		cam.shake(FINISH_SHAKE_TIME, FINISH_SHAKE)
@@ -130,9 +127,3 @@ func _confetti(tricks: int) -> void:
 		p.emitting = true
 	get_tree().create_timer(2.6).timeout.connect(layer.queue_free)
 
-
-const TRICK_COUNTER := preload("res://Scripts/Effects/trick_counter.gd")
-
-# The chain's running total over your head, like Sonic Rush Adventure
-func _points_popup(points: int) -> void:
-	TRICK_COUNTER.for_player(player).add(points)

@@ -2492,10 +2492,10 @@ position = Vector2(0, 0.24000001)
 visible = false
 z_index = 1
 scale = Vector2(0.009, 0.009)
-offset = Vector2(0, -34)
 sprite_frames = SubResource("SpriteFrames_3p5yj")
 autoplay = "default"
 speed_scale = 0.8
+offset = Vector2(0, -34)
 
 [node name="Parry" type="Sprite2D" parent="." unique_id=2060182861]
 modulate = Color(1, 1, 1, 0)
@@ -2507,7 +2507,7 @@ texture = ExtResource("10_3p5yj")
 libraries/ = SubResource("AnimationLibrary_l6ohk")
 
 [node name="Boost" type="AnimatedSprite2D" parent="." unique_id=956632889]
-modulate = Color(1, 1, 1, 0.64705884)
+modulate = Color(1, 1, 1, 0.32156864)
 z_index = 1
 scale = Vector2(0.017250001, 0.018625)
 sprite_frames = SubResource("SpriteFrames_6pixe")

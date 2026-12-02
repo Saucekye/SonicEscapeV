@@ -78,7 +78,7 @@ func _start():
 		get_parent().get_node("AnimatedSprite2D").visible = true
 		emit_signal("playcutscene")
 		emit_signal("dialogue")
-		await get_tree().create_timer(40).timeout
+		await get_tree().create_timer(40, false).timeout
 		if begin: return
 
 		anim.play("intro_2")
@@ -86,7 +86,7 @@ func _start():
 		if begin: return
 
 		anim.play("intro_3")
-		await get_tree().create_timer(7).timeout
+		await get_tree().create_timer(7, false).timeout
 		if begin: return
 
 		anim.play("intro_4")
@@ -94,7 +94,7 @@ func _start():
 		if begin: return
 
 		anim.play("intro_5")
-		await get_tree().create_timer(3.5).timeout
+		await get_tree().create_timer(3.5, false).timeout
 		if begin: return
 
 		anim.play("intro_6")
@@ -145,7 +145,7 @@ func _process(delta):
 			
 			if sprite.global_position.y > get_viewport_rect().size.y + 200:
 				if Test.level < 24:
-					await get_tree().create_timer(2).timeout
+					await get_tree().create_timer(2, false).timeout
 					GlobalSignals.emit_signal("complete")
 				else:
 					emit_signal("end")
@@ -193,11 +193,11 @@ func start_attack_loop():
 	while state != BossState.DEAD or BossState.FALLING:
 
 		if state != BossState.FLY:
-			await get_tree().process_frame
+			await BossTargets.frame(get_tree())
 			continue
 
 		var wait_time = randf_range(3, 4)
-		await get_tree().create_timer(wait_time).timeout
+		await get_tree().create_timer(wait_time, false).timeout
 
 		if state != BossState.FLY:
 			continue
@@ -207,8 +207,7 @@ func start_attack_loop():
 				await start_punch_attack()
 				next_attack = 1
 			elif next_attack == 1:
-				if Test.level > 24:
-					await start_attack2()
+				await start_attack2()   # charges across the screen
 				next_attack = 2
 			else:
 				await start_follow_attack() 
@@ -216,8 +215,7 @@ func start_attack_loop():
 		else:
 			
 			if next_attack == 0:
-				if Test.level > 24:
-					await start_attack2()
+				await start_attack2()
 				next_attack = 1
 			elif next_attack == 1:
 				await start_attack3()
@@ -273,7 +271,7 @@ func move_to_position(target_pos: Vector2, speed: float) -> void:
 			speed * get_process_delta_time()
 		)
 
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 
 # FACE PLAYER
 
@@ -300,7 +298,7 @@ func start_punch_attack() -> void:
 	elif marker.name == "Marker2D1":
 		sprite.flip_h = false
 		$TextureRect2/AnimationPlayer.play("left")
-	await get_tree().create_timer(0.15).timeout
+	await get_tree().create_timer(0.15, false).timeout
 
 	# attack1 START
 	anim.play("Attack1")
@@ -335,7 +333,7 @@ func start_punch_attack() -> void:
 		BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())
 
 		t += get_process_delta_time()
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 
 	# attack1end (KEEP SUCKING UNTIL ANIMATION ENDS)
 	anim.play("Attack1end")
@@ -348,7 +346,7 @@ func start_punch_attack() -> void:
 		if active_player != null and is_instance_valid(active_player):
 			BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())
 
-			await get_tree().process_frame
+			await BossTargets.frame(get_tree())
 
 		# If boss falls/dies while the sucking animation is happening, bail out
 		if state == BossState.FALLING or state == BossState.DEAD:
@@ -384,7 +382,7 @@ func start_follow_attack() -> void:
 		)
 
 		t += get_process_delta_time()
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 
 	var locked_pos = global_position
 
@@ -397,7 +395,7 @@ func start_follow_attack() -> void:
 		if active_player != null and is_instance_valid(active_player):
 			face_player()
 
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 
 	anim.play("Idle")
 	state = BossState.FLY
@@ -466,7 +464,7 @@ func start_attack3() -> void:
 	anim.play("Attack3")  # swap to your actual animation name
 	$Sprite2D.visible = true
 	$TextureRect3.visible = true
-	await get_tree().create_timer(3.3).timeout
+	await get_tree().create_timer(3.3, false).timeout
 
 	# Resync here: the player may have switched characters during the
 	# long windup above, and we're about to aim using their position.
@@ -496,7 +494,7 @@ func flash_sprite(duration: float = 0.1) -> void:
 
 	sprite_mat.set_shader_parameter("flash_amount", 1.0)
 
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 
 	sprite_mat.set_shader_parameter("flash_amount", 0.0)
 	$hitsfx.play()
@@ -552,7 +550,7 @@ func start_phase2() -> void:
 	state = BossState.PHASE2TRANSITION
 	sprite.visible = false
 	
-	await get_tree().create_timer(5).timeout
+	await get_tree().create_timer(5, false).timeout
 	if not phase2_voice_played:
 		phase2_voice_played = true
 		emit_signal("dialogue2")
@@ -561,7 +559,7 @@ func start_phase2() -> void:
 	health = 50
 
 	
-	await get_tree().create_timer(9).timeout
+	await get_tree().create_timer(9, false).timeout
 	update_health_bar.emit(health, 50)
 	var display = get_parent().get_node("BossHPDisplay")
 	display._set_new_boss(self, "Silver")
@@ -576,7 +574,7 @@ func start_phase2() -> void:
 	start_attack3()
 	$Sprite2D/CanvasLayer/RED.visible = true
 
-	await get_tree().create_timer(14).timeout
+	await get_tree().create_timer(14, false).timeout
 
 # --------------------------------------------------
 # REAL DEATH (Phase 2 only)

@@ -107,6 +107,9 @@ radius = 22.666668
 scale = Vector2(1.5, 1.5)
 script = ExtResource("1_uye2x")
 lifetime = 2.0
+start_speed = 500
+base_speed = 260
+turn = 1.2
 
 [node name="Sprite2D" type="AnimatedSprite2D" parent="." unique_id=2094722535]
 modulate = Color(0, 1.2003384, 1.0603509, 1)

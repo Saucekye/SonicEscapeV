@@ -45,7 +45,7 @@ var hover_offset = 0.0
 
 func _ready():
 	randomize()
-	max_health = min(50, max(15, Test.level * 2))/2
+	max_health = min(75, max(15, Test.level * 2))/2
 	health = max_health # Update the boss HP bar immediately update_health_bar.emit
 # GET CURRENT PLAYER
 
@@ -118,20 +118,20 @@ func start_attack_loop():
 	while state != BossState.DEAD:
 
 		if state != BossState.IDLE and state != BossState.FLY:
-			await get_tree().process_frame
+			await BossTargets.frame(get_tree())
 			continue
 			
 		if phase2:
-			await get_tree().create_timer(randf_range(1.0, 2.0)).timeout
+			await get_tree().create_timer(randf_range(1.0, 2.0), false).timeout
 		else:
-			await get_tree().create_timer(randf_range(3.0, 5.0)).timeout
+			await get_tree().create_timer(randf_range(3.0, 5.0), false).timeout
 
 		if state == BossState.DEAD:
 			break
 
 		if phase2:
 			state = BossState.FLY
-			await get_tree().create_timer(2.0).timeout
+			await get_tree().create_timer(2.0, false).timeout
 			
 		if state == BossState.IDLE or state == BossState.FLY:
 			
@@ -219,7 +219,7 @@ func do_beam_attack():
 			)
 
 		timer += get_process_delta_time()
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 
 	can_fly = false
 
@@ -289,7 +289,7 @@ func do_chase_attack():
 				0.25
 			)
 
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 		
 		if state == BossState.DEAD:
 			attacking = false
@@ -323,7 +323,7 @@ func flash_sprite(duration: float = 0.1):
 
 	sprite_mat.set_shader_parameter("flash_amount", 1.0)
 
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 
 	sprite_mat.set_shader_parameter("flash_amount", 0.0)
 

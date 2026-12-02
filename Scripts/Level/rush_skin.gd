@@ -11,11 +11,14 @@ const ENV_BLEND := 0.6       # how far the colours move to the background's
 
 # Background id
 const STAGES := {
-	1: {"zone": "neon_tech"},
-	2: {"zone": "brick_ruins"},
+	1: {"zone": "neon_tech", "env_blend": 0.1, "fill_contrast": 1.0, "deep_dark": 0.9},   # the city keeps its colour
+	2: {"zone": "brick_ruins", "env_blend": 0.1, "fill_contrast": 1.0, "deep_dark": 0.9},   # keeps its colour too
 	4: {"zone": "roof_town"},
 	5: {"zone": "industrial"},
 }
+
+# The palm tree and flower in the tileset, left as they are
+const DECOR_ROWS := Vector2i(69, 80)
 
 static var _env := {}        # background id -> [shadow, light]
 static var _shapes := {}     # tile source texture + tile -> its picture
@@ -27,6 +30,7 @@ static func apply(layer: TileMapLayer, background_id: int, with_surfaces: bool =
 	var stage: Dictionary = STAGES[background_id]
 	var fill: Texture2D = load(ART + stage.zone + "_fill.png")
 	var strip: Texture2D = load(ART + stage.zone + "_surface.png")
+	_lift_decor(layer)
 	var mask := _mask(layer)
 	if fill == null or strip == null or mask.is_empty():
 		return
@@ -52,7 +56,30 @@ static func apply(layer: TileMapLayer, background_id: int, with_surfaces: bool =
 	m.set_shader_parameter("env_shadow", env[0])
 	m.set_shader_parameter("env_light", env[1])
 	m.set_shader_parameter("env_blend", ENV_BLEND)
+	for key in stage:
+		if key != "zone":
+			m.set_shader_parameter(key, stage[key])   # this stage's own look
 	layer.material = m
+
+
+# Trees go on their own layer so the ground isn't painted over them
+static func _lift_decor(layer: TileMapLayer) -> void:
+	var decor: TileMapLayer = null
+	for cell in layer.get_used_cells():
+		var at := layer.get_cell_atlas_coords(cell)
+		if at.y < DECOR_ROWS.x or at.y > DECOR_ROWS.y:
+			continue
+		var td := layer.get_cell_tile_data(cell)
+		if td and layer.tile_set.get_physics_layers_count() > 0 and td.get_collision_polygons_count(0) > 0:
+			continue   # you can stand on it, so it stays ground
+		if decor == null:
+			decor = TileMapLayer.new()
+			decor.name = "Decor"
+			decor.tile_set = layer.tile_set
+			decor.collision_enabled = false
+			layer.add_child(decor)
+		decor.set_cell(cell, layer.get_cell_source_id(cell), at, layer.get_cell_alternative_tile(cell))
+		layer.erase_cell(cell)
 
 
 # Where the layer is solid, one pixel per tile pixel, with clear tiles above and below

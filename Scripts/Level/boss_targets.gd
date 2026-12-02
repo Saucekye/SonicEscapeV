@@ -28,3 +28,16 @@ static func pull_everyone(tree: SceneTree, toward: Vector2, strength: float, del
 	for p in everyone(tree):
 		var dir: Vector2 = (toward - p.global_position).normalized()
 		p.global_position += dir * strength * delta
+
+
+# The next frame the game isn't paused, so a boss waits out the pause menu
+static func frame(tree: SceneTree) -> void:
+	await tree.process_frame
+	while tree.paused:
+		await tree.process_frame
+
+
+static func physics_frame(tree: SceneTree) -> void:
+	await tree.physics_frame
+	while tree.paused:
+		await tree.physics_frame

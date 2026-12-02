@@ -28,6 +28,7 @@ func _ready():
 	Test.rings = 0
 	Test.mikus_saved = 0   # new run
 	Test.tricks_done = 0
+	Test.died_this_run = false
 	Test.elapsed_sesion_time = 0.0
 	Test.meter = 100
 	Pause.current_scene = "Character_Select_Screen"

@@ -2,10 +2,14 @@ extends Components_Action
 
 const MAX_PEELOUT_SPEED : int = 1800
 
+const STOPPED := 30.0   # slower than this counts as standing still, so a little leftover speed doesn't stop it
+
 func action() -> void:	
 	# Guard: don't process peelout if spindash is active
-	if player.is_spinningdash or player.inp_pressed("ui_down") or player.motion.x != 0:
+	if player.is_spinningdash or player.inp_pressed("ui_down") or absf(player.motion.x) > STOPPED:
 		return
+	if player.inp_pressed("ui_up") and player.is_on_floor():
+		player.motion.x = 0
 		
 	if player.is_on_floor() and player.inp_pressed("ui_up") and player.ball == false and player.next_bounce == false and player.motion.x == 0 and player.direction == 0: 
 		player.control_lock = true
@@ -16,8 +20,10 @@ func action() -> void:
 		if player.inp_pressed("ui_accept") and not player.is_spinning and not player.is_ready:
 			revpeelout()
 
-	elif player.is_on_floor() and player.inp_just_released("ui_up") and player.is_spinning and player.is_ready:
-		# Release: launch forward at full peel-out speed
+	elif player.is_on_floor() and player.inp_just_released("ui_up") and player.is_ready:
+		# Release: launch forward at full peel-out speed (let go before the rev finished, it still goes)
+		if not player.is_spinning:
+			player.spin_charge = maxi(player.spin_charge, 2)
 		player.control_lock = false
 		player.crouch = false
 		player.sfx.pitch_scale = 1.5

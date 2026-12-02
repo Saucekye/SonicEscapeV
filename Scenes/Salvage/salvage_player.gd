@@ -873,6 +873,22 @@ func build_hud(area: Control, tag: String, tag_color: Color) -> void:
 	message.size = Vector2(1000, 100)
 	message.position = Vector2(-500, 60)
 	hud.add_child(message)
+	_add_miku_radar()
+
+
+# Knuckles and Rouge's Miku radar, down here too
+const RADAR := preload("res://Scripts/UI/miku_radar.gd")
+func _add_miku_radar() -> void:
+	var radar := RADAR.new()
+	if not radar.who.has(character):
+		radar.free()
+		return
+	radar.far = 40.0    # metres down here
+	radar.mid = 24.0
+	radar.near = 12.0
+	radar.pixel_scale = 2.8   # this HUD's drawn smaller
+	radar.distance_fn = func(): return game.miku_distance(global_position) if is_instance_valid(game) else INF
+	hud.add_child(radar)
 
 
 # The game's own character icon panel

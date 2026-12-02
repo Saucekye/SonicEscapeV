@@ -38,6 +38,10 @@ var _touch_button := {}            # touch index -> button index
 var _held_actions := {}            # action -> count of things holding it
 var _tex := {}
 var _style := -1
+# A thumb still on the stick when the next floor loads keeps going
+static var _carry_touch := -1
+static var _carry_origin := Vector2.ZERO
+static var _carry_pos := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -66,6 +70,18 @@ func _ready() -> void:
 			if child is CanvasItem:
 				child.visible = false
 			child.process_mode = Node.PROCESS_MODE_DISABLED
+	_resume_stick.call_deferred()
+
+
+func _resume_stick() -> void:
+	if _carry_touch == -1 or _stick_touch != -1:
+		return
+	_stick_touch = _carry_touch
+	_stick_origin = _carry_origin
+	if Test.touch_style == 1:
+		_update_dpad(_carry_pos)
+	else:
+		_update_stick(_carry_pos)
 
 
 func _process(_delta: float) -> void:
@@ -104,6 +120,10 @@ func _notification(what: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and not event.pressed and event.index == _carry_touch:
+		_carry_touch = -1
+	elif event is InputEventScreenDrag and event.index == _carry_touch:
+		_carry_pos = event.position
 	if not visible or get_tree().paused or Pause.visible:
 		return
 	if event is InputEventScreenTouch:
@@ -135,6 +155,10 @@ func _touch_down(index: int, pos: Vector2) -> void:
 		_stick_touch = index
 		_stick_origin = pos
 		_update_stick(pos)
+	if _stick_touch == index:
+		_carry_touch = index
+		_carry_origin = _stick_origin
+		_carry_pos = pos
 
 
 func _touch_move(index: int, pos: Vector2) -> void:
@@ -146,6 +170,7 @@ func _touch_move(index: int, pos: Vector2) -> void:
 		if d.length() > STICK_RADIUS * 1.6:
 			_stick_origin = pos - d.normalized() * STICK_RADIUS * 1.6
 		_update_stick(pos)
+		_carry_origin = _stick_origin
 	elif _touch_button.has(index):
 		var b := _button_at(pos, 1.1)
 		if b >= 0 and b != _touch_button[index]:

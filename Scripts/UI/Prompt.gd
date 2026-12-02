@@ -48,6 +48,8 @@ func spawn_follower():
 	follower_spawned = true
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
+const EXE_PICTURE := "res://Sprites/Obstacles/2011X/Sprite-00062.png"
+
 func _process(delta: float) -> void:
 	$CanvasLayer/Label2.text = str(GlobalCanvasLayer.tricks)
 	$CanvasLayer/Label2.scale = Vector2(10+GlobalCanvasLayer.tricks, 10+GlobalCanvasLayer.tricks)
@@ -68,14 +70,18 @@ func _process(delta: float) -> void:
 		$CanvasLayer/Label2.modulate = Color(1, 0, 0)
 		$CanvasLayer/TextureRect.modulate.a = min(GlobalCanvasLayer.tricks / 22.0, 1.0)
 		
-		var random_index = rng.randi_range(0, textures.size() - 1)
-		var new_texture = textures[random_index]
+		# 21 or more always summons 2011X
+		var new_texture = textures[0]
+		for t in textures:
+			if t.resource_path == EXE_PICTURE:
+				new_texture = t
+		var summon: bool = new_texture.resource_path == EXE_PICTURE
+		if not Test.jumpscares:
+			new_texture = textures[-1]   # Eggman, not Sonic.exe (he still comes)
 		if texture_change == false:  
 			$CanvasLayer/TextureRect.texture = new_texture
 			texture_change = true
-			
-			# Spawn follower if texture is Sprite-00062.png
-			if new_texture.resource_path == "res://Sprites/Obstacles/2011X/Sprite-00062.png" and not follower_spawned:
+			if summon and not follower_spawned:
 				spawn_follower()
 			
 	elif GlobalCanvasLayer.tricks > 15:

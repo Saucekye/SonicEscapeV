@@ -63,6 +63,8 @@ func _ready():
 	Test.rest = false  # default; set to true only when a rest chunk spawns
 	Test.in_rest_area = false   # set below for rest areas
 	Test.floor_done = false
+	Test.pit_y = INF
+	_set_pit.call_deferred()
 	if test_boss:
 		_spawn_single_chunk(test_boss)
 		return
@@ -95,6 +97,21 @@ func _ready():
 			if c is Node2D and c.name.begins_with("SkyRoute"):
 				parts.append(c)   # sky routes aren't chunks, but they're part of the floor
 		get_node(minimap_path).build_map(parts)
+
+
+# Below the lowest ground of the floor is a bottomless pit
+const PIT_BELOW := 700.0
+
+func _set_pit() -> void:
+	var lowest := -INF
+	for layer in find_children("*", "TileMapLayer", true, false):
+		var used: Rect2i = layer.get_used_rect()
+		if used.size == Vector2i.ZERO:
+			continue
+		var r: Rect2 = layer.get_global_transform() * Rect2(Vector2(used.position * layer.tile_set.tile_size), Vector2(used.size * layer.tile_set.tile_size))
+		lowest = maxf(lowest, r.end.y)
+	if lowest > -INF:
+		Test.pit_y = lowest + PIT_BELOW
 
 
 # The Sonic Escape panel's Play on an enemy

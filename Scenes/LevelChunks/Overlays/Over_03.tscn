@@ -28,7 +28,7 @@ point_count = 4
 position = Vector2(5580.8, 1428.48)
 
 [node name="Enemy2" parent="Enemies" unique_id=1654941210 instance=ExtResource("2_nii02")]
-position = Vector2(6867.2, 902.39996)
+position = Vector2(6867.2, 940.8)
 
 [node name="Enemy3" parent="Enemies" unique_id=1348320903 instance=ExtResource("1_ntdia")]
 position = Vector2(6963.2, 1466.88)
@@ -90,19 +90,19 @@ position = Vector2(5206.4, 1332.7999)
 position = Vector2(5331.2, 1383.2)
 
 [node name="Ring19" parent="Rings" unique_id=861462384 instance=ExtResource("3_e7nhh")]
-position = Vector2(6540.8, 1059.84)
+position = Vector2(6540.8, 1098.24)
 
 [node name="Ring20" parent="Rings" unique_id=1855292849 instance=ExtResource("3_e7nhh")]
-position = Vector2(6617.6, 1059.84)
+position = Vector2(6617.6, 1098.24)
 
 [node name="Ring21" parent="Rings" unique_id=197669827 instance=ExtResource("3_e7nhh")]
-position = Vector2(6694.4004, 1059.84)
+position = Vector2(6694.4, 1098.24)
 
 [node name="Ring22" parent="Rings" unique_id=868130945 instance=ExtResource("3_e7nhh")]
-position = Vector2(6771.2, 1059.84)
+position = Vector2(6771.2, 1098.24)
 
 [node name="Ring23" parent="Rings" unique_id=1136891438 instance=ExtResource("3_e7nhh")]
-position = Vector2(6848, 1059.84)
+position = Vector2(6848, 1098.24)
 
 [node name="Ring24" parent="Rings" unique_id=1076781082 instance=ExtResource("3_e7nhh")]
 position = Vector2(6924.8, 1059.84)
@@ -153,16 +153,16 @@ position = Vector2(8691.2, 1443.84)
 position = Vector2(8806.4, 1443.84)
 
 [node name="Ring40" parent="Rings" unique_id=649304862 instance=ExtResource("3_e7nhh")]
-position = Vector2(8921.6, 1443.84)
+position = Vector2(8921.6, 1482.24)
 
 [node name="Ring41" parent="Rings" unique_id=304993794 instance=ExtResource("3_e7nhh")]
-position = Vector2(9036.801, 1405.44)
+position = Vector2(9036.8, 1443.84)
 
 [node name="Ring42" parent="Rings" unique_id=1235024427 instance=ExtResource("3_e7nhh")]
-position = Vector2(9152, 1405.44)
+position = Vector2(9152, 1443.84)
 
 [node name="Ring43" parent="Rings" unique_id=1303446807 instance=ExtResource("3_e7nhh")]
-position = Vector2(9267.2, 1405.44)
+position = Vector2(9267.2, 1443.84)
 
 [node name="Ring44" parent="Rings" unique_id=1538650584 instance=ExtResource("3_e7nhh")]
 position = Vector2(9382, 1426)

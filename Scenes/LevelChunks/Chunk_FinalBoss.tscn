@@ -2350,6 +2350,8 @@ z_index = 2
 position = Vector2(1632.0001, 618)
 scale = Vector2(1.25, 1.25)
 script = ExtResource("5_48imp")
+base_projectile_lifetime = 4.0
+max_projectile_lifetime = 6.5
 attack1_projectile = ExtResource("7_gx7f5")
 
 [node name="TextureRect3" type="ColorRect" parent="Node2D" unique_id=2065524563]

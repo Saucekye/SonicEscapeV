@@ -1,7 +1,7 @@
 extends Components_Action
 
 @export var homing_speed: float = 2000.0
-@export var homing_range: float = 340   ## how far it reaches
+@export var homing_range: float = 500   ## how far it reaches
 @export var max_homing_time: float = 0.6
 @export var hit_distance: float = 40.0
 @export var hit_bounce_y: float = 650.0
@@ -11,6 +11,8 @@ var reticle: Sprite2D
 var reticle_sfx: AudioStreamPlayer
 var homing_active := false
 var ring: Node2D   # the homing attack's reach, shown round you while you could use it
+var line: Line2D   # from you to who you'll hit
+@export var line_colour := Color(0.65, 0.9, 1.0, 0.6)
 
 ## The circle showing how far the homing attack reaches
 @export var show_range := false
@@ -45,6 +47,16 @@ func _ready() -> void:
 	ring.visible = false
 	get_tree().current_scene.add_child.call_deferred(ring)
 
+	# The line to the target
+	line = Line2D.new()
+	line.width = 2.0
+	line.default_color = line_colour
+	line.top_level = true
+	line.z_index = 99
+	line.points = [Vector2.ZERO, Vector2.ZERO]
+	line.visible = false
+	get_tree().current_scene.add_child.call_deferred(line)
+
 	# Create reticle sound
 	reticle_sfx = AudioStreamPlayer.new()
 	reticle_sfx.stream = load("res://Sounds/SonicSFX/Sonic Homing Attack Reticle SFX.mp3")
@@ -60,6 +72,9 @@ func _exit_tree() -> void:
 
 	if is_instance_valid(ring):
 		ring.queue_free()
+
+	if is_instance_valid(line):
+		line.queue_free()
 
 
 func _process(_delta: float) -> void:
@@ -80,6 +95,9 @@ func _process(_delta: float) -> void:
 		if ring.visible:
 			ring.queue_redraw()
 
+	if is_instance_valid(line):
+		line.visible = false
+
 	# Only show the reticle while airborne
 	if player.is_on_floor() or homing_active:
 		reticle.visible = false
@@ -95,6 +113,10 @@ func _process(_delta: float) -> void:
 	if target != null:
 		reticle.visible = true
 		reticle.global_position = target.global_position
+		# Not while holding down, that cancels it
+		if is_instance_valid(line) and player.is_player and not player.inp_pressed("ui_down"):
+			line.visible = true
+			line.points = [player.global_position, target.global_position]
 
 		# Play reticle sound once when target is acquired
 		if is_instance_valid(reticle_sfx) and not reticle_sfx.playing:

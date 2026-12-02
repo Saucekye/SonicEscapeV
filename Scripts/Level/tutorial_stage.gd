@@ -52,6 +52,10 @@ func _physics_process(_delta: float) -> void:
 	_was_on_wall = on_wall
 	if not on_floor and GlobalCanvasLayer.get("tricks") and int(GlobalCanvasLayer.tricks) > 0:
 		_mark("trick")
+	if not on_floor and p.get("insta_used") == true:
+		_mark("insta")
+	if p.get("light_dashing") == true:
+		_mark("lightdash")
 	if p.get("next_bounce") == true and p.get("falling") == true:
 		_mark("stomp")
 	var ap = p.get("ap")

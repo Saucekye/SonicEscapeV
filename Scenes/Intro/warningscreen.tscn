@@ -1171,7 +1171,7 @@ scale = Vector2(2, 2)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 text = "This game may contain disturbing imagery.
-"
+Jumpscares can be turned off in the settings."
 horizontal_alignment = 1
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="start" unique_id=2064696970]

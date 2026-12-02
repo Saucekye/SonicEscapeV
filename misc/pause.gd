@@ -82,6 +82,20 @@ func _add_zoom_setting():
 	crt_toggle.toggled.connect(func(on): Test.crt_enabled = on)
 	crt_row.add_child(crt_toggle)
 	settings.add_child(crt_row)
+	# Sonic.exe on/off
+	var js_row := HBoxContainer.new()
+	js_row.name = "JumpscareBox"
+	var js_label := Label.new()
+	js_label.text = "Jumpscares"
+	js_row.add_child(js_label)
+	var js_toggle := CheckButton.new()
+	js_toggle.focus_mode = Control.FOCUS_ALL
+	js_toggle.button_pressed = Test.jumpscares
+	js_toggle.toggled.connect(func(on):
+		Test.jumpscares = on
+		Test.save_setting("jumpscares", on))
+	js_row.add_child(js_toggle)
+	settings.add_child(js_row)
 	# Touch controls
 	var tc_row := HBoxContainer.new()
 	tc_row.name = "TouchBox"
@@ -229,8 +243,8 @@ func _on_resume_pressed():
 func _on_quit_pressed():
 	if current_scene == "Node2D":
 		visible = false
-		get_tree().paused = false 
-		Test.quit = true
+		# Stays paused while it fades out, so nothing can hit you mid-quit
+		Test.fade_and_change_scene()
 
 # Toggle pause menu with Esc or controller Start button
 func _unhandled_input(event):

@@ -35,7 +35,7 @@ signal update_health_bar(boss_health : int, boss_max_health : int)
 func _ready():
 	$TextureRect2.visible = false
 	sprite_mat = sprite.material as ShaderMaterial
-	max_health = min(50, max(15, Test.level * 2))
+	max_health = min(75, max(15, Test.level * 2))
 	health = max_health # Update the boss HP bar immediately update_health_bar.emit
 # FIND ACTIVE PLAYER
 
@@ -110,10 +110,10 @@ func start_attack_loop():
 	while state != BossState.DEAD:
 
 		if state != BossState.FLY:
-			await get_tree().process_frame
+			await BossTargets.frame(get_tree())
 			continue
 
-		await get_tree().create_timer(randf_range(1.5, 3)).timeout
+		await get_tree().create_timer(randf_range(1.5, 3), false).timeout
 
 		if state != BossState.FLY:
 			continue
@@ -172,7 +172,7 @@ func move_to_position(target_pos: Vector2, speed: float) -> void:
 			speed * get_process_delta_time()
 		)
 
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 
 # FACE PLAYER
 
@@ -199,7 +199,7 @@ func start_punch_attack() -> void:
 	elif marker.name == "Marker2D1":
 		sprite.flip_h = false
 		$TextureRect2/AnimationPlayer.play("right")
-	await get_tree().create_timer(0.15).timeout
+	await get_tree().create_timer(0.15, false).timeout
 
 	# attack1 START
 	anim.play("attack1")
@@ -235,7 +235,7 @@ func start_punch_attack() -> void:
 		BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())
 
 		t += get_process_delta_time()
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 
 	# attack1end (KEEP SUCKING UNTIL ANIMATION ENDS)
 	anim.play("attack1end")
@@ -247,7 +247,7 @@ func start_punch_attack() -> void:
 		if active_player != null and is_instance_valid(active_player):
 			BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())
 
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 		
 		# If boss is defeathed the sucking animation is happening,
 		# make sure to set their state to dead
@@ -285,7 +285,7 @@ func start_follow_attack() -> void:
 		)
 
 		t += get_process_delta_time()
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 
 	var locked_pos = global_position
 
@@ -298,7 +298,7 @@ func start_follow_attack() -> void:
 		if active_player != null and is_instance_valid(active_player):
 			face_player()
 
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 
 	anim.play("idle")
 	state = BossState.FLY
@@ -309,7 +309,7 @@ func flash_sprite(duration: float = 0.1) -> void:
 
 	sprite_mat.set_shader_parameter("flash_amount", 1.0)
 
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 
 	sprite_mat.set_shader_parameter("flash_amount", 0.0)
 	$hitsfx.play()
