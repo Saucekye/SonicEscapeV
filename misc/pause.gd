@@ -227,7 +227,7 @@ func _process(_delta):
 	if has_node("Panel/Menu/Restart"):
 		$Panel/Menu/Restart.visible = current_scene != "Salvage"
 		
-	if current_scene == "Character_Select_Screen" or current_scene == "Node2D": 
+	if current_scene == "Character_Select_Screen" or current_scene == "Node2D" or current_scene == "Salvage":   # Salvage too, so nobody's stuck in there
 		$Panel/Menu/Quit.visible = true
 	else:
 		$Panel/Menu/Quit.visible = false
@@ -241,7 +241,9 @@ func _on_resume_pressed():
 	emit_signal("resume_game")
 
 func _on_quit_pressed():
-	if current_scene == "Node2D":
+	if current_scene == "Salvage":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if current_scene == "Node2D" or current_scene == "Salvage":
 		visible = false
 		# Stays paused while it fades out, so nothing can hit you mid-quit
 		Test.fade_and_change_scene()

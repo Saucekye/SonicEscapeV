@@ -586,12 +586,37 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	Engine.max_physics_steps_per_frame = _steps_before
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # the menus need it back
 	for m in mats.values():
 		if m is ShaderMaterial:
 			m.set_shader_parameter("alarm_light", Vector3.ZERO)
 
 
+# A hint at the start so nobody feels stuck down here
+const QUIT_HINT_TIME := 8.0
+
+func _show_quit_hint() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 120   # over the screen effects
+	var hint := Label.new()
+	hint.text = "Tap Pause to pause or quit" if Test.mobile else "Esc / Start: pause or quit"
+	hint.add_theme_font_size_override("font_size", 22)
+	hint.add_theme_color_override("font_outline_color", Color.BLACK)
+	hint.add_theme_constant_override("outline_size", 6)
+	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint.position.y -= 40
+	layer.add_child(hint)
+	add_child(layer)
+	var t := create_tween()
+	t.tween_interval(QUIT_HINT_TIME)
+	t.tween_property(hint, "modulate:a", 0.0, 1.0)
+	t.tween_callback(layer.queue_free)
+
+
 func _ready() -> void:
+	_show_quit_hint()
 	top_down = force_top_down or Test.salvage_top_down
 	if not Test.jumpscares:
 		jumpscares = false   # Settings: you just see yourself get flung
