@@ -8,6 +8,7 @@
 [ext_resource type="TileSet" uid="uid://mgepbxbl6ur7" path="res://Tileset/TestTilesBlue.tres" id="6_f4tbb"]
 [ext_resource type="Script" uid="uid://bg42bc20ofxy0" path="res://Scripts/UI/map.gd" id="7_nurcc"]
 [ext_resource type="PackedScene" uid="uid://v3wtxibbx6v2" path="res://Scenes/Obstacles/Spring/Spring.tscn" id="8_8nnuj"]
+[ext_resource type="PackedScene" uid="uid://rubqmb3lpa5r" path="res://Scenes/Level/killplane.tscn" id="9_r0fvh"]
 
 [sub_resource type="Curve2D" id="Curve2D_1bln8"]
 _data = {
@@ -20,6 +21,9 @@ _data = {
 "points": PackedVector2Array(0, 0, 0, 0, 0, 0, -172.80005, 38.40001, 172.80005, -38.40001, 268.8003, -134.40002, -182.40002, -32.64, 182.40002, 32.64, 691.2002, -153.60004, 0, 0, 0, 0, 998.4004, -3.8400269)
 }
 point_count = 4
+
+[sub_resource type="SegmentShape2D" id="SegmentShape2D_eq5vy"]
+b = Vector2(8432, 129)
 
 [node name="Chunk_41" type="Node2D" unique_id=1616406163]
 
@@ -349,3 +353,12 @@ position = Vector2(3488, 2131.2)
 
 [node name="End" type="Marker2D" parent="." unique_id=1783572418]
 position = Vector2(11936, 1440)
+
+[node name="Killplane" parent="." unique_id=1004025719 node_paths=PackedStringArray("position_reset_marker") instance=ExtResource("9_r0fvh")]
+position = Vector2(3488, 2879)
+position_reset_marker = NodePath("../Start")
+
+[node name="CollisionShape2D" parent="Killplane" index="0" unique_id=1654097460]
+shape = SubResource("SegmentShape2D_eq5vy")
+
+[editable path="Killplane"]

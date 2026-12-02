@@ -39,12 +39,10 @@ position = Vector2(1843.2, -1689.5898)
 [node name="Node2D" parent="Springs" unique_id=571172564 instance=ExtResource("4_svuiv")]
 position = Vector2(998, -332)
 spring_velocity = Vector2(0, -1500)
-show_arc = true
 
 [node name="Node2D2" parent="Springs" unique_id=20875339 instance=ExtResource("4_svuiv")]
-position = Vector2(330, -793)
+position = Vector2(350, -793)
 spring_velocity = Vector2(0, -1550)
-show_arc = true
 
 [node name="Node2D3" parent="Springs" unique_id=436274971 instance=ExtResource("4_svuiv")]
 position = Vector2(263, -1546)
@@ -92,12 +90,6 @@ position = Vector2(998, -601)
 [node name="Ring Strand5" parent="Rings" unique_id=1617995078 instance=ExtResource("5_sa0hj")]
 position = Vector2(193, -344)
 
-[node name="Ring Strand6" parent="Rings" unique_id=1582788650 instance=ExtResource("5_sa0hj")]
-position = Vector2(131, -1585)
-
-[node name="Ring Strand7" parent="Rings" unique_id=1622768473 instance=ExtResource("5_sa0hj")]
-position = Vector2(135, -1652)
-
 [node name="Ring Strand8" parent="Rings" unique_id=1593710014 instance=ExtResource("5_sa0hj")]
 position = Vector2(-524, -1783)
 
@@ -109,6 +101,12 @@ position = Vector2(415, -1746)
 
 [node name="Ring Strand11" parent="Rings" unique_id=1636834519 instance=ExtResource("5_sa0hj")]
 position = Vector2(561, -1864)
+
+[node name="Ring Strand6" parent="Rings" unique_id=284299755 instance=ExtResource("5_sa0hj")]
+position = Vector2(128, -1562)
+
+[node name="Ring Strand7" parent="Rings" unique_id=1685320387 instance=ExtResource("5_sa0hj")]
+position = Vector2(127, -1616)
 
 [node name="Rails" type="Node2D" parent="." unique_id=475236091]
 scale = Vector2(0.8, 0.8)
@@ -128,3 +126,4 @@ position = Vector2(611, -1431)
 
 [node name="GroundEnemy" parent="Enemies" unique_id=905454373 instance=ExtResource("7_nucgo")]
 position = Vector2(517, -432)
+movement = 0

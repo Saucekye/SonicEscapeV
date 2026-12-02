@@ -24,7 +24,7 @@ script = ExtResource("2_ntebp")
 position = Vector2(718.75, -232.5)
 
 [node name="Node2D2" parent="Level" unique_id=170321603 instance=ExtResource("3_jopsx")]
-position = Vector2(1063.8, -1245)
+position = Vector2(1064.565, -1245)
 rotation = -1.5707964
 
 [node name="Start" type="Marker2D" parent="." unique_id=1254039951]
@@ -39,25 +39,21 @@ position = Vector2(1843.2, -1689.5898)
 position = Vector2(369, -448)
 spring_velocity = Vector2(0, -2000)
 gravityarc = 2000.0
-show_arc = true
 
 [node name="Node2D2" parent="Springs" unique_id=1446598267 instance=ExtResource("3_1esyr")]
 position = Vector2(427, -448)
 spring_velocity = Vector2(0, -2000)
 gravityarc = 2000.0
-show_arc = true
 
 [node name="Node2D3" parent="Springs" unique_id=690365263 instance=ExtResource("3_1esyr")]
 position = Vector2(639, -1251)
 spring_velocity = Vector2(0, -2000)
 gravityarc = 1500.0
-show_arc = true
 
 [node name="Node2D4" parent="Springs" unique_id=335655480 instance=ExtResource("3_1esyr")]
 position = Vector2(698, -1251)
 spring_velocity = Vector2(0, -2000)
 gravityarc = 1500.0
-show_arc = true
 
 [node name="Rings" type="Node2D" parent="." unique_id=202313250]
 
@@ -145,3 +141,5 @@ spring_velocity = Vector2(0, -2500)
 ignore_rotation = true
 independent_rotation = 90.0
 force_player_roll = true
+
+[editable path="Level/Node2D2"]

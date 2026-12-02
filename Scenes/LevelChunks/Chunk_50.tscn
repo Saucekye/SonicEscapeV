@@ -60,7 +60,6 @@ scale = Vector2(0.8, 0.8)
 [node name="Spring4" parent="Level" unique_id=1791665285 instance=ExtResource("4_douak")]
 position = Vector2(25417.494, 3503.0095)
 spring_velocity = Vector2(0, -1800)
-show_arc = true
 
 [node name="TileMapLayer" type="TileMapLayer" parent="Level" unique_id=884459683]
 position = Vector2(4360, 1800)
@@ -71,7 +70,7 @@ script = ExtResource("6_dyh7j")
 
 [node name="Spring5" parent="Level" unique_id=535305846 instance=ExtResource("4_douak")]
 position = Vector2(23651.244, 2879.2595)
-spring_velocity = Vector2(0, -2000)
+spring_velocity = Vector2(0, -2100)
 
 [node name="Node2D" type="Node2D" parent="." unique_id=6465434]
 

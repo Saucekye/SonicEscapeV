@@ -210,21 +210,6 @@ position = Vector2(8268.801, 253.43994)
 [node name="Ring56" parent="Rings" unique_id=1997492919 instance=ExtResource("3_j1kog")]
 position = Vector2(8345.6, 253.43994)
 
-[node name="Ring Strand" parent="Rings" unique_id=271297255 instance=ExtResource("4_j6iun")]
-position = Vector2(7704, 1406)
-
-[node name="Ring Strand2" parent="Rings" unique_id=1019265192 instance=ExtResource("4_j6iun")]
-position = Vector2(7703, 1344)
-
-[node name="Ring Strand3" parent="Rings" unique_id=433211075 instance=ExtResource("4_j6iun")]
-position = Vector2(7703, 1285)
-
-[node name="Ring Strand4" parent="Rings" unique_id=328477247 instance=ExtResource("4_j6iun")]
-position = Vector2(7552, 1406)
-
-[node name="Ring Strand5" parent="Rings" unique_id=257363812 instance=ExtResource("4_j6iun")]
-position = Vector2(7552, 1348)
-
 [node name="Rails" type="Node2D" parent="." unique_id=1792187236]
 
 [node name="Rail1" parent="Rails" unique_id=386877770 instance=ExtResource("4_o6yvv")]
@@ -261,5 +246,20 @@ position = Vector2(3488, 1440)
 [node name="End" type="Marker2D" parent="." unique_id=1632696202]
 position = Vector2(9248, 57.599976)
 
-[node name="Ring Strand" parent="." unique_id=1468036805 instance=ExtResource("4_j6iun")]
-position = Vector2(7552, 1288)
+[node name="Ring Strand" parent="." unique_id=1370701911 instance=ExtResource("4_j6iun")]
+position = Vector2(7712, 1408)
+
+[node name="Ring Strand2" parent="." unique_id=1881339211 instance=ExtResource("4_j6iun")]
+position = Vector2(7566, 1409)
+
+[node name="Ring Strand3" parent="." unique_id=1359539410 instance=ExtResource("4_j6iun")]
+position = Vector2(7711, 1352)
+
+[node name="Ring Strand4" parent="." unique_id=2074631312 instance=ExtResource("4_j6iun")]
+position = Vector2(7565, 1353)
+
+[node name="Ring Strand5" parent="." unique_id=497257439 instance=ExtResource("4_j6iun")]
+position = Vector2(7564, 1297)
+
+[node name="Ring Strand6" parent="." unique_id=456810546 instance=ExtResource("4_j6iun")]
+position = Vector2(7712, 1296)

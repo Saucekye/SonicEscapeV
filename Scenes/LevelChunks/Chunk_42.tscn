@@ -35,7 +35,7 @@ point_count = 4
 position = Vector2(5657.6, 2234.8801)
 
 [node name="Enemy2" parent="Enemies" unique_id=1842825398 instance=ExtResource("1_x2rks")]
-position = Vector2(6886.4004, 2234.8801)
+position = Vector2(6819.0005, 2198)
 
 [node name="Enemy3" parent="Enemies" unique_id=566170912 instance=ExtResource("1_x2rks")]
 position = Vector2(8115.2, 2158.08)
@@ -270,7 +270,7 @@ position = Vector2(12208, 2352)
 spring_velocity = Vector2(574.9206, -1521.9357)
 
 [node name="Spring2" parent="Level" unique_id=1018570953 instance=ExtResource("8_rqmhb")]
-position = Vector2(8704, 2832)
+position = Vector2(8773.75, 2832.5)
 spring_velocity = Vector2(668.4521, -1468.5176)
 
 [node name="Spring3" parent="Level" unique_id=1713187416 instance=ExtResource("8_rqmhb")]
@@ -281,4 +281,4 @@ spring_velocity = Vector2(468.30588, -1468.5176)
 position = Vector2(3488, 1440)
 
 [node name="End" type="Marker2D" parent="." unique_id=1465872545]
-position = Vector2(11628.801, 1440)
+position = Vector2(11628.8, 1440)
