@@ -40,7 +40,7 @@ func update_position_based_on_orientation():
 	mobile_var = "Good"
 
 func spawn_follower():
-	if follower_spawned or Test.in_rest_area:
+	if follower_spawned or not Test.exe_allowed():
 		return   # never in the rest areas
 	# Option 1: If you created a scene file
 	follower_instance = follower_scene.instantiate()
@@ -66,7 +66,12 @@ func _process(delta: float) -> void:
 	else:
 		$CanvasLayer/Label2.visible = true
 		
-	if GlobalCanvasLayer.tricks > 20:
+	var exe_ok := Test.exe_allowed()   # not in rest areas or boss fights
+	if not exe_ok:
+		AudioServer.set_bus_volume_db(music_bus_index, 0)
+		$CanvasLayer/TextureRect.modulate.a = 0
+		$CanvasLayer/TextureRect2.modulate.a = 0
+	if GlobalCanvasLayer.tricks > 20 and exe_ok:
 		$CanvasLayer/Label2.modulate = Color(1, 0, 0)
 		$CanvasLayer/TextureRect.modulate.a = min(GlobalCanvasLayer.tricks / 22.0, 1.0)
 		
@@ -84,7 +89,7 @@ func _process(delta: float) -> void:
 			if summon and not follower_spawned:
 				spawn_follower()
 			
-	elif GlobalCanvasLayer.tricks > 15:
+	elif GlobalCanvasLayer.tricks > 15 and exe_ok:
 		$CanvasLayer/TextureRect2.modulate.a = min(GlobalCanvasLayer.tricks / 22.0, 1.0)
 		var new_volume = max(-GlobalCanvasLayer.tricks * 1.25, -80)
 		AudioServer.set_bus_volume_db(music_bus_index, new_volume)

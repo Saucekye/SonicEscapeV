@@ -4,6 +4,10 @@ var bestTimeFloat := INF
 var bestTimeText := ""
 var elapsed_sesion_time : float = 0	# Total run time
 var in_rest_area := false	# True in rest areas, where neither timer runs
+
+# 2011X can't be summoned in rest areas or boss fights
+func exe_allowed() -> bool:
+	return not in_rest_area and not (level > 0 and level % 4 == 0)
 var reading_page := false	# the rest tree's page is open
 var floor_done := false	# True once this floor's goal is touched or its boss is beaten
 var music = false

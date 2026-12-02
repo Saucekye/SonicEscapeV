@@ -62,6 +62,7 @@ func _ready():
 	Test.shields_left = maxi(Test.shields_left, Test.shields_each_floor)
 	Test.rest = false  # default; set to true only when a rest chunk spawns
 	Test.in_rest_area = false   # set below for rest areas
+	GlobalCanvasLayer.tricks = 0   # a combo doesn't carry into the next floor (it could summon 2011X there)
 	Test.floor_done = false
 	Test.pit_y = INF
 	_set_pit.call_deferred()
