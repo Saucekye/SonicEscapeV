@@ -17,6 +17,9 @@ var speed_multiplier = 1.8
 
 # State
 var is_being_held = false
+# Online: she was picked up on this machine
+var _held_local := false
+var _released_local := false
 var _stuck := 0.0
 var has_touched_surface = false
 
@@ -45,7 +48,7 @@ func _ready():
 	if Test.playtest_look:
 		textures.assign([Test.playtest_look])   # the Sonic Escape panel's Play
 	if textures.size() > 0:
-		$Sprite2D.texture = textures[randi_range(0, textures.size() - 1)]
+		$Sprite2D.texture = textures[Net.shared_rng("miku").randi_range(0, textures.size() - 1)]
 
 	$Arrow.visible = false
 	$Attackbox.monitorable = false
@@ -161,7 +164,7 @@ func _physics_process(delta):
 		_stuck += delta
 	else:
 		_stuck = 0.0
-	if _stuck > 1.5 or global_position.y > Test.pit_y:
+	if (_stuck > 1.5 or global_position.y > Test.pit_y) and (not Net.online or Net.is_host):
 		_come_back()
 
 	# STOP CONDITION
@@ -217,6 +220,7 @@ func _come_back() -> void:
 	is_spinning = false
 	spin_speed = 0
 	set_item_group(false)
+	Net.miku_event(self, "free")   # online, everyone sees her back
 
 
 # --------------------------------------------------
@@ -224,6 +228,10 @@ func _come_back() -> void:
 # --------------------------------------------------
 
 func start_spinning(throw_direction: Vector2):
+	if _released_local:
+		_released_local = false
+		Net.miku_event(self, "throw", {"vx": velocity.x, "vy": velocity.y, "dx": throw_direction.x, "dy": throw_direction.y})
+
 	is_spinning = true
 	has_touched_surface = false
 
@@ -246,6 +254,8 @@ func start_spinning(throw_direction: Vector2):
 # PICKUP
 
 func disable_physics(by = null):
+	if by != null:
+		set_meta("by_p2", by.get("input_prefix") == "p2_")   # whose score she counts for
 
 	is_being_held = true
 	velocity = Vector2.ZERO
@@ -260,11 +270,19 @@ func disable_physics(by = null):
 		by.my_meter += 25   # whoever picked her up
 	else:
 		Test.meter += 25
+	_held_local = by != null and by.get("is_player") == true
+	if _held_local:
+		Net.miku_event(self, "held")   # online: the others see her with this player
 
 # --------------------------------------------------
 # DROP
 
 func enable_physics():
+	_released_local = _held_local
+	if _held_local:
+		_held_local = false
+		Net.miku_event(self, "free")
+
 	is_being_held = false
 	has_touched_surface = false
 	velocity = Vector2.ZERO
@@ -312,6 +330,7 @@ func knock_off(dir_x: float) -> void:
 	set_meta("lost", true)
 	if dir_x == 0.0:
 		dir_x = [-1.0, 1.0].pick_random()
+	Net.miku_event(self, "lost", {"d": dir_x})   # online: knocked off for everyone
 	is_being_held = false
 	is_spinning = false
 	set_item_group(false)

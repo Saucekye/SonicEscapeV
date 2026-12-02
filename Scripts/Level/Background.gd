@@ -9,6 +9,8 @@ extends Node2D
 static var parallax_index: int = 0
 
 var parallax_scenes: Array[PackedScene] = []
+var _shown_scene: PackedScene   # the background in use, for make_copy
+const PIXEL_MATCH := "res://Scripts/Level/pixel_match.gd"   # from the visual pass, if it's in
 var _styles := {}               # scene -> stage look
 
 
@@ -54,6 +56,7 @@ func _spawn_parallax():
 	Test.current_background = id
 	Test.current_background_name = scene.resource_path.get_file().get_basename()
 
+	_shown_scene = scene
 	var bg = scene.instantiate()
 	add_child(bg)
 	_add_atmosphere(bg, Test.current_background)
@@ -67,9 +70,21 @@ func _spawn_specific(scene: PackedScene, id: int):
 	Test.current_background = id
 	Test.current_background_name = scene.resource_path.get_file().get_basename()
 
+	_shown_scene = scene
 	var bg = scene.instantiate()
 	add_child(bg)
 	_add_atmosphere(bg, Test.current_background)
+
+
+# A fresh copy of this floor's background, for co-op's second view
+func make_copy() -> Node:
+	if _shown_scene == null:
+		return null
+	var bg = _shown_scene.instantiate()
+	if ResourceLoader.exists(PIXEL_MATCH):
+		load(PIXEL_MATCH).apply(bg)   # on the characters' pixel grid, with the visual pass
+	return bg
+
 
 func _get_background_id(scene: PackedScene) -> int:
 	if _styles.has(scene): return int(_styles[scene])

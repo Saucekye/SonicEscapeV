@@ -1,4 +1,5 @@
 extends Node2D
+# I hate my life this shit is ass
 
 enum BossState {INTRO, FLY, ATTACK1, ATTACK2, ATTACK3, ATTACK4, FALLING, PHASE2TRANSITION, DEAD}
 signal end
@@ -107,6 +108,7 @@ func _start():
 		_finish_intro()
 
 func _ready():
+	max_health = Test.boss_health(max_health)
 	health = max_health
 	$Sprite2D/CanvasLayer/RED.visible = false
 	$TextureRect2.visible = false
@@ -224,8 +226,7 @@ func start_attack_loop():
 				await start_follow_attack()
 				next_attack = 0
 
-		if state != BossState.DEAD:
-			state = BossState.FLY
+		_back_to_fly()
 
 # FLYING
 
@@ -330,7 +331,7 @@ func start_punch_attack() -> void:
 			break
 
 		# 🌀 SUCK PLAYER IN
-		BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())
+		BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())   # every player, online too
 
 		t += get_process_delta_time()
 		await BossTargets.frame(get_tree())
@@ -344,7 +345,7 @@ func start_punch_attack() -> void:
 		_resync_active_player()
 
 		if active_player != null and is_instance_valid(active_player):
-			BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())
+			BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())   # every player, online too
 
 			await BossTargets.frame(get_tree())
 
@@ -356,6 +357,18 @@ func start_punch_attack() -> void:
 	$TextureRect2.visible = false
 
 # ATTACK 4
+
+# Online: phase 1 running out isn't the end
+func net_more_phases() -> bool:
+	return phase == 1
+
+
+# After an attack: back to flying, unless he was beaten during it (then he has to fall)
+func _back_to_fly() -> void:
+	if state in [BossState.FALLING, BossState.PHASE2TRANSITION, BossState.DEAD]:
+		return
+	state = BossState.FLY
+
 
 func start_follow_attack() -> void:
 
@@ -398,7 +411,7 @@ func start_follow_attack() -> void:
 		await BossTargets.frame(get_tree())
 
 	anim.play("Idle")
-	state = BossState.FLY
+	_back_to_fly()
 
 # ATTACK 2
 
@@ -440,7 +453,7 @@ func start_attack2():
 
 		await anim.animation_finished
 
-		state = BossState.FLY
+		_back_to_fly()
 		if dying == false:
 			anim.play("Idle")
 
@@ -471,7 +484,7 @@ func start_attack3() -> void:
 	_resync_active_player()
 
 	if active_player == null or not is_instance_valid(active_player):
-		state = BossState.FLY
+		_back_to_fly()
 		anim.play("Idle")
 		return
 
@@ -486,7 +499,7 @@ func start_attack3() -> void:
 	await tween.finished
 
 	anim.play("Idle")
-	state = BossState.FLY
+	_back_to_fly()
 	start_attack_loop()
 # FLASH
 
@@ -517,6 +530,17 @@ func _on_area_2d_area_entered(area: Area2D):
 			active_player = area.get_parent()
 		start = true
 		_start()
+		if Net.online:
+			Net.send({"t": "cutstart"})   # everyone sees the cutscene, wherever they are
+
+
+# Online: someone else walked in
+func net_start_cutscene() -> void:
+	if start:
+		return
+	active_player = _find_active_player()
+	start = true
+	_start()
 
 # DAMAGE
 
@@ -556,11 +580,11 @@ func start_phase2() -> void:
 		emit_signal("dialogue2")
 	
 	phase = 2
-	health = 50
+	health = max_health   # same as phase 1 (more with more players)
 
 	
 	await get_tree().create_timer(9, false).timeout
-	update_health_bar.emit(health, 50)
+	update_health_bar.emit(health, max_health)
 	var display = get_parent().get_node("BossHPDisplay")
 	display._set_new_boss(self, "Silver")
 	($TextureRect2.material as ShaderMaterial).set_shader_parameter("base_rain_speed", 1.0) 

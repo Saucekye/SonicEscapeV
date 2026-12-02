@@ -90,35 +90,46 @@ var is_ready = false            ## True when the peel-out charge is active
 var is_spinningdash = false     ## True when the spin dash charge is active
 var is_player_dead : bool = false		## Indicates that the player character has died, remove all playability
 
+# Local co-op: which player's controls this character reads
+var input_prefix := ""
+var joy_device := 0   # which controller's sticks to read
 
 
 func _hands_off() -> bool:
 	return Test.reading_page or Pause.visible
 
 func inp_pressed(action: String) -> bool:
-	return Input.is_action_pressed(action) and not _hands_off()
+	return Input.is_action_pressed(input_prefix + action) and not _hands_off()
 
 func inp_just_pressed(action: String) -> bool:
 	if action == "trick" and _super_frame == Engine.get_physics_frames():
 		return false
-	return Input.is_action_just_pressed(action) and not _hands_off()
+	return Input.is_action_just_pressed(input_prefix + action) and not _hands_off()
 
 func inp_just_released(action: String) -> bool:
-	return Input.is_action_just_released(action)
+	return Input.is_action_just_released(input_prefix + action)
 
 func inp_axis(negative: String, positive: String) -> float:
-	return 0.0 if _hands_off() else Input.get_axis(negative, positive)
+	return 0.0 if _hands_off() else Input.get_axis(input_prefix + negative, input_prefix + positive)
 
 func joy_axis(axis: JoyAxis) -> float:
-	return Input.get_joy_axis(0, axis) if not _hands_off() else 0.0
+	return Input.get_joy_axis(joy_device, axis) if joy_device >= 0 and not _hands_off() else 0.0
 
 # This character's rings and meter
 var my_rings:
-	get: return Test.rings
-	set(v): Test.rings = v
+	get: return Test.p2_rings if input_prefix == "p2_" else Test.rings
+	set(v):
+		if input_prefix == "p2_":
+			Test.p2_rings = v
+		else:
+			Test.rings = v
 var my_meter:
-	get: return Test.meter
-	set(v): Test.meter = v
+	get: return Test.p2_meter if input_prefix == "p2_" else Test.meter
+	set(v):
+		if input_prefix == "p2_":
+			Test.p2_meter = v
+		else:
+			Test.meter = v
 
 var last_animation : String = ""			## Keeps track of the last animation. Useful for things like airup where you go from air up aniamtion to falling animation only if you were previously in air
 # Flying State Variables
@@ -351,14 +362,15 @@ func _physics_process(delta):
 	prev_grounded = is_grounded
 	
 	# Cap the boost meter so it never exceeds maximum
-	if my_meter > Test.maxmeter:
-		my_meter = Test.maxmeter
+	var most: int = Test.max_meter(self) if Test.is_p2(self) else Test.maxmeter   # co-op: Player 2's own
+	if my_meter > most:
+		my_meter = most
 		
 	# ── Ground Boost Logic ─────────────────────────────────────────────
 	if is_on_floor_only():
 		if is_boosting:
 			# Drain meter while boosting; cancel if depleted
-			my_meter -= Test.meter_cost(10 * delta)
+			my_meter -= Test.meter_cost(10 * delta, self)
 			if my_meter <= 0:
 				my_meter = 0
 				is_boosting = false
@@ -959,6 +971,11 @@ func find_flying_player_nearby():
 			var player_node = area.get_parent()
 			if player_node != self and player_node.has_method("get") and player_node.get("flying"):
 				return player_node
+		# Online: another player's character who is flying or gliding
+		if area.is_in_group("net_grab") and inp_pressed("ui_up"):
+			var other = area.get_meta("puppet", null)
+			if other and is_instance_valid(other) and other.get("flying"):
+				return other
 	return null
 
 func find_item_nearby():
@@ -992,7 +1009,7 @@ func rate_chain(n: int, finished: bool) -> void:
 func handle_movement_input(delta):
 	if direction and not control_lock:
 		if ball == false or !is_on_floor():
-			var target_speed = max_speed * direction * Test.speed_scale() * _super_speed()
+			var target_speed = max_speed * direction * Test.speed_scale(self) * _super_speed()
 			var current_acc = acc
 			
 			# Reversing direction — use high deceleration for a "skidding" feel
@@ -1314,9 +1331,9 @@ func handle_jump_input(is_grounded):
 			
 			# Coyote jump gets a bonus — slightly higher arc
 			if is_coyote_time_active() == true:
-				motion.y += jump_velocity * 1.3 * Test.jump_scale() * _super_jump()
+				motion.y += jump_velocity * 1.3 * Test.jump_scale(self) * _super_jump()
 			else:
-				motion.y += jump_velocity * Test.jump_scale() * _super_jump()
+				motion.y += jump_velocity * Test.jump_scale(self) * _super_jump()
 			motion.rotated(rotation)
 			
 			has_jumped = true
@@ -1656,7 +1673,16 @@ func player_death():
 	if has_node("DeathRings") and not is_player_dead:
 		$DeathRings.play()
 	Test.died_this_run = true
-	if Test.extra_lives > 0:
+	_down_dying = Net.online   # (so going online's spectator view doesn't hide you before the death plays)
+	if Net.player_died(self):
+		_play_down_death()   # online, others still playing: they see you go down
+		return
+	_down_dying = false
+	if _coop_life():
+		return   # local co-op: one of your own lives, back next to your partner
+	if _coop_down():
+		return   # local co-op, partner still playing
+	if int(Test.upv(self, "extra_lives")) > 0 and not Net.online:
 		_use_extra_life()
 		return
 	trail.visible = false
@@ -1677,7 +1703,7 @@ func player_death():
 	
 # An extra life from Salvage
 func _use_extra_life() -> void:
-	Test.extra_lives -= 1
+	Test.set_upv(self, "extra_lives", int(Test.upv(self, "extra_lives")) - 1)
 	is_player_dead = true
 	trail.visible = false
 	ap.speed_scale = 1
@@ -1697,12 +1723,33 @@ func _use_extra_life() -> void:
 # all your rings, but it's never a game over
 const PIT_FADE := 0.3   # seconds to black, and back in on the restarted floor
 
+# Where a co-op partner or an online player is, if there's one still going
+func _pit_buddy() -> Vector2:
+	for p in get_tree().get_nodes_in_group("coop_players"):
+		if p != self and is_instance_valid(p) and not p.has_meta("downed") and p.global_position.y < Test.pit_y:
+			return p.global_position
+	if Net.online:
+		for id in Net._puppets:
+			var n = Net._puppets[id].get("node")
+			if is_instance_valid(n) and n.visible and n.global_position.y < Test.pit_y:
+				return n.global_position
+	return Vector2.INF
+
 func _fell_in_pit() -> void:
-	is_player_dead = true
 	Test.died_this_run = true
-	Test.rings = 0
-	if Test.extra_lives > 0:
-		Test.extra_lives -= 1
+	my_rings = 0
+	if int(Test.upv(self, "extra_lives")) > 0:
+		Test.set_upv(self, "extra_lives", int(Test.upv(self, "extra_lives")) - 1)
+	# With others playing, you come back next to one of them and the floor carries on
+	var buddy := _pit_buddy()
+	if buddy != Vector2.INF:
+		global_position = buddy + Vector2(0, -60)
+		velocity = Vector2.ZERO
+		motion = Vector2.ZERO
+		$invincibity.start()   # a moment of flicker so you can find your feet
+		invincible = true
+		return
+	is_player_dead = true
 	set_physics_process(false)
 	# A black screen that lives on the root, so it can fade back in after the floor restarts
 	var layer := CanvasLayer.new()
@@ -1733,7 +1780,7 @@ const SHIELD_ALPHA := 0.65
 var _shield: Node2D
 
 func _update_shield() -> void:
-	var want := is_player and Test.shields_left > 0 and not is_player_dead
+	var want: bool = is_player and int(Test.upv(self, "shields_left")) > 0 and not is_player_dead
 	if want and _shield == null:
 		_shield = Node2D.new()
 		_shield.name = "Shield"
@@ -1764,7 +1811,7 @@ func _shield_radius() -> float:
 
 # It takes the hit
 func _pop_shield() -> void:
-	Test.shields_left -= 1
+	Test.set_upv(self, "shields_left", int(Test.upv(self, "shields_left")) - 1)
 	sfx.pitch_scale = 1.4
 	sfx.stream = load("res://Sounds/SonicSFX/sonic-rings-drop.MP3")
 	sfx.play()
@@ -2137,7 +2184,7 @@ func _go_super() -> void:
 	var id: String = get_meta("character_id", "")
 	var entry := Content.character(id)
 	var pc := get_parent()
-	if entry and entry.super_scene and pc and pc.has_method("swap_to_scene"):
+	if entry and entry.super_scene and pc and pc.has_method("swap_to_scene") and pc.get("coop") == null:
 		pc.swap_to_scene(entry.super_scene, id, true)   # its own super form, with its own moves
 		return
 	is_super = true
@@ -2162,7 +2209,99 @@ func _end_super() -> void:
 
 # Ground boost top speed, with Faster Boost from Salvage
 func boost_speed() -> float:
-	return BOOST_SPEED * Test.boost_scale()
+	return BOOST_SPEED * Test.boost_scale(self)
+
+
+# Local co-op: with a life of your own left, you're back next to your partner
+func _coop_life() -> bool:
+	if Net.online or not is_in_group("coop_players") or int(Test.upv(self, "extra_lives")) <= 0:
+		return false
+	var buddy := _pit_buddy()
+	if buddy == Vector2.INF:
+		return false   # nobody to come back to: the floor starts over instead
+	Test.set_upv(self, "extra_lives", int(Test.upv(self, "extra_lives")) - 1)
+	my_rings = 0
+	_come_back_after_death()
+	return true
+
+# The death everyone sees, then back next to your partner
+func _come_back_after_death() -> void:
+	var before := _death_changes()
+	await _play_down_death(false)
+	if not is_inside_tree():
+		return
+	for key in before:   # undo what the death animation changed
+		var n = before[key][0]
+		if is_instance_valid(n):
+			n.set(before[key][1], before[key][2])
+	var buddy := _pit_buddy()
+	if buddy != Vector2.INF:
+		global_position = buddy + Vector2(0, -60)
+	is_player_dead = false
+	_down_dying = false
+	collision_layer = _layer_before
+	velocity = Vector2.ZERO
+	motion = Vector2.ZERO
+	ap.play("stance")
+	set_physics_process(true)
+	$invincibity.start()
+	invincible = true
+
+
+# CO-OP / ONLINE: going down plays the same death as on your own, so everyone sees it
+const DOWN_DEATH_SHOW := 1.5   # seconds (the death animation's length) before you're gone
+var _down_dying := false
+var _layer_before := 0
+
+func _play_down_death(hide_after := true) -> void:
+	_down_dying = true
+	is_player_dead = true
+	_layer_before = collision_layer
+	trail.visible = false
+	ap.speed_scale = 1
+	ap.play("death")
+	sfx.volume_db = 10
+	sfx.pitch_scale = 1
+	sfx.stream = load("res://Sounds/SonicSFX/sonic-game-over-sfx.wav")
+	sfx.play()
+	set_physics_process(false)
+	velocity = Vector2.ZERO
+	await get_tree().create_timer(DOWN_DEATH_SHOW).timeout
+	if hide_after and is_inside_tree():
+		visible = false
+
+# Everything the death animation is about to change, to put back after
+func _death_changes() -> Dictionary:
+	var out := {}
+	var anim: Animation = ap.get_animation("death") if ap.has_animation("death") else null
+	if anim == null:
+		return out
+	var root: Node = ap.get_node(ap.root_node)
+	for i in anim.get_track_count():
+		var path: NodePath = anim.track_get_path(i)
+		var n := root.get_node_or_null(NodePath(path.get_concatenated_names()))
+		var prop := str(path.get_concatenated_subnames())
+		if n and prop != "":
+			out[str(path)] = [n, prop, n.get(prop)]
+	return out
+
+# Local co-op: if the other player is still going
+func _coop_down() -> bool:
+	if Net.online or not is_in_group("coop_players"):
+		return false
+	for p in get_tree().get_nodes_in_group("coop_players"):
+		if p != self and is_instance_valid(p) and not p.has_meta("downed"):
+			set_meta("downed", true)
+			_play_down_death()   # the death everyone sees, then gone
+			set_physics_process(false)
+			velocity = Vector2.ZERO
+			collision_layer = 0
+			collision_mask = 0
+			for a in find_children("*", "Area2D", true, false):
+				a.set_deferred("monitoring", false)
+				a.set_deferred("monitorable", false)
+			return true
+	return false
 
 func emit_rings():
 	# Scatter a portion of held rings on taking damage
@@ -2180,9 +2319,9 @@ func emit_rings():
 	var spawn_count : int
 	
 	if my_rings < 6:
-		loss = Test.rings_lost(my_rings)
+		loss = Test.rings_lost(my_rings, self)
 	else:
-		loss = Test.rings_lost(round((float)(my_rings) / 2))
+		loss = Test.rings_lost(round((float)(my_rings) / 2), self)
 	my_rings -= loss
 		
 	
@@ -2225,7 +2364,7 @@ func hurt():
 	# Trigger damage response
 	if is_super or insta_on:
 		return
-	if is_player and Test.shields_left > 0 and not invincible:
+	if is_player and int(Test.upv(self, "shields_left")) > 0 and not invincible:
 		_pop_shield()
 		return
 	if not invincible and held_item and is_instance_valid(held_item) and held_item.has_method("knock_off") \
@@ -2311,5 +2450,7 @@ func _on_animation_player_animation_finished(anim_name: StringName) -> void:
 		sfx.stream = load("res://Sounds/SonicSFX/rev.MP3")
 		sfx.play()
 	if anim_name == "death":
+		if _down_dying:
+			return   # co-op / online: the others are still going
 		GlobalSignals.emit_signal("game_over")
 		

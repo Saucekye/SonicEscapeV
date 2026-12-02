@@ -105,7 +105,9 @@ var _hud_alpha := 1.0
 
 func _idle_fade_tick(delta: float) -> void:
 	var p := get_tree().get_first_node_in_group("active_player") as Node2D
-	var still: bool = p != null and not Input.is_anything_pressed() and p.get("motion") is Vector2 \
+	var coop: bool = p != null and p.get("input_prefix") == "p1_"   # co-op: only Player 1's buttons
+	var held: bool = preload("res://Scripts/Level/coop.gd").pressing("p1_") if coop else Input.is_anything_pressed()
+	var still: bool = p != null and not held and p.get("motion") is Vector2 \
 			and absf(p.motion.x) < 5.0 and (p as CharacterBody2D).is_on_floor() and not get_tree().paused and not Pause.visible
 	_idle_for = _idle_for + delta if still else 0.0
 	var target := 0.0 if _idle_for >= IDLE_FADE_AFTER else 1.0
@@ -141,6 +143,8 @@ func _on_button_pressed():
 		Test.mobile = false
 	Test.meter = 100
 	Test.rings = 0
+	Test.p2_meter = 100
+	Test.p2_rings = 0
 	get_tree().reload_current_scene()
 	
 func _on_animation_player_animation_finished(anim_name: StringName) -> void:

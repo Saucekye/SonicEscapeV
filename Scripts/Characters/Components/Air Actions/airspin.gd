@@ -10,7 +10,7 @@ extends Components_Action
 @export var x_speed : int = 1200
 
 func action() -> void:
-	if not (player.is_player == true and player.my_meter >= Test.meter_cost(meter_cost) and not player.inp_pressed("ui_down") and (not player.inp_pressed("ui_up") or player.inp_pressed("ui_down")) and player.inp_just_pressed("airspin") and player.direction != 0 and ((can_when_flying and not player.inp_pressed("dash")) or not player.flying)):
+	if not (player.is_player == true and player.my_meter >= Test.meter_cost(meter_cost, player) and not player.inp_pressed("ui_down") and (not player.inp_pressed("ui_up") or player.inp_pressed("ui_down")) and player.inp_just_pressed("airspin") and player.direction != 0 and ((can_when_flying and not player.inp_pressed("dash")) or not player.flying)):
 		return
 	
 	# Prevent from doing action while on wall
@@ -30,7 +30,7 @@ func action() -> void:
 	player.dashed = true
 	player.ball = false
 	if player.is_player == true:
-		player.my_meter -= Test.meter_cost(meter_cost)
+		player.my_meter -= Test.meter_cost(meter_cost, player)
 	player.ap.play("airspin")
 	player.motion.y = -abs(y_sped)
 	player.fall_gravity = 0         # Brief gravity suspension for the spin hang-time

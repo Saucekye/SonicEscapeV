@@ -14,8 +14,12 @@ func update(delta: float, watchers: Array) -> void:
 	if not visible:
 		return
 	_shade()
+	if puppet:
+		_follow_host(delta)
+		return
 	if rest_left > 0.0:
 		rest_left -= delta
+		_net_send(delta)
 		return
 	var alive := _alive(watchers)
 	var chest := global_position + Vector3(0, height * 0.6, 0)
@@ -37,6 +41,7 @@ func update(delta: float, watchers: Array) -> void:
 			_chase(t, dark_speed if in_dark else walk_speed, delta)
 			if _reach(t):
 				_kill(t)
+	_net_send(delta)
 
 
 func alarm(w, for_time: float) -> void:

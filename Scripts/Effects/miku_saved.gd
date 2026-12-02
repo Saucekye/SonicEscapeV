@@ -32,7 +32,11 @@ static func save(miku: Node2D) -> bool:
 	if miku == null or not is_instance_valid(miku) or miku.has_meta("saved") or miku.has_meta("lost"):
 		return false
 	miku.set_meta("saved", true)
-	Test.mikus_saved += 1
+	Net.miku_event(miku, "saved")   # online: saved for everyone
+	if miku.get_meta("by_p2", false):
+		Test.p2_mikus_saved += 1   # co-op: Player 2 brought her
+	else:
+		Test.mikus_saved += 1
 	popup(miku, "+%d" % Test.MIKU_SCORE)
 	return true
 

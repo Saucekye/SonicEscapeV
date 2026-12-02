@@ -4,7 +4,7 @@ extends Components_Action
 @export var launch_speed : int = 1100	## The y velocity the player is launched up, the value is automatically made neative.
 
 func action() -> void:
-	if not (player.is_player == true and player.my_meter >= Test.meter_cost(meter_cost) and ((player.inp_just_pressed("airspin") and player.inp_pressed("ui_up")) or player.inp_just_pressed("airup")) and not player.flying):
+	if not (player.is_player == true and player.my_meter >= Test.meter_cost(meter_cost, player) and ((player.inp_just_pressed("airspin") and player.inp_pressed("ui_up")) or player.inp_just_pressed("airup")) and not player.flying):
 		return
 	
 	# Prevent character from doing action while on wall
@@ -20,7 +20,7 @@ func action() -> void:
 	player.dashed = true
 	player.ball = false
 	if player.is_player == true:
-		player.my_meter -= Test.meter_cost(meter_cost)
+		player.my_meter -= Test.meter_cost(meter_cost, player)
 	player.finished_in_air = false   # an airspin move lets you trick, and finish, again
 	player.ap.play("airup")
 	player.motion.y = -abs(launch_speed)

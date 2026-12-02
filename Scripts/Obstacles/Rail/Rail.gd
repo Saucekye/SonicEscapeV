@@ -125,10 +125,10 @@ func _rail_boost(player, speed: float) -> float:
 				GlobalCanvasLayer.boost = false
 		_rail_attack(player, false)
 		return speed
-	var start_speed: float = (boost.max_speed_startup if boost else 1500.0) * Test.boost_scale()
-	var accel: float = (boost.x_speed_increase if boost else 15.0) * Test.boost_scale()
-	var start_cost: float = Test.meter_cost(boost.meter_cost_inital if boost else 5.0)
-	var cost: float = Test.meter_cost(boost.meter_cost if boost else 0.3)
+	var start_speed: float = (boost.max_speed_startup if boost else 1500.0) * Test.boost_scale(player)
+	var accel: float = (boost.x_speed_increase if boost else 15.0) * Test.boost_scale(player)
+	var start_cost: float = Test.meter_cost(boost.meter_cost_inital if boost else 5.0, player)
+	var cost: float = Test.meter_cost(boost.meter_cost if boost else 0.3, player)
 	if player.inp_pressed("airspin") and player.my_meter > 0.0:
 		if player.inp_just_pressed("airspin") or not player.is_boosting:
 			if player.my_meter >= start_cost:

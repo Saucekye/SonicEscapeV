@@ -6,6 +6,7 @@ var camera = null
 var current_scene = ""
 
 func _ready():
+	Test.add_version_label(self)   # shows with the pause menu
 	# Initially hidden
 	visible = false
 	
@@ -15,6 +16,7 @@ func _ready():
 	_add_song_picker()
 	_apply_rush_style()
 	_load_saved_settings.call_deferred()
+	_add_character_picker.call_deferred()
 
 func _apply_rush_style():
 	# Bold slanted Rush/XG-style buttons, sliders and labels
@@ -113,6 +115,18 @@ func _add_zoom_setting():
 	tc_row.visible = Test.mobile
 	settings.add_child(tc_row)
 	settings.visibility_changed.connect(func(): tc_row.visible = Test.mobile)
+	# Local co-op: the second character picked is Player 2
+	var co_row := HBoxContainer.new()
+	co_row.name = "CoopBox"
+	var co_label := Label.new()
+	co_label.text = "Co-op"
+	co_row.add_child(co_label)
+	var co_toggle := CheckButton.new()
+	co_toggle.focus_mode = Control.FOCUS_ALL
+	co_toggle.button_pressed = Test.coop_enabled
+	co_toggle.toggled.connect(func(on): Test.save_coop(on))
+	co_row.add_child(co_toggle)
+	settings.add_child(co_row)
 	# Salvage from above instead of first person
 	var td_row := HBoxContainer.new()
 	td_row.name = "TopDownBox"
@@ -136,6 +150,27 @@ func _add_zoom_setting():
 	ls_row.focus_mode = Control.FOCUS_ALL
 	ls_row.pressed.connect(_open_display_screen)
 	settings.add_child(ls_row)
+	# Proximity voice chat
+	var vc_row := HBoxContainer.new()
+	vc_row.name = "VoiceBox"
+	var vc_label := Label.new()
+	vc_label.text = "Voice Chat"
+	vc_row.add_child(vc_label)
+	var vc_pick := OptionButton.new()
+	vc_pick.focus_mode = Control.FOCUS_ALL
+	for item in ["Off", "Open Mic", "Push to Talk (V)"]:
+		vc_pick.add_item(item)
+	vc_pick.select(clampi(Test.voice_mode, 0, 2))
+	vc_pick.item_selected.connect(func(i): Test.save_voice_mode(i))
+	vc_row.add_child(vc_pick)
+	settings.add_child(vc_row)
+	# Which mic and speakers, and how loud
+	var mic_btn := Button.new()
+	mic_btn.name = "MicSpeakers"
+	mic_btn.text = "Mic & Speakers"
+	mic_btn.focus_mode = Control.FOCUS_ALL
+	mic_btn.pressed.connect(_open_voice_screen)
+	settings.add_child(mic_btn)
 	# Your own music and playlists
 	var music_btn := Button.new()
 	music_btn.name = "MusicPlaylists"
@@ -157,10 +192,25 @@ func _add_zoom_setting():
 		settings.move_child(mw_row, keybind.get_index())
 		settings.move_child(crt_row, keybind.get_index())
 		settings.move_child(tc_row, keybind.get_index())
+		settings.move_child(co_row, keybind.get_index())
 		settings.move_child(td_row, keybind.get_index())
 		settings.move_child(ls_row, keybind.get_index())
+		settings.move_child(vc_row, keybind.get_index())
+		settings.move_child(mic_btn, keybind.get_index())
 		settings.move_child(music_btn, keybind.get_index())
 		settings.move_child(save_btn, keybind.get_index())
+
+func _open_voice_screen() -> void:
+	if has_node("VoiceScreen"):
+		return
+	var screen = load("res://Scripts/Online/voice_screen.gd").open(self)
+	screen.name = "VoiceScreen"
+	$Panel.visible = false
+	screen.closed.connect(func() -> void:
+		$Panel.visible = true
+		if has_node("Panel/Settings/MicSpeakers"):
+			$Panel/Settings/MicSpeakers.grab_focus())
+
 
 func _open_display_screen() -> void:
 	if has_node("DisplayScreen"):
@@ -225,7 +275,7 @@ func _process(_delta):
 			$Panel.global_position = camera.global_position
 	# Salvage: no Restart
 	if has_node("Panel/Menu/Restart"):
-		$Panel/Menu/Restart.visible = current_scene != "Salvage"
+		$Panel/Menu/Restart.visible = current_scene != "Salvage" and not Net.online   # online it would restart only your copy of the floor
 		
 	if current_scene == "Character_Select_Screen" or current_scene == "Node2D": 
 		$Panel/Menu/Quit.visible = true
@@ -248,7 +298,7 @@ func _on_quit_pressed():
 
 # Toggle pause menu with Esc or controller Start button
 func _unhandled_input(event):
-	if has_node("MusicScreen") or has_node("SaveScreen") or has_node("DisplayScreen"):
+	if has_node("MusicScreen") or has_node("SaveScreen") or has_node("VoiceScreen") or has_node("DisplayScreen"):
 		return   # those screens handle going back themselves
 	if event.is_action_pressed("ui_cancel") and (current_scene == "Node2D" or current_scene == "Salvage"):
 		if visible:
@@ -259,7 +309,8 @@ func _unhandled_input(event):
 			$Panel/Menu.visible = true
 			$Panel/Settings.visible = false
 			$Panel/Keybind.visible = false
-			get_tree().paused = true
+			# Online the game keeps going for everyone else
+			get_tree().paused = not Net.online
 			if current_scene == "Salvage":
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			# Set focus to first button when opening menu
@@ -283,7 +334,7 @@ func _on_button_3_pressed() -> void:
 		get_tree().call_group("hidden_while_paused", "hide")
 		$Panel/Menu.visible = true
 		$Panel/Settings.visible = false
-		get_tree().paused = true
+		get_tree().paused = not Net.online
 		# Set focus when opening
 		if has_node("Panel/Menu/Resume"):
 			$Panel/Menu/Resume.grab_focus()
@@ -332,6 +383,8 @@ func _on_restart_pressed() -> void:
 	visible = false
 	Test.meter = 100
 	Test.rings = 0
+	Test.p2_meter = 100
+	Test.p2_rings = 0
 	get_tree().reload_current_scene()
 
 func _on_check_button_toggled(toggled_on: bool) -> void:
@@ -379,7 +432,7 @@ func _open_save_screen() -> void:
 # Controller extras
 func _input(event: InputEvent) -> void:
 	# B steps back one screen while the pause menu is open
-	if not visible or not (event is InputEventJoypadButton) or not event.pressed or has_node("MusicScreen") or has_node("SaveScreen") or has_node("DisplayScreen"):
+	if not visible or not (event is InputEventJoypadButton) or not event.pressed or has_node("MusicScreen") or has_node("SaveScreen") or has_node("VoiceScreen") or has_node("DisplayScreen"):
 		return
 	if event.button_index != JOY_BUTTON_B:
 		return
@@ -434,6 +487,44 @@ func _add_song_picker() -> void:
 	if menu.has_node("Resume"):
 		menu.move_child(row, menu.get_node("Resume").get_index() + 1)
 	visibility_changed.connect(_refresh_song_picker)
+
+
+# Online: change character without leaving the game
+var _char_picker: OptionButton
+func _add_character_picker() -> void:
+	var menu = get_node_or_null("Panel/Menu")
+	if menu == null or menu.has_node("CharacterBox"):
+		return
+	var row := HBoxContainer.new()
+	row.name = "CharacterBox"
+	var label := Label.new()
+	label.text = "Character"
+	row.add_child(label)
+	_char_picker = OptionButton.new()
+	_char_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_char_picker.focus_mode = Control.FOCUS_ALL
+	_char_picker.item_selected.connect(func(i): Net.change_character(str(_char_picker.get_item_metadata(i))))
+	row.add_child(_char_picker)
+	menu.add_child(row)
+	if menu.has_node("Resume"):
+		menu.move_child(row, menu.get_node("Resume").get_index() + 1)
+	visibility_changed.connect(_refresh_character_picker)
+
+
+func _refresh_character_picker() -> void:
+	if _char_picker == null or not visible:
+		return
+	var row = _char_picker.get_parent()
+	row.visible = Net.online and Net.peers.has(Net.my_id) and Test.in_rest_area and current_scene != "Salvage"   # only at the rest tree
+	if not row.visible:
+		return
+	_char_picker.clear()
+	var mine: String = Net.peers[Net.my_id]["char"]
+	for id in Content.selectable_ids():
+		_char_picker.add_item(Content.display_name(id))
+		_char_picker.set_item_metadata(_char_picker.item_count - 1, id)
+		if id == mine:
+			_char_picker.select(_char_picker.item_count - 1)
 
 
 func _refresh_song_picker() -> void:

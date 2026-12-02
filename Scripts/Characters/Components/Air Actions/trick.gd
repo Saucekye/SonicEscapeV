@@ -22,9 +22,12 @@ func action() -> void:
 	if player.is_player == true:
 		if not player.insta_used:
 			player.insta_shield()
-		player.my_meter += Test.trick_meter(2)
+		player.my_meter += Test.trick_meter(2, player)
 		GlobalCanvasLayer.tricks += 1
-		Test.tricks_done += 1   # run total, scored on the results screen
+		if player.input_prefix == "p2_":
+			Test.p2_tricks_done += 1   # co-op: Player 2's own score
+		else:
+			Test.tricks_done += 1   # run total, scored on the results screen
 		player.boost_sprite.visible = false
 		
 	var tricks = ["trick1", "trick2", "trick3", "trick4"]
@@ -53,7 +56,7 @@ func _finish() -> void:
 	var tricks: int = GlobalCanvasLayer.tricks
 	player.rate_chain(tricks, true)      # Miku's rating, one better than landing would get
 	GlobalCanvasLayer.tricks = 0
-	player.my_meter += Test.trick_meter(tricks * FINISH_METER_EACH)
+	player.my_meter += Test.trick_meter(tricks * FINISH_METER_EACH, player)
 	var dir := -1.0 if player.sprite.flip_h else 1.0
 	var speed := minf(FINISH_BOOST + tricks * FINISH_BOOST_EACH, FINISH_BOOST_MAX)
 	player.motion.x = dir * maxf(absf(player.motion.x), speed)

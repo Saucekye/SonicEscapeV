@@ -6,7 +6,7 @@ var min_light := 0.0                # never darker than this
 @export var follow_speed := 7.5    ## catch-up speed along your path
 @export var gap_step := 0.25       ## spacing of the breadcrumbs it follows
 @export var step_every := 0.32     ## seconds between its footsteps while it walks
-@export var step_volume_db := -13.0 ## teammates' footsteps
+@export var step_volume_db := -13.0 ## other players' footsteps
 var silent_steps := false   # someone following you
 
 var gap := 1.6              # how far behind you it walks
@@ -227,7 +227,7 @@ func follow(player_feet: Vector3, cam: Camera3D, light: float, delta: float) -> 
 	_animate(global_position - before, cam, light, delta)
 
 
-# Put somewhere, walking there
+# Another player
 func drive(target: Vector3, cam: Camera3D, light: float, delta: float, anim := "", exact := false) -> void:
 	state = anim
 	var before := global_position

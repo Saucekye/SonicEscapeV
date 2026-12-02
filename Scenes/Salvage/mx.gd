@@ -56,6 +56,13 @@ func update(delta: float, watchers: Array) -> void:
 	if not visible:
 		return
 	_shade()
+	if puppet:
+		_follow_host(delta)
+		if state != _was_state and state == ANGRY:
+			_say()
+		_was_state = state
+		_animate(delta)
+		return
 	var alive := _alive(watchers)
 	if disguised:
 		# Harmless Mario, wandering
@@ -64,12 +71,15 @@ func update(delta: float, watchers: Array) -> void:
 		else:
 			_roam_at(mario_speed, delta)
 			_animate(delta)
+			_net_send(delta)
 			return
 	if rest_left > 0.0:
 		rest_left -= delta
+		_net_send(delta)
 		return
 	if voice_left > 0.0:
 		voice_left -= delta   # says its line, standing there, then comes for you
+		_net_send(delta)
 		return
 	respot_left -= delta
 	if target != null and not (target in alive):
@@ -107,6 +117,7 @@ func update(delta: float, watchers: Array) -> void:
 			_kill(w)
 			break
 	_animate(delta)
+	_net_send(delta)
 
 
 # Can it see them? In front of it, near enough, nothing in the way, not hiding
@@ -191,6 +202,17 @@ func _fit() -> void:
 		return
 	pixel_size = height / float(texture.get_height())
 	offset = Vector2(0, texture.get_height() * 0.5)
+
+
+func _net_extra() -> Dictionary:
+	return {"mx": 0 if disguised else 1}
+
+
+func net_state(m: Dictionary) -> void:
+	super.net_state(m)
+	if disguised and int(m.get("mx", 0)) == 1:
+		_transform()
+
 
 func alarm(w, for_time: float) -> void:
 	super.alarm(w, for_time)

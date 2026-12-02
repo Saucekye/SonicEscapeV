@@ -6,6 +6,7 @@ enum { HIDDEN, SHOWING, CHASING }
 const HAUNT_LAYER_BIT := 12      # + local player index
 
 var haunt = null                 # the watcher it's after
+var haunt_id := -1               # online: whose game it shows up in
 var mode := HIDDEN
 var mode_left := 0.0             # seconds left showing, or chasing
 var next_in := 0.0               # seconds until it turns up again
@@ -57,6 +58,10 @@ func update(delta: float, watchers: Array) -> void:
 		return
 	_shade()
 	bob += delta * 2.2
+	if puppet:
+		_follow_host(delta)
+		_show_to_local(delta)
+		return
 	var alive := _alive(watchers)
 	if haunt == null or not haunt.alive or not alive.has(haunt):
 		_pick_haunt(alive)
@@ -99,6 +104,7 @@ func update(delta: float, watchers: Array) -> void:
 				_hide()   # it gave up, this time
 	_float(delta)
 	_show_to_local(delta)
+	_net_send(delta)
 
 
 # The alarm: it haunts whoever took the Chaos Emerald, and comes for them now
@@ -107,12 +113,14 @@ func alarm(w, for_time: float) -> void:
 	if w == null:
 		return
 	haunt = w
+	haunt_id = w.id
 	sightings_left = 0
 	_start_chase()
 
 
 func _pick_haunt(alive: Array) -> void:
 	haunt = alive[randi() % alive.size()] if not alive.is_empty() else null
+	haunt_id = haunt.id if haunt else -1
 	sightings_left = sightings_first   # a new player to haunt
 	chase_odds = chase_chance
 	_hide()
@@ -196,6 +204,8 @@ func _show_to_local(delta: float) -> void:
 	var who := -1
 	if haunt and haunt.local:
 		who = game.players.find(haunt.local)
+	elif Net.online and haunt_id == Net.my_id:
+		who = 0
 	var chasing := mode == CHASING
 	var out := mode != HIDDEN
 	if chasing:
@@ -264,6 +274,24 @@ func _kill(w) -> void:
 	w.alive = false
 	haunt = null
 	_hide()
+
+
+# Online
+func _net_send(delta: float) -> void:
+	if not Net.online:
+		return
+	_send -= delta
+	if _send <= 0.0:
+		_send = 0.1
+		Net.send({"t": "svb", "k": kind_index, "v": visible, "x": snappedf(global_position.x, 0.01), "y": snappedf(global_position.y, 0.01), "z": snappedf(global_position.z, 0.01),
+				"h": haunt_id, "m": mode})
+
+
+# Online, not the host
+func net_state(m: Dictionary) -> void:
+	haunt_id = int(m.get("h", -1))
+	mode = int(m.get("m", HIDDEN))
+
 
 func placeholder() -> Texture2D:
 	return blank_figure(30, 38, Color(0.92, 0.66, 0.2), 1.0, 0.0)   # a small orange blob

@@ -103,7 +103,7 @@ func _fill() -> void:
 	_cards.clear()
 	var count := 0
 	for e in Content.characters():
-		if e.custom_dir == "":
+		if e.custom_dir == "" or e.downloaded:
 			continue
 		count += 1
 		var b := Button.new()

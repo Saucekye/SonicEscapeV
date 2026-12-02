@@ -18,6 +18,9 @@ var speed_multiplier = 1.8
 
 # State
 var is_being_held = false
+# Online: she was picked up on this machine
+var _held_local := false
+var _released_local := false
 var _stuck := 0.0
 var _z_before := 0
 var has_touched_surface = false
@@ -47,12 +50,12 @@ func _ready():
 	if Test.playtest_look:
 		ocs = ocs.filter(func(e): return e.picture == Test.playtest_look)   # the Sonic Escape panel's Play
 	if not ocs.is_empty():
-		var entry: OcEntry = ocs[randi_range(0, ocs.size() - 1)]
+		var entry: OcEntry = ocs[Net.shared_rng("oc").randi_range(0, ocs.size() - 1)]
 		$Sprite2D.texture = entry.picture
 		$Sprite2D.scale = Vector2(0.011, 0.011) * entry.size
 		$Label.text = entry.credit
 	elif textures.size() > 0:
-		var idx = randi_range(0, textures.size() - 1)
+		var idx = Net.shared_rng("oc").randi_range(0, textures.size() - 1)
 		$Sprite2D.texture = textures[idx]
 		$Sprite2D.scale = Vector2(0.011, 0.011)
 		$Label.text = item_labels[idx] if idx < item_labels.size() else ""
@@ -169,7 +172,7 @@ func _physics_process(delta):
 		_stuck += delta
 	else:
 		_stuck = 0.0
-	if _stuck > 1.5 or global_position.y > Test.pit_y:
+	if (_stuck > 1.5 or global_position.y > Test.pit_y) and (not Net.online or Net.is_host):
 		_come_back()
 
 	# STOP CONDITION
@@ -232,6 +235,7 @@ func _come_back() -> void:
 	is_spinning = false
 	spin_speed = 0
 	set_item_group(false)
+	Net.miku_event(self, "free")   # online, everyone sees her back
 
 
 # --------------------------------------------------
@@ -239,6 +243,10 @@ func _come_back() -> void:
 # --------------------------------------------------
 
 func start_spinning(throw_direction: Vector2):
+	if _released_local:
+		_released_local = false
+		Net.miku_event(self, "throw", {"vx": velocity.x, "vy": velocity.y, "dx": throw_direction.x, "dy": throw_direction.y})
+
 	is_spinning = true
 	has_touched_surface = false
 
@@ -304,6 +312,8 @@ func _carrier_tilt() -> float:
 # PICKUP
 
 func disable_physics(by = null):
+	if by != null:
+		set_meta("by_p2", by.get("input_prefix") == "p2_")   # whose score she counts for
 
 	if not can_be_picked_up:
 		return
@@ -325,11 +335,19 @@ func disable_physics(by = null):
 		by.my_meter += 25   # whoever picked her up
 	else:
 		Test.meter += 25
+	_held_local = by != null and by.get("is_player") == true
+	if _held_local:
+		Net.miku_event(self, "held")   # online: the others see her with this player
 
 # --------------------------------------------------
 # DROP
 
 func enable_physics():
+	_released_local = _held_local
+	if _held_local:
+		_held_local = false
+		Net.miku_event(self, "free")
+
 	is_being_held = false
 	z_index = _z_before
 	has_touched_surface = false

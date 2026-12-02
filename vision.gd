@@ -316,6 +316,12 @@ func fade_to_black() -> void:
 
 	music.stop()
 
+
+# This vision's current line, for moving it on together online
+func _net_key() -> String:
+	return "vision%d:%d" % [current_vision, dialogue_count]
+
+
 func wait_for_input() -> bool:
 	while true:
 		if leaving_scene or not is_inside_tree():
@@ -325,8 +331,13 @@ func wait_for_input() -> bool:
 		if skip2:
 			return true
 
+		# Online: someone else moved it on
+		if Net.dialogue_heard(_net_key()) != null:
+			return true
+
 		# Enter or ui_accept.
 		if Input.is_action_just_pressed("ui_accept"):
+			Net.dialogue_advanced(_net_key())   # online: it moves on for everyone
 			await get_tree().process_frame
 
 			while Input.is_action_pressed("ui_accept"):
@@ -339,6 +350,7 @@ func wait_for_input() -> bool:
 
 		# Left mouse click.
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			Net.dialogue_advanced(_net_key())
 			await get_tree().process_frame
 
 			while Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):

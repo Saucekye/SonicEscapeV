@@ -35,7 +35,7 @@ func _calculate_score() -> void:
 	var miliseconds : float = fmod(Test.elapsed_sesion_time, 1) * 100
 	var sc := Test.run_score()   # the same sums the score under the timer shows during the run
 	var time_bonus_amount : int = sc.time
-	var all_rings : int = Test.rings
+	var all_rings : int = Test.rings + Test.p2_rings   # co-op: both players' rings
 	var ring_bonus_amount : int = sc.rings
 	var miku_bonus_amount : int = sc.mikus
 	var trick_bonus_amount : int = sc.tricks
@@ -52,6 +52,18 @@ func _calculate_score() -> void:
 	final_score.text = str(total_score_amount)
 	
 	rank_rating.text = sc.rank
+	# Co-op: each player's own points (time and items count for both)
+	if Test.coop_enabled:
+		var s2 := Test.run_score(2)
+		ring_bonus_score.text = "P1 %d   P2 %d" % [sc.rings, s2.rings]
+		var miku_row := ring_bonus_score.get_parent().get_node_or_null("BonusScore0") as Label
+		var trick_row := ring_bonus_score.get_parent().get_node_or_null("BonusScore1") as Label
+		if miku_row:
+			miku_row.text = "P1 %d   P2 %d" % [sc.mikus, s2.mikus]
+		if trick_row:
+			trick_row.text = "P1 %d   P2 %d" % [sc.tricks, s2.tricks]
+		final_score.text = "P1 %d   P2 %d" % [sc.total, s2.total]
+		rank_rating.text = "%s  %s" % [sc.rank, s2.rank]
 
 # Extra bonus rows under Ring Bonus
 func _add_bonus_rows(rows: Array) -> void:
@@ -127,6 +139,7 @@ func change_scene():
 	if Test.level == 24:
 		Test.final = false
 		Test.end = false
+		Net.endless_continue()   # online: the host takes everyone along
 		get_tree().change_scene_to_file("res://Scenes/Level/test3.tscn")
 		return
 	get_tree().change_scene_to_file(next_scene_path)

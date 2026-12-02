@@ -9,6 +9,8 @@ const SCORE_SIZE := 22
 const USED := Color(0.5, 0.55, 0.6)   # a shield already used this floor
 
 var _shown := ""
+var who := 1   # co-op: 2 for Player 2's own list
+var score_only := false   # co-op on one screen: Player 2's list would run into Player 1's
 
 
 func _ready() -> void:
@@ -25,11 +27,21 @@ func _ready() -> void:
 
 # [what it says, still working, size] for the score and each upgrade you have
 func _lines() -> Array:
+	if who != 2:
+		return _list()
+	Test.swap_p2()   # Player 2's upgrades, just while we read them
+	var out := _list()
+	Test.swap_p2()
+	return out
+
+func _list() -> Array:
 	var out := []
 	var here := get_tree().current_scene
 	if here == null or not here.scene_file_path.ends_with("test3.tscn"):
 		return out   # only in the side-scrolling levels
-	out.append(["Score %d" % Test.run_score().total, true, SCORE_SIZE])
+	out.append(["Score %d" % Test.run_score(who).total, true, SCORE_SIZE])
+	if score_only:
+		return out
 	if Test.meter_bonus > 0:
 		out.append(["+%d max meter" % Test.meter_bonus, true])
 	if Test.full_meter_each_floor:

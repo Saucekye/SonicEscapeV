@@ -3,7 +3,7 @@ class_name CharacterEntry
 extends Resource
 # A playable character, as listed in game_content.tres
 
-## Name used in saves
+## Name used in saves, online and co-op
 @export var id := "NewCharacter"
 ## The character scene
 @export var scene: PackedScene
@@ -23,5 +23,6 @@ extends Resource
 
 # Custom characters
 var custom_dir := ""       # their folder
+var downloaded := false    # sent by another player online
 var display_name := ""     # the name to show
 var base_id := ""          # whose moves it has

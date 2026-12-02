@@ -21,6 +21,8 @@ func setup(select_screen: Control) -> void:
 			items.append(c)
 	if screen.has_node("Tutorial"):
 		items.append(screen.get_node("Tutorial"))
+	if screen.has_node("Online"):
+		items.append(screen.get_node("Online"))
 	if screen.has_node("Custom"):
 		items.append(screen.get_node("Custom"))
 	if screen.has_node("Start"):
@@ -148,6 +150,9 @@ func _accept() -> void:
 		if snd:
 			snd.play()
 	elif item.has_signal("tutorial"):
+		if item.name == "Online":
+			set_process_input(false)   # this screen is about to go away
+			set_process(false)
 		item.emit_signal("tutorial")
 	elif item.has_signal("sprite_clicked"):
 		if item.has_method("is_selection_allowed") and not item.is_selection_allowed():

@@ -23,7 +23,10 @@ var lose_time := 4.0
 var rest_time := 4.0
 var string_range := 6.0          # the strings show this close, clearer the closer you are
 var stare_time := 2.0            # when it spots you, it stares this long before walking over
+var talk_every := Vector2(12.0, 28.0)   # now and then it says something one of you said
 var _stare_left := 0.0
+var _talk_in := 8.0
+var _mouth: AudioStreamPlayer3D
 var ceiling := 3.2               # how high the strings go
 
 
@@ -64,7 +67,9 @@ func update(delta: float, watchers: Array) -> void:
 	if not visible:
 		return
 	_shade()
-	if rest_left > 0.0:
+	if puppet:
+		_follow_host(delta)
+	elif rest_left > 0.0:
 		rest_left -= delta
 	else:
 		var alive := _alive(watchers)
@@ -104,7 +109,41 @@ func update(delta: float, watchers: Array) -> void:
 				_chase({"feet": last_seen}, lunge_speed if close else walk_speed, delta)
 				if _reach(target) and not settling():
 					_kill(target)
+		_net_send(delta)
 	_dress(delta)
+	_talk(delta)
+
+
+# Now and then it says something one of you said lately
+func _talk(delta: float) -> void:
+	if state == ANGRY or Net.voice == null or is_inf(talk_every.x):
+		return
+	_talk_in -= delta
+	if _talk_in > 0.0:
+		return
+	_talk_in = randf_range(talk_every.x, talk_every.y)
+	var who := -1
+	for id in Net.peers:
+		if str(Net.peers[id].get("char", "")) == character:
+			who = id
+	var line: PackedFloat32Array = Net.voice.line_from(who)
+	if line.is_empty():
+		return
+	if _mouth == null:
+		_mouth = AudioStreamPlayer3D.new()
+		_mouth.unit_size = 4.0
+		_mouth.max_distance = 30.0
+		add_child(_mouth)
+		_mouth.position = Vector3(0, height * 0.9, 0)
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = 8000
+	gen.buffer_length = line.size() / 8000.0 + 0.2
+	_mouth.stream = gen
+	_mouth.play()
+	var pb := _mouth.get_stream_playback() as AudioStreamGeneratorPlayback
+	for v in line:
+		pb.push_frame(Vector2(v, v))
+
 
 # Like a player
 func _dress(delta: float) -> void:

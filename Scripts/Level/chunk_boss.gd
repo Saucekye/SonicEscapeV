@@ -30,6 +30,9 @@ func _process(_delta: float) -> void:
 
 func _on_node_2d_end() -> void:
 	Test.floor_done = true   # stops the boss timer
+	if Net.online and not Net.is_host:
+		Net.show_waiting()   # online: the host's fight decides when the floor ends
+		return
 	if Test.level != 20: 
 		if Test.level != 16:
 			Test.end = true
@@ -57,6 +60,7 @@ func _on_node_2d_end() -> void:
 				Test.level += 4
 				Test.final = true
 				await get_tree().create_timer(1).timeout
+				Net.host_goes_to("res://FinalCutscene/vision.tscn")   # online: everyone watches it
 				get_tree().change_scene_to_file("res://FinalCutscene/vision.tscn")
 				levelover = true
 				
