@@ -1,19 +1,24 @@
-[gd_scene format=4]
+[gd_scene format=4 uid="uid://dmamm50er5cq3"]
 
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Enemies/enemy.tscn" id="1_ubr2k"]
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Enemies/enemyfly.tscn" id="2_eq5vy"]
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Rings/Rings.tscn" id="3_qkvxq"]
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Rail/Rail.tscn" id="4_xha0i"]
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Loop/loop2.tscn" id="5_b2t1u"]
-[ext_resource type="TileSet" path="res://Tileset/TestTilesBlue.tres" id="6_qx24e"]
-[ext_resource type="Script" path="res://Scripts/UI/map.gd" id="7_vgkei"]
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Spring/Spring.tscn" id="8_y1k4c"]
+[ext_resource type="PackedScene" uid="uid://6hegb4jp74ty" path="res://Scenes/Obstacles/Enemies/enemy.tscn" id="1_ubr2k"]
+[ext_resource type="PackedScene" uid="uid://krepg5q57tkh" path="res://Scenes/Obstacles/Enemies/enemyfly.tscn" id="2_eq5vy"]
+[ext_resource type="PackedScene" uid="uid://budhiifw7reft" path="res://Scenes/Obstacles/Rings/Rings.tscn" id="3_qkvxq"]
+[ext_resource type="PackedScene" uid="uid://c3senyyvaehpt" path="res://Scenes/Obstacles/Rail/Rail.tscn" id="4_xha0i"]
+[ext_resource type="PackedScene" uid="uid://cl6ymylnuap4h" path="res://Scenes/Obstacles/Loop/loop2.tscn" id="5_b2t1u"]
+[ext_resource type="TileSet" uid="uid://mgepbxbl6ur7" path="res://Tileset/TestTilesBlue.tres" id="6_qx24e"]
+[ext_resource type="Script" uid="uid://bg42bc20ofxy0" path="res://Scripts/UI/map.gd" id="7_vgkei"]
+[ext_resource type="PackedScene" uid="uid://v3wtxibbx6v2" path="res://Scenes/Obstacles/Spring/Spring.tscn" id="8_y1k4c"]
+[ext_resource type="PackedScene" uid="uid://rubqmb3lpa5r" path="res://Scenes/Level/killplane.tscn" id="9_eq5vy"]
 
 [sub_resource type="Curve2D" id="Curve2D_ubr2k"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, 0, 0, -379.19995, -21.119995, 379.19995, 21.119995, 748.7998, -30.71997, -403.19995, -67.19998, 403.19995, 67.19998, 1516.7998, 84.47998, -422.40002, -76.79999, 422.40002, 76.79999, 2361.5996, 238.07996, -403.19995, -76.80002, 403.19995, 76.80002, 3206.4, 391.67993, -302.40002, -52.80002, 302.40002, 52.80002, 3974.3994, 545.28, 0, 0, 0, 0, 4416, 602.88)
+"points": PackedVector2Array(0, 0, 0, 0, 0, 0, -379.19995, -21.119995, 379.19995, 21.119995, 749, -38, -403.19995, -67.19998, 403.19995, 67.19998, 1516.7998, 84.47998, -422.40002, -76.79999, 422.40002, 76.79999, 2361.5996, 238.07996, -403.19995, -76.80002, 403.19995, 76.80002, 3206.4, 391.67993, -302.40002, -52.80002, 302.40002, 52.80002, 3974.3994, 545.28, 0, 0, 0, 0, 4416, 602.88)
 }
 point_count = 7
+
+[sub_resource type="SegmentShape2D" id="SegmentShape2D_dx1fj"]
+a = Vector2(0, 552)
+b = Vector2(-7856, -1208)
 
 [node name="Chunk_44" type="Node2D" unique_id=1974079478]
 
@@ -23,19 +28,19 @@ point_count = 7
 position = Vector2(4812.8, 1774.0801)
 
 [node name="Enemy2" parent="Enemies" unique_id=1660239320 instance=ExtResource("1_ubr2k")]
-position = Vector2(7155.2, 2388.48)
+position = Vector2(7206.0005, 2392)
 
 [node name="Enemy3" parent="Enemies" unique_id=185232111 instance=ExtResource("1_ubr2k")]
-position = Vector2(7692.8003, 2465.28)
+position = Vector2(7705.0005, 2465)
 
 [node name="Enemy4" parent="Enemies" unique_id=2143205544 instance=ExtResource("1_ubr2k")]
-position = Vector2(8614.4, 2618.8801)
+position = Vector2(8699, 2582.0002)
 
 [node name="Enemy5" parent="Enemies" unique_id=1654941210 instance=ExtResource("2_eq5vy")]
-position = Vector2(7481.6, 1516.8)
+position = Vector2(7489, 1574)
 
 [node name="Enemy6" parent="Enemies" unique_id=2144368582 instance=ExtResource("2_eq5vy")]
-position = Vector2(5792, 1209.6)
+position = Vector2(5908, 1292)
 
 [node name="Rings" type="Node2D" parent="." unique_id=228993811]
 
@@ -64,183 +69,183 @@ position = Vector2(4083.2, 1405.44)
 position = Vector2(4160, 1405.44)
 
 [node name="Ring9" parent="Rings" unique_id=688789820 instance=ExtResource("3_qkvxq")]
-position = Vector2(5312, 2019.8401)
+position = Vector2(5301.8, 2019.4401)
 
 [node name="Ring10" parent="Rings" unique_id=1935345991 instance=ExtResource("3_qkvxq")]
-position = Vector2(5388.8, 2019.8401)
+position = Vector2(5378.5996, 2019.4401)
 
 [node name="Ring11" parent="Rings" unique_id=1227334293 instance=ExtResource("3_qkvxq")]
-position = Vector2(5465.6, 2019.8401)
+position = Vector2(5455.4, 2019.4401)
 
 [node name="Ring12" parent="Rings" unique_id=68142234 instance=ExtResource("3_qkvxq")]
-position = Vector2(5542.4004, 2019.8401)
+position = Vector2(5532.2, 2019.4401)
 
 [node name="Ring13" parent="Rings" unique_id=390843057 instance=ExtResource("3_qkvxq")]
-position = Vector2(5619.2, 2019.8401)
+position = Vector2(5609, 2019.4401)
 
 [node name="Ring14" parent="Rings" unique_id=246454795 instance=ExtResource("3_qkvxq")]
-position = Vector2(5696, 2019.8401)
+position = Vector2(5685.8, 2019.4401)
 
 [node name="Ring15" parent="Rings" unique_id=324023772 instance=ExtResource("3_qkvxq")]
-position = Vector2(5772.8, 2019.8401)
+position = Vector2(5762.5996, 2019.4401)
 
 [node name="Ring16" parent="Rings" unique_id=303842259 instance=ExtResource("3_qkvxq")]
-position = Vector2(5849.6, 2019.8401)
+position = Vector2(5839.4, 2019.4401)
 
 [node name="Ring17" parent="Rings" unique_id=583027260 instance=ExtResource("3_qkvxq")]
-position = Vector2(6848, 2327.04)
+position = Vector2(6924.0005, 2324)
 
 [node name="Ring18" parent="Rings" unique_id=1476298199 instance=ExtResource("3_qkvxq")]
-position = Vector2(6963.2, 2327.04)
+position = Vector2(7019, 2328)
 
 [node name="Ring19" parent="Rings" unique_id=1871270290 instance=ExtResource("3_qkvxq")]
-position = Vector2(7078.4004, 2365.44)
+position = Vector2(7117, 2371)
 
 [node name="Ring20" parent="Rings" unique_id=1293988986 instance=ExtResource("3_qkvxq")]
-position = Vector2(7193.6, 2403.84)
+position = Vector2(7308.0005, 2407)
 
 [node name="Ring21" parent="Rings" unique_id=602388585 instance=ExtResource("3_qkvxq")]
-position = Vector2(7308.8, 2403.84)
+position = Vector2(7391.0005, 2407)
 
 [node name="Ring22" parent="Rings" unique_id=177918250 instance=ExtResource("3_qkvxq")]
-position = Vector2(7424, 2403.84)
+position = Vector2(7467.0005, 2407)
 
 [node name="Ring23" parent="Rings" unique_id=272543352 instance=ExtResource("3_qkvxq")]
-position = Vector2(7539.2, 2442.24)
+position = Vector2(7543.0005, 2433)
 
 [node name="Ring24" parent="Rings" unique_id=740392022 instance=ExtResource("3_qkvxq")]
-position = Vector2(7654.4004, 2480.6401)
+position = Vector2(7615, 2469)
 
 [node name="Ring25" parent="Rings" unique_id=236763840 instance=ExtResource("3_qkvxq")]
-position = Vector2(7769.6, 2480.6401)
+position = Vector2(7811, 2482)
 
 [node name="Ring26" parent="Rings" unique_id=971290042 instance=ExtResource("3_qkvxq")]
-position = Vector2(7884.8003, 2480.6401)
+position = Vector2(7889.0005, 2482)
 
 [node name="Ring27" parent="Rings" unique_id=1973859182 instance=ExtResource("3_qkvxq")]
-position = Vector2(9536, 2864.6401)
+position = Vector2(9574.8, 2866.04)
 
 [node name="Ring28" parent="Rings" unique_id=1657860287 instance=ExtResource("3_qkvxq")]
-position = Vector2(9612.801, 2864.6401)
+position = Vector2(9651.601, 2866.04)
 
 [node name="Ring29" parent="Rings" unique_id=276515101 instance=ExtResource("3_qkvxq")]
-position = Vector2(9689.6, 2864.6401)
+position = Vector2(9728.399, 2866.04)
 
 [node name="Ring30" parent="Rings" unique_id=1490219039 instance=ExtResource("3_qkvxq")]
-position = Vector2(9766.4, 2864.6401)
+position = Vector2(9805.2, 2866.04)
 
 [node name="Ring31" parent="Rings" unique_id=916210884 instance=ExtResource("3_qkvxq")]
-position = Vector2(9843.2, 2864.6401)
+position = Vector2(9882, 2866.04)
 
 [node name="Ring32" parent="Rings" unique_id=1172510494 instance=ExtResource("3_qkvxq")]
-position = Vector2(9920, 2864.6401)
+position = Vector2(9958.8, 2866.04)
 
 [node name="Ring33" parent="Rings" unique_id=192961803 instance=ExtResource("3_qkvxq")]
-position = Vector2(9996.801, 2864.6401)
+position = Vector2(10035.601, 2866.04)
 
 [node name="Ring34" parent="Rings" unique_id=1666710432 instance=ExtResource("3_qkvxq")]
-position = Vector2(10073.6, 2864.6401)
+position = Vector2(10112.399, 2866.04)
 
 [node name="Ring35" parent="Rings" unique_id=563865536 instance=ExtResource("3_qkvxq")]
-position = Vector2(10150.4, 2864.6401)
+position = Vector2(10186, 2865)
 
 [node name="Ring36" parent="Rings" unique_id=1332350179 instance=ExtResource("3_qkvxq")]
-position = Vector2(4294.4, 1478.4)
+position = Vector2(4334, 1451)
 
 [node name="Ring37" parent="Rings" unique_id=185694850 instance=ExtResource("3_qkvxq")]
-position = Vector2(4332.8, 1574.4)
+position = Vector2(4372.4, 1547)
 
 [node name="Ring38" parent="Rings" unique_id=1137267822 instance=ExtResource("3_qkvxq")]
-position = Vector2(4371.2, 1670.4)
+position = Vector2(4410.8003, 1643)
 
 [node name="Ring39" parent="Rings" unique_id=2005680336 instance=ExtResource("3_qkvxq")]
-position = Vector2(5139.2, 1862.4)
+position = Vector2(5147, 1825)
 
 [node name="Ring40" parent="Rings" unique_id=161802266 instance=ExtResource("3_qkvxq")]
-position = Vector2(5177.6, 1920)
+position = Vector2(5185.4, 1882.6)
 
 [node name="Ring41" parent="Rings" unique_id=414473168 instance=ExtResource("3_qkvxq")]
-position = Vector2(5216, 1977.6001)
+position = Vector2(5223.8, 1940.2001)
 
 [node name="Ring42" parent="Rings" unique_id=276564928 instance=ExtResource("3_qkvxq")]
-position = Vector2(6713.6, 2169.6)
+position = Vector2(6779, 2149)
 
 [node name="Ring43" parent="Rings" unique_id=413935162 instance=ExtResource("3_qkvxq")]
-position = Vector2(6752, 2227.2)
+position = Vector2(6817.4, 2206.5999)
 
 [node name="Ring44" parent="Rings" unique_id=179988184 instance=ExtResource("3_qkvxq")]
-position = Vector2(6790.4004, 2284.8)
+position = Vector2(6855.8003, 2264.2)
 
 [node name="Ring45" parent="Rings" unique_id=1273505331 instance=ExtResource("3_qkvxq")]
-position = Vector2(8019.2, 2515.2002)
+position = Vector2(8081, 2515)
 
 [node name="Ring46" parent="Rings" unique_id=1318287039 instance=ExtResource("3_qkvxq")]
-position = Vector2(8057.6, 2553.6)
+position = Vector2(8119.4, 2553.4)
 
 [node name="Ring47" parent="Rings" unique_id=1379283090 instance=ExtResource("3_qkvxq")]
-position = Vector2(8096, 2592)
+position = Vector2(8157.8, 2591.7998)
 
 [node name="Ring48" parent="Rings" unique_id=1154239013 instance=ExtResource("3_qkvxq")]
-position = Vector2(9363.2, 2745.6)
+position = Vector2(9402, 2747)
 
 [node name="Ring49" parent="Rings" unique_id=419449527 instance=ExtResource("3_qkvxq")]
-position = Vector2(9401.6, 2784)
+position = Vector2(9440.399, 2785.4)
 
 [node name="Ring50" parent="Rings" unique_id=648698862 instance=ExtResource("3_qkvxq")]
-position = Vector2(9440, 2822.4)
+position = Vector2(9478.8, 2823.7998)
 
 [node name="Ring51" parent="Rings" unique_id=715799869 instance=ExtResource("3_qkvxq")]
-position = Vector2(4409.6, 1324.8)
+position = Vector2(4396, 1213.2001)
 
 [node name="Ring52" parent="Rings" unique_id=1772859466 instance=ExtResource("3_qkvxq")]
-position = Vector2(4554.667, 1302.9926)
+position = Vector2(4541.067, 1191.3926)
 
 [node name="Ring53" parent="Rings" unique_id=269288358 instance=ExtResource("3_qkvxq")]
-position = Vector2(4699.7334, 1288.7704)
+position = Vector2(4686.1333, 1177.1704)
 
 [node name="Ring54" parent="Rings" unique_id=924781637 instance=ExtResource("3_qkvxq")]
-position = Vector2(4844.8003, 1282.1333)
+position = Vector2(4831.2, 1170.5333)
 
 [node name="Ring55" parent="Rings" unique_id=1233394937 instance=ExtResource("3_qkvxq")]
-position = Vector2(4989.8667, 1283.0814)
+position = Vector2(4976.2666, 1171.4814)
 
 [node name="Ring56" parent="Rings" unique_id=686063490 instance=ExtResource("3_qkvxq")]
-position = Vector2(5134.9336, 1291.6147)
+position = Vector2(5121.3335, 1180.0148)
 
 [node name="Ring57" parent="Rings" unique_id=783302331 instance=ExtResource("3_qkvxq")]
-position = Vector2(5280, 1307.7333)
+position = Vector2(5266.4, 1196.1333)
 
 [node name="Ring58" parent="Rings" unique_id=434256181 instance=ExtResource("3_qkvxq")]
-position = Vector2(5425.0664, 1331.437)
+position = Vector2(5428, 1218)
 
 [node name="Ring59" parent="Rings" unique_id=906856652 instance=ExtResource("3_qkvxq")]
-position = Vector2(5570.1333, 1362.726)
+position = Vector2(5583, 1241)
 
 [node name="Ring60" parent="Rings" unique_id=662477651 instance=ExtResource("3_qkvxq")]
-position = Vector2(5715.2, 1401.6)
+position = Vector2(5719, 1279)
 
 [node name="Ring61" parent="Rings" unique_id=95716495 instance=ExtResource("3_qkvxq")]
-position = Vector2(8768, 1943.04)
+position = Vector2(8830, 1944)
 
 [node name="Ring62" parent="Rings" unique_id=857493863 instance=ExtResource("3_qkvxq")]
-position = Vector2(8844.801, 1943.04)
+position = Vector2(8906.801, 1944)
 
 [node name="Ring63" parent="Rings" unique_id=2130880672 instance=ExtResource("3_qkvxq")]
-position = Vector2(8921.6, 1943.04)
+position = Vector2(8983.6, 1944)
 
 [node name="Ring64" parent="Rings" unique_id=603109560 instance=ExtResource("3_qkvxq")]
-position = Vector2(8998.4, 1943.04)
+position = Vector2(9060.4, 1944)
 
 [node name="Ring65" parent="Rings" unique_id=633142115 instance=ExtResource("3_qkvxq")]
-position = Vector2(9075.2, 1943.04)
+position = Vector2(9137.2, 1944)
 
 [node name="Ring66" parent="Rings" unique_id=493103806 instance=ExtResource("3_qkvxq")]
-position = Vector2(9152, 1943.04)
+position = Vector2(9214, 1944)
 
 [node name="Rails" type="Node2D" parent="." unique_id=1353546090]
 
 [node name="Rail1" parent="Rails" unique_id=386877770 instance=ExtResource("4_xha0i")]
-position = Vector2(4275.2, 1355.52)
+position = Vector2(4342, 1260)
 curve = SubResource("Curve2D_ubr2k")
 
 [node name="Level" type="Node2D" parent="." unique_id=125080057]
@@ -258,7 +263,7 @@ tile_set = ExtResource("6_qx24e")
 script = ExtResource("7_vgkei")
 
 [node name="Spring1" parent="Level" unique_id=571172564 instance=ExtResource("8_y1k4c")]
-position = Vector2(8128.0005, 2592)
+position = Vector2(8186.25, 2591.25)
 spring_velocity = Vector2(250, -1550)
 
 [node name="Spring2" parent="Level" unique_id=1836098241 instance=ExtResource("8_y1k4c")]
@@ -270,3 +275,12 @@ position = Vector2(3488, 1440)
 
 [node name="End" type="Marker2D" parent="." unique_id=1745112744]
 position = Vector2(11360, 2899.2002)
+
+[node name="Killplane" parent="." unique_id=1004025719 node_paths=PackedStringArray("position_reset_marker") instance=ExtResource("9_eq5vy")]
+position = Vector2(11360, 3352)
+position_reset_marker = NodePath("../Start")
+
+[node name="CollisionShape2D" parent="Killplane" index="0" unique_id=1654097460]
+shape = SubResource("SegmentShape2D_dx1fj")
+
+[editable path="Killplane"]

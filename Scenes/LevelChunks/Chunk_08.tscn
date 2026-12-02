@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://6hegb4jp74ty" path="res://Scenes/Obstacles/Enemies/enemy.tscn" id="5_7fdvf"]
 [ext_resource type="PackedScene" uid="uid://v3wtxibbx6v2" path="res://Scenes/Obstacles/Spring/Spring.tscn" id="5_fobk3"]
 [ext_resource type="PackedScene" uid="uid://krepg5q57tkh" path="res://Scenes/Obstacles/Enemies/enemyfly.tscn" id="6_101p1"]
+[ext_resource type="PackedScene" uid="uid://rubqmb3lpa5r" path="res://Scenes/Level/killplane.tscn" id="8_5avc6"]
 
 [sub_resource type="Curve2D" id="Curve2D_ovrxx"]
 _data = {
@@ -31,6 +32,9 @@ _data = {
 "points": PackedVector2Array(0, 0, 0, 0, -32, 120, 0, 0, 0, 0, 72, 120, 0, 0, 0, 0, 120, 112, 0, 0, 0, 0, 152, 88, 0, 0, 0, 0, 168, 56, 0, 0, 0, 0, 184, 24, 0, 0, 0, 0, 192, -8, 0, 0, 0, 0, 197, -46, 0, 0, 0, 0, 197, -263)
 }
 point_count = 9
+
+[sub_resource type="SegmentShape2D" id="SegmentShape2D_ypijm"]
+b = Vector2(4952, -16.000061)
 
 [node name="Node2D" type="Node2D" unique_id=575180393]
 position = Vector2(-1606.4003, -748.7922)
@@ -126,3 +130,12 @@ position = Vector2(8206.4, 1744.7922)
 
 [node name="Ring Strand" parent="." unique_id=1332187921 instance=ExtResource("1_ggb02")]
 position = Vector2(8023.4004, 900.7922)
+
+[node name="Killplane" parent="." unique_id=1004025719 node_paths=PackedStringArray("position_reset_marker") instance=ExtResource("8_5avc6")]
+position = Vector2(2374.4004, 1404.7922)
+position_reset_marker = NodePath("../Start")
+
+[node name="CollisionShape2D" parent="Killplane" index="0" unique_id=1654097460]
+shape = SubResource("SegmentShape2D_ypijm")
+
+[editable path="Killplane"]

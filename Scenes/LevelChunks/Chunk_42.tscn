@@ -1,17 +1,17 @@
-[gd_scene format=4]
+[gd_scene format=4 uid="uid://3owl3hxdac3a"]
 
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Enemies/enemy.tscn" id="1_x2rks"]
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Enemies/enemyfly.tscn" id="2_chc4j"]
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Rings/Rings.tscn" id="3_nfjtf"]
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Rail/Rail.tscn" id="4_0g4xo"]
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Loop/loop2.tscn" id="5_8jjfp"]
-[ext_resource type="TileSet" path="res://Tileset/TestTilesBlue.tres" id="6_6mv8k"]
-[ext_resource type="Script" path="res://Scripts/UI/map.gd" id="7_nk4ol"]
-[ext_resource type="PackedScene" path="res://Scenes/Obstacles/Spring/Spring.tscn" id="8_rqmhb"]
+[ext_resource type="PackedScene" uid="uid://6hegb4jp74ty" path="res://Scenes/Obstacles/Enemies/enemy.tscn" id="1_x2rks"]
+[ext_resource type="PackedScene" uid="uid://krepg5q57tkh" path="res://Scenes/Obstacles/Enemies/enemyfly.tscn" id="2_chc4j"]
+[ext_resource type="PackedScene" uid="uid://budhiifw7reft" path="res://Scenes/Obstacles/Rings/Rings.tscn" id="3_nfjtf"]
+[ext_resource type="PackedScene" uid="uid://c3senyyvaehpt" path="res://Scenes/Obstacles/Rail/Rail.tscn" id="4_0g4xo"]
+[ext_resource type="PackedScene" uid="uid://cl6ymylnuap4h" path="res://Scenes/Obstacles/Loop/loop2.tscn" id="5_8jjfp"]
+[ext_resource type="TileSet" uid="uid://mgepbxbl6ur7" path="res://Tileset/TestTilesBlue.tres" id="6_6mv8k"]
+[ext_resource type="Script" uid="uid://bg42bc20ofxy0" path="res://Scripts/UI/map.gd" id="7_nk4ol"]
+[ext_resource type="PackedScene" uid="uid://v3wtxibbx6v2" path="res://Scenes/Obstacles/Spring/Spring.tscn" id="8_rqmhb"]
 
 [sub_resource type="Curve2D" id="Curve2D_x2rks"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, 0, 0, -259.20007, -35.51999, 259.20007, 35.51999, 499.2002, 103.67993, -268.79993, 4.799988, 268.79993, -4.799988, 1036.8003, 142.07996, -235.19995, 38.399994, 235.19995, -38.399994, 1574.3999, 84.47998, 0, 0, 0, 0, 1977.6001, -11.52002)
+"points": PackedVector2Array(0, 0, 0, 0, -20.399902, -89.52002, -259.20007, -35.51999, 259.20007, 35.51999, 629.6001, 83.47998, -268.79993, 4.799988, 268.79993, -4.799988, 1036.8003, 142.07996, -235.19995, 38.399994, 235.19995, -38.399994, 1574.3999, 84.47998, 0, 0, 0, 0, 1977.6001, -11.52002)
 }
 point_count = 5
 
@@ -35,13 +35,13 @@ point_count = 4
 position = Vector2(5657.6, 2234.8801)
 
 [node name="Enemy2" parent="Enemies" unique_id=1842825398 instance=ExtResource("1_x2rks")]
-position = Vector2(6886.4004, 2234.8801)
+position = Vector2(6819.0005, 2198)
 
 [node name="Enemy3" parent="Enemies" unique_id=566170912 instance=ExtResource("1_x2rks")]
 position = Vector2(8115.2, 2158.08)
 
 [node name="Enemy4" parent="Enemies" unique_id=1559404661 instance=ExtResource("1_x2rks")]
-position = Vector2(8806.4, 2234.8801)
+position = Vector2(8747, 2234)
 
 [node name="Enemy5" parent="Enemies" unique_id=1654941210 instance=ExtResource("2_chc4j")]
 position = Vector2(7174.4004, 1670.4)
@@ -112,22 +112,22 @@ position = Vector2(8268.801, 2173.44)
 position = Vector2(8384, 2173.44)
 
 [node name="Ring20" parent="Rings" unique_id=870667387 instance=ExtResource("3_nfjtf")]
-position = Vector2(8499.2, 2250.24)
+position = Vector2(8498, 2225)
 
 [node name="Ring21" parent="Rings" unique_id=720271184 instance=ExtResource("3_nfjtf")]
-position = Vector2(8614.4, 2250.24)
+position = Vector2(8610, 2254)
 
 [node name="Ring22" parent="Rings" unique_id=1909560406 instance=ExtResource("3_nfjtf")]
-position = Vector2(8729.6, 2250.24)
+position = Vector2(9157, 1875)
 
 [node name="Ring23" parent="Rings" unique_id=302525901 instance=ExtResource("3_nfjtf")]
-position = Vector2(8844.801, 2211.84)
+position = Vector2(8827, 2207.4)
 
 [node name="Ring24" parent="Rings" unique_id=411953597 instance=ExtResource("3_nfjtf")]
-position = Vector2(8960, 2096.6401)
+position = Vector2(8942.199, 2092.2002)
 
 [node name="Ring25" parent="Rings" unique_id=2099333004 instance=ExtResource("3_nfjtf")]
-position = Vector2(9075.2, 1981.4401)
+position = Vector2(9057.399, 1977)
 
 [node name="Ring26" parent="Rings" unique_id=1957820657 instance=ExtResource("3_nfjtf")]
 position = Vector2(9804.801, 1785.6)
@@ -142,28 +142,28 @@ position = Vector2(9939.2, 1574.4)
 position = Vector2(10006.4, 1468.8)
 
 [node name="Ring30" parent="Rings" unique_id=1261112060 instance=ExtResource("3_nfjtf")]
-position = Vector2(10073.6, 1363.2)
+position = Vector2(10091, 1371)
 
 [node name="Ring31" parent="Rings" unique_id=943496539 instance=ExtResource("3_nfjtf")]
-position = Vector2(7385.6, 1827.8401)
+position = Vector2(7368, 1831)
 
 [node name="Ring32" parent="Rings" unique_id=2086709754 instance=ExtResource("3_nfjtf")]
-position = Vector2(7462.4004, 1827.8401)
+position = Vector2(7444, 1829)
 
 [node name="Ring33" parent="Rings" unique_id=1233822246 instance=ExtResource("3_nfjtf")]
-position = Vector2(7539.2, 1827.8401)
+position = Vector2(7514.0005, 1811.0001)
 
 [node name="Ring34" parent="Rings" unique_id=531026761 instance=ExtResource("3_nfjtf")]
-position = Vector2(7616, 1789.4401)
+position = Vector2(7601, 1790)
 
 [node name="Ring35" parent="Rings" unique_id=1073025420 instance=ExtResource("3_nfjtf")]
-position = Vector2(7692.8003, 1789.4401)
+position = Vector2(7677.8003, 1790)
 
 [node name="Ring36" parent="Rings" unique_id=1433192345 instance=ExtResource("3_nfjtf")]
-position = Vector2(7769.6, 1827.8401)
+position = Vector2(7762, 1811)
 
 [node name="Ring37" parent="Rings" unique_id=1883588650 instance=ExtResource("3_nfjtf")]
-position = Vector2(4486.4, 1363.2)
+position = Vector2(5184, 2234)
 
 [node name="Ring38" parent="Rings" unique_id=1051510253 instance=ExtResource("3_nfjtf")]
 position = Vector2(4674.1333, 1311.2888)
@@ -235,7 +235,7 @@ position = Vector2(9686.857, 1244.4734)
 position = Vector2(9851.43, 1284.8326)
 
 [node name="Ring61" parent="Rings" unique_id=2055393721 instance=ExtResource("3_nfjtf")]
-position = Vector2(10016, 1344)
+position = Vector2(9983, 1328)
 
 [node name="Rails" type="Node2D" parent="." unique_id=1715290113]
 
@@ -270,15 +270,15 @@ position = Vector2(12208, 2352)
 spring_velocity = Vector2(574.9206, -1521.9357)
 
 [node name="Spring2" parent="Level" unique_id=1018570953 instance=ExtResource("8_rqmhb")]
-position = Vector2(8704, 2832)
+position = Vector2(8773.75, 2832.5)
 spring_velocity = Vector2(668.4521, -1468.5176)
 
 [node name="Spring3" parent="Level" unique_id=1713187416 instance=ExtResource("8_rqmhb")]
-position = Vector2(9712, 2304)
+position = Vector2(9785, 2303.015)
 spring_velocity = Vector2(468.30588, -1468.5176)
 
 [node name="Start" type="Marker2D" parent="." unique_id=928957360]
 position = Vector2(3488, 1440)
 
 [node name="End" type="Marker2D" parent="." unique_id=1465872545]
-position = Vector2(11628.801, 1440)
+position = Vector2(11628.8, 1440)

@@ -54,22 +54,33 @@
 [ext_resource type="PackedScene" uid="uid://dkek3hxlkwseg" path="res://Scenes/Background/parallax_background4.tscn" id="46_o3iy0"]
 [ext_resource type="PackedScene" uid="uid://cinvc76wrmw2j" path="res://Scenes/LevelChunks/Chunk_07.tscn" id="46_xpb2t"]
 [ext_resource type="PackedScene" uid="uid://c7e4wjwxy2fto" path="res://Scenes/LevelChunks/Chunk_08.tscn" id="47_m5ohs"]
+[ext_resource type="PackedScene" uid="uid://dpgmbfn0l4e35" path="res://Scenes/LevelChunks/Chunk_47.tscn" id="48_30n0f"]
 [ext_resource type="PackedScene" uid="uid://c2c2cm72yy75y" path="res://Scenes/LevelChunks/Chunk_09.tscn" id="48_67dyy"]
 [ext_resource type="PackedScene" uid="uid://cvcyuygy2qajl" path="res://Scenes/LevelChunks/Chunk_10.tscn" id="49_w8jpc"]
 [ext_resource type="PackedScene" uid="uid://clndkcjc0deh3" path="res://Scenes/LevelChunks/Chunk_11.tscn" id="50_kyyk7"]
 [ext_resource type="PackedScene" uid="uid://creiffdevmes" path="res://Scenes/LevelChunks/Chunk_12.tscn" id="51_qrpri"]
 [ext_resource type="PackedScene" uid="uid://1l2eatap2cu" path="res://Scenes/LevelChunks/Chunk_13.tscn" id="52_um2l5"]
+[ext_resource type="PackedScene" uid="uid://dea5c08gcmxv5" path="res://Scenes/LevelChunks/Chunk_45.tscn" id="53_1fbno"]
 [ext_resource type="PackedScene" uid="uid://cleqmgr0j00wx" path="res://Scenes/LevelChunks/Chunk_14.tscn" id="53_mmg5a"]
 [ext_resource type="PackedScene" uid="uid://dty2w7yjdg2h7" path="res://Scenes/LevelChunks/Chunk_15.tscn" id="54_75dlp"]
+[ext_resource type="PackedScene" uid="uid://gxr2thnpx7su" path="res://Scenes/LevelChunks/Chunk_46.tscn" id="54_b8fp6"]
 [ext_resource type="PackedScene" uid="uid://dw322xjdw7eav" path="res://Scenes/LevelChunks/Chunk_16.tscn" id="55_jpis2"]
 [ext_resource type="PackedScene" uid="uid://boctkrvhltprk" path="res://Scenes/LevelChunks/Chunk_17.tscn" id="56_fk22t"]
+[ext_resource type="PackedScene" uid="uid://b5kcfbg52257p" path="res://Scenes/LevelChunks/Chunk_48.tscn" id="56_kcy86"]
+[ext_resource type="PackedScene" uid="uid://cw7mpsx670hq1" path="res://Scenes/LevelChunks/Chunk_49.tscn" id="57_mc8da"]
 [ext_resource type="PackedScene" uid="uid://c0spgqd6xd5up" path="res://Scenes/LevelChunks/Chunk_18.tscn" id="57_rnbka"]
+[ext_resource type="PackedScene" uid="uid://crhakhrtokdju" path="res://Scenes/LevelChunks/Chunk_50.tscn" id="58_cd5gg"]
 [ext_resource type="PackedScene" uid="uid://kj2f1mdum4nq" path="res://Scenes/LevelChunks/Chunk_19.tscn" id="58_w2uia"]
 [ext_resource type="PackedScene" uid="uid://cs3axtr5emnop" path="res://Scenes/LevelChunks/Chunk_20.tscn" id="59_6band"]
+[ext_resource type="PackedScene" uid="uid://b3f2brpc0mgtk" path="res://Scenes/LevelChunks/Chunk_51.tscn" id="59_e2owy"]
 [ext_resource type="PackedScene" uid="uid://cjyqccntek0pu" path="res://Scenes/LevelChunks/Chunk_21.tscn" id="60_jn4si"]
+[ext_resource type="PackedScene" uid="uid://feg2vctfibm3" path="res://Scenes/LevelChunks/Chunk_52.tscn" id="60_ouu26"]
+[ext_resource type="PackedScene" uid="uid://jpr3umdsn4fv" path="res://Scenes/LevelChunks/Chunk_53.tscn" id="61_ihcb6"]
 [ext_resource type="PackedScene" uid="uid://bhj2ce3suo10k" path="res://Scenes/LevelChunks/Chunk_22.tscn" id="61_vih4y"]
+[ext_resource type="PackedScene" uid="uid://ighprmikw4bj" path="res://Scenes/LevelChunks/Chunk_54.tscn" id="62_rfbdw"]
 [ext_resource type="PackedScene" uid="uid://vbmfbfhxlkdm" path="res://Scenes/LevelChunks/Chunk_23.tscn" id="62_ws0mj"]
 [ext_resource type="PackedScene" uid="uid://dkd08el7nuorl" path="res://Scenes/LevelChunks/Chunk_24.tscn" id="63_f4vlg"]
+[ext_resource type="PackedScene" uid="uid://bctlq6hgepfqy" path="res://Scenes/LevelChunks/Chunk_55.tscn" id="63_i0jt8"]
 [ext_resource type="PackedScene" uid="uid://qj6ch5gye376" path="res://Scenes/LevelChunks/Chunk_25.tscn" id="64_p8dk6"]
 [ext_resource type="PackedScene" uid="uid://c07rl8p8er2av" path="res://Scenes/LevelChunks/Chunk_26.tscn" id="65_pcsh0"]
 [ext_resource type="PackedScene" uid="uid://dg7vinlyu866d" path="res://Scenes/LevelChunks/Chunk_27.tscn" id="66_voq54"]
@@ -119,10 +130,10 @@
 [ext_resource type="Texture2D" uid="uid://nk8y7vwc4ls2" path="res://Sprites/Obstacles/Ocs/mnky.png" id="116_uqkmv"]
 [ext_resource type="Texture2D" uid="uid://cxys10olvc0fl" path="res://Sprites/Obstacles/Ocs/Sprite-0019.png" id="117_n1wys"]
 [ext_resource type="PackedScene" uid="uid://cngvrob6agmrt" path="res://Scenes/LevelChunks/Chunk_Boss4.tscn" id="118_flwry"]
-[ext_resource type="PackedScene" path="res://Scenes/LevelChunks/Chunk_41.tscn" id="941_chunk41"]
-[ext_resource type="PackedScene" path="res://Scenes/LevelChunks/Chunk_42.tscn" id="942_chunk42"]
-[ext_resource type="PackedScene" path="res://Scenes/LevelChunks/Chunk_43.tscn" id="943_chunk43"]
-[ext_resource type="PackedScene" path="res://Scenes/LevelChunks/Chunk_44.tscn" id="944_chunk44"]
+[ext_resource type="PackedScene" uid="uid://c1ey21w67kk3l" path="res://Scenes/LevelChunks/Chunk_41.tscn" id="941_chunk41"]
+[ext_resource type="PackedScene" uid="uid://3owl3hxdac3a" path="res://Scenes/LevelChunks/Chunk_42.tscn" id="942_chunk42"]
+[ext_resource type="PackedScene" uid="uid://bfglqv8ercrpq" path="res://Scenes/LevelChunks/Chunk_43.tscn" id="943_chunk43"]
+[ext_resource type="PackedScene" uid="uid://dmamm50er5cq3" path="res://Scenes/LevelChunks/Chunk_44.tscn" id="944_chunk44"]
 
 [sub_resource type="Resource" id="Resource_6pdr5"]
 script = ExtResource("1_30n0f")
@@ -329,7 +340,7 @@ size = 0.13636363636363638
 script = ExtResource("80_gs8bp")
 characters = Array[ExtResource("7_585eq")]([SubResource("Resource_slo60"), SubResource("Resource_av5oq"), SubResource("Resource_kcvyy"), SubResource("Resource_4hmjl"), SubResource("Resource_pqf7l"), SubResource("Resource_vpq5c"), SubResource("Resource_hn1uo"), SubResource("Resource_jb7k0")])
 bosses = Array[ExtResource("1_30n0f")]([SubResource("Resource_6pdr5"), SubResource("Resource_1kuxo"), SubResource("Resource_q0fnm"), SubResource("Resource_m76rq"), SubResource("Resource_mrtoq"), SubResource("Resource_flwry")])
-level_chunks = Array[PackedScene]([ExtResource("40_8oi7t"), ExtResource("41_gmvgv"), ExtResource("42_msviv"), ExtResource("43_lobko"), ExtResource("44_57e3r"), ExtResource("45_o3iy0"), ExtResource("46_xpb2t"), ExtResource("47_m5ohs"), ExtResource("48_67dyy"), ExtResource("49_w8jpc"), ExtResource("50_kyyk7"), ExtResource("51_qrpri"), ExtResource("52_um2l5"), ExtResource("53_mmg5a"), ExtResource("54_75dlp"), ExtResource("55_jpis2"), ExtResource("56_fk22t"), ExtResource("57_rnbka"), ExtResource("58_w2uia"), ExtResource("59_6band"), ExtResource("60_jn4si"), ExtResource("61_vih4y"), ExtResource("62_ws0mj"), ExtResource("63_f4vlg"), ExtResource("64_p8dk6"), ExtResource("65_pcsh0"), ExtResource("66_voq54"), ExtResource("67_c6wyf"), ExtResource("68_r3aod"), ExtResource("69_q28h0"), ExtResource("70_n84ii"), ExtResource("71_kxfen"), ExtResource("72_i7vha"), ExtResource("73_rjenc"), ExtResource("74_rbeqi"), ExtResource("75_uqkmv"), ExtResource("76_n1wys"), ExtResource("77_g4g0m"), ExtResource("78_so1l7"), ExtResource("79_hoegn"), ExtResource("941_chunk41"), ExtResource("942_chunk42"), ExtResource("943_chunk43"), ExtResource("944_chunk44")])
+level_chunks = Array[PackedScene]([ExtResource("40_8oi7t"), ExtResource("41_gmvgv"), ExtResource("42_msviv"), ExtResource("43_lobko"), ExtResource("44_57e3r"), ExtResource("45_o3iy0"), ExtResource("46_xpb2t"), ExtResource("47_m5ohs"), ExtResource("48_67dyy"), ExtResource("49_w8jpc"), ExtResource("50_kyyk7"), ExtResource("51_qrpri"), ExtResource("52_um2l5"), ExtResource("53_mmg5a"), ExtResource("54_75dlp"), ExtResource("55_jpis2"), ExtResource("56_fk22t"), ExtResource("57_rnbka"), ExtResource("58_w2uia"), ExtResource("59_6band"), ExtResource("60_jn4si"), ExtResource("61_vih4y"), ExtResource("62_ws0mj"), ExtResource("63_f4vlg"), ExtResource("64_p8dk6"), ExtResource("65_pcsh0"), ExtResource("66_voq54"), ExtResource("67_c6wyf"), ExtResource("68_r3aod"), ExtResource("69_q28h0"), ExtResource("70_n84ii"), ExtResource("71_kxfen"), ExtResource("72_i7vha"), ExtResource("73_rjenc"), ExtResource("74_rbeqi"), ExtResource("75_uqkmv"), ExtResource("76_n1wys"), ExtResource("77_g4g0m"), ExtResource("78_so1l7"), ExtResource("79_hoegn"), ExtResource("941_chunk41"), ExtResource("942_chunk42"), ExtResource("943_chunk43"), ExtResource("944_chunk44"), ExtResource("53_1fbno"), ExtResource("54_b8fp6"), ExtResource("48_30n0f"), ExtResource("56_kcy86"), ExtResource("57_mc8da"), ExtResource("58_cd5gg"), ExtResource("59_e2owy"), ExtResource("60_ouu26"), ExtResource("61_ihcb6"), ExtResource("62_rfbdw"), ExtResource("63_i0jt8")])
 enemies = Array[PackedScene]([ExtResource("40_ohcfl"), ExtResource("41_8oi7t")])
 miku_looks = Array[Texture2D]([ExtResource("94_mmg5a"), ExtResource("95_75dlp"), ExtResource("96_jpis2"), ExtResource("97_fk22t"), ExtResource("98_rnbka"), ExtResource("99_w2uia"), ExtResource("100_6band")])
 ocs = Array[ExtResource("101_jn4si")]([SubResource("Resource_drc2e"), SubResource("Resource_7xuwi"), SubResource("Resource_scqyk"), SubResource("Resource_d5lr0"), SubResource("Resource_gelg2"), SubResource("Resource_ne4wy"), SubResource("Resource_ksp7t"), SubResource("Resource_m58fl"), SubResource("Resource_5dpko"), SubResource("Resource_ximom"), SubResource("Resource_0u87o"), SubResource("Resource_80185"), SubResource("Resource_5yn25"), SubResource("Resource_qe5hl"), SubResource("Resource_fyv2d"), SubResource("Resource_lf11e")])
