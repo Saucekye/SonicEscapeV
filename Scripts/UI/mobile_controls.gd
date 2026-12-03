@@ -71,6 +71,46 @@ func _ready() -> void:
 				child.visible = false
 			child.process_mode = Node.PROCESS_MODE_DISABLED
 	_resume_stick.call_deferred()
+	_add_online_buttons()
+
+
+# ONLINE on a phone: no T or V keys, so Chat and (push to talk) Talk buttons up top
+const ONLINE_BUTTON_SIZE := Vector2(130, 56)
+const ONLINE_BUTTON_TOP := 72.0
+var _online_row: HBoxContainer
+var _talk: Button
+
+func _add_online_buttons() -> void:
+	_online_row = HBoxContainer.new()
+	_online_row.add_theme_constant_override("separation", 12)
+	_online_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_online_row)
+	var chat := Button.new()
+	chat.text = "CHAT"
+	chat.custom_minimum_size = ONLINE_BUTTON_SIZE
+	chat.focus_mode = Control.FOCUS_NONE
+	chat.pressed.connect(func(): Net.chat.open())
+	_online_row.add_child(chat)
+	_talk = Button.new()
+	_talk.text = "TALK"
+	_talk.custom_minimum_size = ONLINE_BUTTON_SIZE
+	_talk.focus_mode = Control.FOCUS_NONE
+	_talk.button_down.connect(func(): Input.action_press("voice_talk"))
+	_talk.button_up.connect(func(): Input.action_release("voice_talk"))
+	_online_row.add_child(_talk)
+	for b in [chat, _talk]:
+		b.add_theme_font_size_override("font_size", 22)
+		b.modulate.a = 0.75
+
+func _update_online_buttons() -> void:
+	if _online_row == null:
+		return
+	_online_row.visible = Net.online and not get_tree().paused
+	_talk.visible = Test.voice_mode == 2   # push to talk
+	# Centred, under the Pause button
+	var w := get_viewport_rect().size.x
+	_online_row.size = _online_row.get_combined_minimum_size()
+	_online_row.position = Vector2((w - _online_row.size.x) * 0.5, ONLINE_BUTTON_TOP)
 
 
 func _resume_stick() -> void:
@@ -85,6 +125,7 @@ func _resume_stick() -> void:
 
 
 func _process(_delta: float) -> void:
+	_update_online_buttons()
 	var show: bool = old_controls.visible if old_controls else bool(Test.mobile)
 	if show != visible:
 		visible = show
@@ -385,7 +426,7 @@ func _tapped_icon(pos: Vector2) -> bool:
 	if icon == null or icon.texture == null or not icon.visible:
 		return false
 	var pc := get_tree().current_scene.find_child("PlayerController", true, false) if get_tree().current_scene else null
-	if pc == null or pc.characters.size() <= 1:
+	if pc == null or pc.characters.size() <= 1 or pc.get("coop") != null:
 		return false
 	var half: Vector2 = icon.texture.get_size() * icon.global_scale.abs() * 0.5
 	if not Rect2(icon.global_position - half, half * 2.0).grow(16.0).has_point(pos):

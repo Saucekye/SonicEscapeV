@@ -26,13 +26,14 @@ extends CharacterBody3D
 @export var body_height := 1.1
 @export var crouch_body_height := 0.6      ## low enough to crawl under a shelf
 @export var fov := 80.0                    ## side to side, in a full-screen view
+@export var split_fov := 44.0              ## top to bottom, in co-op's short, wide split-screen halves
 @export var reach := 2.4                   ## how far away you can salvage an item or press a button
 const TOP_DOWN_REACH_Y := 1.15   # top-down: the height you reach out at
 @export_group("Controls")
 @export var mouse_sensitivity := 0.0025
 @export var stick_sensitivity := 2.6
 
-var index := 0
+var index := 0              # 0 = 1P, 1 = 2P
 var actions := "sv_"        # this player's input actions
 var pad := 0                # controller for this player's sticks
 var use_mouse := true
@@ -118,8 +119,12 @@ var sfx: AudioStreamPlayer
 
 # This player's rings
 var rings: int:
-	get: return Test.rings
-	set(v): Test.rings = v
+	get: return Test.p2_rings if index == 1 else Test.rings
+	set(v):
+		if index == 1:
+			Test.p2_rings = v
+		else:
+			Test.rings = v
 
 
 func build(game_node: Node3D, low_res: Vector2i, cull_mask: int) -> void:
@@ -146,7 +151,7 @@ func build(game_node: Node3D, low_res: Vector2i, cull_mask: int) -> void:
 	cam.near = 0.05
 	cam.far = 60
 	# Full screen: the fov is side to side
-	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT if _split() else Camera3D.KEEP_WIDTH
 	cam.cull_mask = cull_mask               # don't draw your own sprite in your own view
 	view.add_child(cam)
 	cam.current = true
@@ -238,7 +243,7 @@ func physics(delta: float) -> void:
 	dir.y = 0
 	dir = dir.limit_length(1.0)
 
-	var run: float = Test.speed_scale()
+	var run: float = Test.speed_scale(self)
 	var speed: float = (sprint_speed if Input.is_action_pressed(actions + "sprint") and not blocked else walk_speed) * run
 	var crouch_held := Input.is_action_pressed(actions + "crouch") and not blocked
 	var jump_pressed := Input.is_action_just_pressed(actions + "jump") and not blocked
@@ -249,7 +254,7 @@ func physics(delta: float) -> void:
 		velocity.z = fwd.z * spin_speed
 		spin_speed -= spindash_slowdown * delta
 		if is_on_floor() and jump_pressed:
-			velocity.y = jump_speed * Test.jump_scale()   # jump out of the roll, keeping the speed
+			velocity.y = jump_speed * Test.jump_scale(self)   # jump out of the roll, keeping the speed
 			_sound(jump_sound, 1.0)
 		if spin_speed <= walk_speed * run or get_slide_collision_count() > 0 and _hit_wall():
 			spin_speed = 0.0
@@ -270,13 +275,13 @@ func physics(delta: float) -> void:
 				dir = Vector3.ZERO   # held in place while revving
 		if revs > 0 and not crouch_held:
 			# Let go of crouch
-			spin_speed = (spindash_speed + spindash_speed_per_rev * revs) * Test.boost_scale()
+			spin_speed = (spindash_speed + spindash_speed_per_rev * revs) * Test.boost_scale(self)
 			revs = 0
 			_sound(dash_sound, 1.5)
 		velocity.x = dir.x * speed
 		velocity.z = dir.z * speed
 		if is_on_floor() and jump_pressed and not crouching:
-			velocity.y = jump_speed * Test.jump_scale()
+			velocity.y = jump_speed * Test.jump_scale(self)
 			_sound(jump_sound, 1.0)
 	_trick(blocked)
 	hurt_left -= delta
@@ -296,7 +301,7 @@ func physics(delta: float) -> void:
 	var want_eye := spindash_eye_height if spin_speed > 0.0 else (crouch_eye_height if crouching else eye_height)
 	eye = move_toward(eye, want_eye, delta * 4.0)
 	if not top_down:
-		var kick := 14.0 if spin_speed > 0.0 else 0.0
+		var kick := (14.0 if not _split() else 8.0) if spin_speed > 0.0 else 0.0
 		cam.fov = lerpf(cam.fov, _base_fov() + kick, clampf(delta * 8.0, 0.0, 1.0))
 	if spin_speed <= 0.0 and is_on_floor() and dir.length() > 0.1:
 		var before := floori(bob / PI)
@@ -449,12 +454,17 @@ func _footstep(sound: AudioStream = null) -> void:
 	game.echo_step(self)   # a Bracken stalking you walks in step
 
 
+# In co-op's split screen?
+func _split() -> bool:
+	return view != null and view.size.x > view.size.y * 2.5
+
+
 func _base_fov() -> float:
 	var wider: float = Test.display.fov / 80.0
-	return fov * wider
+	return (split_fov if _split() else fov) * wider
 
 
-# What your character is doing, for its sprite
+# What your character is doing, for the sprite the other players see
 func anim_state() -> String:
 	if hurt_left > HURT_SHOWN:
 		return "hurt"   # knocked back by spikes, like getting hit in the levels
@@ -467,7 +477,7 @@ func anim_state() -> String:
 	if not is_on_floor():
 		return trick_pose if trick_pose != "" else "jump"
 	var flat := Vector2(velocity.x, velocity.z).length()
-	if flat > walk_speed * Test.speed_scale() + 0.5:
+	if flat > walk_speed * Test.speed_scale(self) + 0.5:
 		return "Dash"
 	if flat > 0.3:
 		return "run"
@@ -690,6 +700,9 @@ func _update_interact() -> void:
 	if top_down and not busy() and game.in_exit_car(global_position) and game.exit_button() and not game.emerald_taken \
 			and not (looking_at and looking_at.has_meta("emerald")):
 		looking_at = game.exit_button()
+	var down = null if looking_at or busy() else game.revive_target(self)
+	if down == null:
+		_revive_held = 0.0
 	if reading != null:
 		prompt.text = ""
 		if Input.is_action_just_pressed(actions + "interact") and not game.menu_open():
@@ -781,6 +794,16 @@ func _update_interact() -> void:
 		prompt.modulate = Color(0.45, 1.0, 0.5)
 		if Input.is_action_just_pressed(actions + "interact") and not game.menu_open():
 			game.chaos_control(self)
+	elif down != null:
+		# Someone's down right here
+		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
+		var holding: bool = Input.is_action_pressed(actions + "interact") and not game.menu_open()
+		_revive_held = _revive_held + get_physics_process_delta_time() if holding else 0.0
+		prompt.text = "Reviving %d" % ceili(game.revive_time - _revive_held) if holding else key + "Revive"   # counts down to them being back up
+		prompt.modulate = Color(0.5, 1.0, 0.55)
+		if _revive_held >= game.revive_time:
+			_revive_held = 0.0
+			game.revive(down)
 	elif game.near_tv(self):
 		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
 		prompt.text = key + "Play"
@@ -797,8 +820,8 @@ func _update_interact() -> void:
 			if ring_ap.current_animation != want and ring_ap.has_animation(want):
 				ring_ap.play(want)
 	if hud_meter:
-		hud_meter.max_value = Test.maxmeter
-		hud_meter.value = Test.meter
+		hud_meter.max_value = Test.max_meter(self) if Test.is_p2(self) else Test.maxmeter
+		hud_meter.value = Test.p2_meter if index == 1 else Test.meter
 
 
 # Busy with something on screen
@@ -926,6 +949,7 @@ func _add_icon_panel() -> void:
 	if not steps.is_empty():
 		step_player = AudioStreamPlayer.new()
 		step_player.bus = preload("res://Scenes/Salvage/salvage_teammate.gd").echo_bus()
+		step_player.set_meta("local_only", true)   # the others make your steps themselves, as your sprite walks
 		step_player.volume_db = step_volume_db
 		add_child(step_player)
 	# Top-left, exactly where it sits in the levels Above the 3D view
@@ -1042,6 +1066,7 @@ func jumpscare(tex: Texture2D, sound: String, hold: float, flash: float, linger:
 		var snd := AudioStreamPlayer.new()
 		snd.stream = load(sound)
 		snd.volume_db = game.jumpscare_volume_db   # loud
+		snd.set_meta("local_only", true)   # yours alone: not sent to the others
 		add_child(snd)
 		snd.play()
 		snd.finished.connect(snd.queue_free)
@@ -1204,6 +1229,7 @@ func _static_hiss(a: float) -> void:
 		if a <= 0.001 or game.slender_static_sound == null:
 			return
 		_hiss = AudioStreamPlayer.new()
+		_hiss.set_meta("local_only", true)
 		var s: AudioStream = game.slender_static_sound.duplicate()
 		if s is AudioStreamWAV:
 			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -1246,6 +1272,7 @@ func still_scare(tex: Texture2D, sound: String, cut: float, hold: float, quiet: 
 		snd.stream = load(sound)
 		snd.bus = "Master"   # not ducked with everything else
 		snd.volume_db = game.jumpscare_volume_db
+		snd.set_meta("local_only", true)   # yours alone: not sent to the others
 		add_child(snd)
 		snd.play()
 	var t := screen.create_tween()
@@ -1296,6 +1323,7 @@ func anim_scare(frames: Array, fps: float, sound: String, quiet: float) -> void:
 		snd.stream = load(sound)
 		snd.bus = "Master"
 		snd.volume_db = game.jumpscare_volume_db
+		snd.set_meta("local_only", true)
 		add_child(snd)
 		snd.play()
 	var state := {"f": 0.0, "hold": 0.0}
@@ -1436,6 +1464,7 @@ func neck_snap(sound: AudioStream, black_after: float, tex: Texture2D, crack_at:
 		snd.stream = sound
 		snd.volume_db = game.jumpscare_volume_db
 		snd.bus = "Master"
+		snd.set_meta("local_only", true)   # yours alone: not sent to the others
 		add_child(snd)
 		snd.play()
 		snd.finished.connect(snd.queue_free)
@@ -1546,18 +1575,47 @@ func slender_death(g) -> void:
 		var snd := AudioStreamPlayer.new()
 		snd.stream = g.slender_death_sound
 		snd.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+		snd.set_meta("local_only", true)   # yours alone: not sent to the others
 		add_child(snd)
 		snd.play()
 		snd.finished.connect(snd.queue_free)
 
 
 var died_at := 0.0
+var _live_layer := 1
+var _revive_held := 0.0     # holding Use beside someone who's down
+
+
+# A teammate got you back up
+func revive(at: Vector3) -> void:
+	dead = false
+	escaped = false
+	own_death = -1.0
+	watching = null
+	_behind = 0.0
+	_spectate_wait = 0.0
+	_fall = Transform3D.IDENTITY
+	if is_instance_valid(_dark):
+		_dark.queue_free()
+	_dark = null
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 3.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	global_position = hit.position if not hit.is_empty() else at
+	collision_layer = _live_layer
+	velocity = Vector3.ZERO
+	head.rotation.x = 0.0
+	hurt_left = 2.0   # a moment before anything can get you again
+	if not top_down:
+		_blend_from = cam.global_transform
+		_blend_left = BLEND_BACK
+
 
 # Caught by a hunter
 func die() -> void:
 	dead = true
 	escaped = true
 	died_at = game.time
+	_live_layer = collision_layer if collision_layer != 0 else _knock_layer
 	collision_layer = 0   # out of the way of your own flung body
 	velocity = Vector3.ZERO
 	revs = 0

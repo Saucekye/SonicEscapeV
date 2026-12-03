@@ -35,7 +35,7 @@ signal update_health_bar(boss_health : int, boss_max_health : int)
 func _ready():
 	$TextureRect2.visible = false
 	sprite_mat = sprite.material as ShaderMaterial
-	max_health = min(75, max(15, Test.level * 2))
+	max_health = Test.boss_health(min(75, max(15, Test.level * 2)))
 	health = max_health # Update the boss HP bar immediately update_health_bar.emit
 # FIND ACTIVE PLAYER
 
@@ -232,7 +232,7 @@ func start_punch_attack() -> void:
 			break
 
 		# 🌀 SUCK PLAYER IN
-		BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())
+		BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())   # every player, online too
 
 		t += get_process_delta_time()
 		await BossTargets.frame(get_tree())
@@ -245,7 +245,7 @@ func start_punch_attack() -> void:
 		_resync_active_player()
 
 		if active_player != null and is_instance_valid(active_player):
-			BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())
+			BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())   # every player, online too
 
 		await BossTargets.frame(get_tree())
 		

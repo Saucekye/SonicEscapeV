@@ -38,10 +38,11 @@ func _process(delta):
 	var holding = Input.is_action_pressed("toggle_map")
 
 	# 🕒 Slow down game when holding map
-	if holding:
-		Engine.time_scale = 0.25   # 30% speed (adjust as you like)
-	else:
-		Engine.time_scale = 1.0   # Normal speed
+	if not Net.online:
+		if holding:
+			Engine.time_scale = 0.25   # 30% speed (adjust as you like)
+		else:
+			Engine.time_scale = 1.0   # Normal speed
 
 	# Smooth fade target
 	var target = 1.0 if holding else 0.0

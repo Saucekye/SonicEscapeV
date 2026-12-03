@@ -53,7 +53,7 @@ func _all_beaten() -> bool:
 
 func _drop_miku() -> void:
 	dropped = true
-	miku = SAVED.rescue_scene(generator.miku_scene).instantiate()   # rarely an OC instead
+	miku = SAVED.rescue_scene(generator.miku_scene, Net.shared_rng("boss_miku")).instantiate()   # rarely an OC instead
 	generator.add_child(miku)
 	miku.scale = Vector2(125, 125)   # same as level_generator's ground Miku
 	miku.global_position = _drop_point()

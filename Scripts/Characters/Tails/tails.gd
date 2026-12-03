@@ -18,7 +18,7 @@ var _boarded_at := 0.0
 
 
 func handle_air_actions(is_grounded) -> void:
-	if is_player and tornado == null and inp_pressed("ui_up") and inp_just_pressed("airspin") and my_meter >= Test.meter_cost(TORNADO_METER):
+	if is_player and tornado == null and inp_pressed("ui_up") and inp_just_pressed("airspin") and my_meter >= Test.meter_cost(TORNADO_METER, self):
 		_board_tornado()
 		return
 	fly_component.action()
@@ -64,6 +64,7 @@ func hurt():
 func _board_tornado() -> void:
 	_white_flash()
 	tornado = TORNADO.instantiate()
+	tornado.input_prefix = input_prefix
 	get_tree().current_scene.add_child(tornado)
 	tornado.global_position = global_position
 	tornado.collision_layer = 0   # nothing to bump into it but the level

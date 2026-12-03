@@ -51,7 +51,7 @@ func _ready():
 		$Sprite2D.visible = true
 		$AnimatedSprite2D.visible = false
 		$NiGHTS.visible = false
-	if Test.level == 0 and Test.head_start_floor() > 1:
+	if Test.level == 0 and _head_start_max() > 1 and (not Net.online or Net.is_host):   # online only the host picks
 		_add_head_start()   # spend your last run's score to start further in
 	if use_alt:
 		_add_market()   # Rewrite's: trade one of your items for another
@@ -81,6 +81,8 @@ func _process(delta):
 
 # Open or put away the page, with its sound
 func _toggle_page() -> void:
+	if not $CanvasLayer/Label.visible:
+		_shopper = _who_opened()
 	toggle_text()
 	if use_alt:
 		$CanvasLayer/PageSfx.stream = load("res://Sounds/SFX/rewrite-laughing-lol.mp3")
@@ -382,7 +384,7 @@ func toggle_text():
 	# If currently invisible → fade in
 	if sprite.modulate.a == 0:
 		# Hide the button on floor 0 and on floor 24 and beyond
-		$CanvasLayer/Button.visible = Test.level != 0 and Test.level < 24
+		$CanvasLayer/Button.visible = Test.level != 0 and Test.level < 24 and (not Net.online or Net.is_host)
 		sprite.visible = true
 		label.visible = true
 		
@@ -481,6 +483,7 @@ func _close_page() -> void:
 
 
 func _exit_tree() -> void:
+	_shop_as(false)
 	Test.reading_page = false   # leaving the floor with the page up
 
 
@@ -490,6 +493,21 @@ func _coming_soon(what: String, from: Button) -> void:
 			return   # once per rest area		# The Salvage mini game
 		# The Rewrite tree's Salvage is a nastier one
 		Test.salvage_danger = use_alt
+		# Online, 1P takes everyone in together
+		if Net.online:
+			if Net.is_host:
+				Net.start_salvage()
+			else:
+				_soon_label.position = from.position + Vector2(0, -48)
+				_soon_label.size = Vector2(from.size.x, 40)
+				_soon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				_soon_label.text = "1P starts Salvage"
+				_soon_label.visible = true
+				_soon_label.modulate.a = 1.0
+				var t := _soon_label.create_tween()
+				t.tween_interval(1.6)
+				t.tween_property(_soon_label, "modulate:a", 0.0, 0.4)
+			return
 		# Fade to black, the elevator, SALVAGE typed out, then in
 		preload("res://Scenes/Salvage/salvage_transition.gd").go(get_tree())
 		return
@@ -587,7 +605,9 @@ func _add_market() -> void:
 	b.visible = false
 	b.pressed.connect(_open_market)
 	var nothing_to_trade := use_alt and not Test.owned_items.any(func(path): return (load(path) as SalvageItem).tradeable())
-	if Test.market_done_level == Test.level or nothing_to_trade:
+	if Test.coop_enabled:
+		nothing_to_trade = false   # co-op: it depends on who opens it
+	if _market_used_up() or nothing_to_trade:
 		b.disabled = true   # already picked one here, or nothing of yours to trade
 		b.focus_mode = Control.FOCUS_NONE
 	watch.get_parent().add_child(b)
@@ -608,6 +628,16 @@ func _add_head_start() -> void:
 	_extra_buttons.append(b)
 
 
+# Online it's everyone's score together
+func _head_start_score() -> int:
+	return Net.team_score() if Net.online else Test.head_start_score()
+
+func _head_start_max() -> int:
+	if Net.online:
+		return Test.head_start_floor(Net.team_score(), Net.team_deepest())
+	return Test.head_start_floor()
+
+
 func _open_head_start() -> void:
 	if _market_open:
 		return
@@ -620,12 +650,12 @@ func _open_head_start() -> void:
 	$CanvasLayer.add_child(_market)
 	_market.resized.connect(_center_market)
 	var have := Label.new()
-	have.text = "Score to spend: %d" % Test.last_score
+	have.text = ("Team score to spend: %d" if Net.online else "Score to spend: %d") % _head_start_score()
 	have.add_theme_font_size_override("font_size", 22)
 	have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_market.add_child(have)
 	var first: Button = null
-	for f in range(2, Test.head_start_floor() + 1):
+	for f in range(2, _head_start_max() + 1):
 		if f % 4 == 0:
 			continue   # boss floors
 		var cost: int = (f - 1) * Test.HEAD_START_SCORE
@@ -646,6 +676,9 @@ func _open_head_start() -> void:
 
 
 func _head_start_to(floor_level: int, cost: int) -> void:
+	if Net.online:
+		Net.head_start(floor_level, cost)   # takes everyone along
+		return
 	Test.last_score = maxi(Test.last_score - cost, 0)
 	Test.save_progress()
 	Test.level = floor_level
@@ -663,7 +696,11 @@ func _market_items() -> Array:
 
 
 func _open_market() -> void:
-	if Test.market_done_level == Test.level or _market_open:
+	if _market_open:
+		return
+	_shop_as(true)   # co-op: the market's for whoever opened the page
+	if Test.market_done_level == Test.level:
+		_shop_as(false)
 		return
 	if use_alt:
 		_open_trade()
@@ -684,7 +721,7 @@ func _open_market() -> void:
 	_market.add_child(grid)
 	var first: Button = null
 	for kind in _market_items():
-		if kind.effect == SalvageItem.Effect.SKIP_FLOORS and (not SalvageItem.can_skip(Test.level)):
+		if kind.effect == SalvageItem.Effect.SKIP_FLOORS and (Net.online or not SalvageItem.can_skip(Test.level)):
 			continue
 		var item := Button.new()
 		item.text = kind.says()
@@ -713,11 +750,15 @@ func _center_market() -> void:
 
 func _close_market() -> void:
 	_market_open = false
+	_shop_as(false)
+	if Test.coop_enabled and is_instance_valid(_market_button):
+		_market_button.disabled = _market_used_up()
+		_market_button.focus_mode = Control.FOCUS_NONE if _market_button.disabled else Control.FOCUS_ALL
 	if is_instance_valid(_market):
 		_market.queue_free()
 	var label: RichTextLabel = $CanvasLayer/Label
 	label.self_modulate.a = 1.0
-	$CanvasLayer/Button.visible = label.visible and Test.level != 0 and (Test.level < 24)
+	$CanvasLayer/Button.visible = label.visible and Test.level != 0 and Test.level < 24 and (not Net.online or Net.is_host)
 	_had_focus_page = false
 
 
@@ -732,14 +773,51 @@ func _take_free(kind: SalvageItem) -> void:
 	_hand_over(kind)
 
 
+# CO-OP: each player gets their own pick, and it's theirs
+var _shopper: Node = null
+var _shop_swapped := false
+
+# Who pressed up to open the page
+func _who_opened() -> Node:
+	var inside := []
+	for a in get_overlapping_areas():
+		if _is_you(a):
+			inside.append(a.get_parent())
+	for p in inside:
+		var pre = p.get("input_prefix")
+		if pre is String and pre != "" and Input.is_action_just_pressed(pre + "ui_up"):
+			return p
+	return inside[0] if not inside.is_empty() else null
+
+# Player 2's upgrades swapped in while they shop
+func _shop_as(on: bool) -> void:
+	if Test.is_p2(_shopper) and _shop_swapped != on:
+		Test.swap_p2()
+		_shop_swapped = on
+
+# Both players (or you, on your own) have had their pick here
+func _market_used_up() -> bool:
+	var done: bool = Test.market_done_level == Test.level
+	if Test.coop_enabled and not Net.online:
+		done = done and int(Test.p2_up.market_done_level) == Test.level
+	return done
+
+
 # What an item does once it's yours
 func _hand_over(kind: SalvageItem) -> void:
+	var who = _shopper if is_instance_valid(_shopper) else null
 	match kind.effect:
 		SalvageItem.Effect.RINGS:
-			Test.rings += kind.amount
+			if who:
+				who.my_rings += kind.amount
+			else:
+				Test.rings += kind.amount
 		SalvageItem.Effect.FULL_METER_EACH_FLOOR:
-			kind.give()
-			Test.meter = Test.maxmeter
+			Test.as_player(who, kind.give)
+			if who:
+				who.my_meter = Test.max_meter(who)
+			else:
+				Test.meter = Test.maxmeter
 		SalvageItem.Effect.SKIP_FLOORS:
 			if SalvageItem.can_skip(Test.level):
 				# Straight on: this many floors further down
@@ -748,7 +826,7 @@ func _hand_over(kind: SalvageItem) -> void:
 				lg.rest_done_level = -1
 				get_tree().change_scene_to_file("res://Scenes/Level/test3.tscn")
 		_:
-			kind.give()
+			Test.as_player(who, kind.give)
 
 
 # Rewrite's market
@@ -792,7 +870,7 @@ func _trade_list(giving: SalvageItem) -> void:
 		for k in _market_items():
 			if k.resource_path == giving.resource_path:
 				continue
-			if k.effect == SalvageItem.Effect.SKIP_FLOORS and (not SalvageItem.can_skip(Test.level)):
+			if k.effect == SalvageItem.Effect.SKIP_FLOORS and (Net.online or not SalvageItem.can_skip(Test.level)):
 				continue
 			kinds.append(k)
 	for k in kinds:

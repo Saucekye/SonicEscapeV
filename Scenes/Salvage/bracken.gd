@@ -12,12 +12,17 @@ var carry_left := 0.0
 var path: Array[Vector2i] = []
 var repath := 0.0
 var spotted_for := 0.0           # how long it's been seen without a break
+var puppet := false              # online, not the host
+var net_target := Vector3.ZERO
+var net_buf: Array = []          # online, not the host
+var net_exact := false           # net_target is exactly where it was then
 var min_shade := 0.4             # darkest it gets
 var kind_index := 0              # which of salvage.gd's hunters this is
 var spawn_after := 35.0          # seconds into the visit before it turns up
 var stunned_left := 0.0          # frozen by a Stun
 var alarm_on = null              # the watcher who set off the alarm
 var alarm_left := 0.0            # how much longer it goes straight for them
+var _send := 0.0
 
 # Set from the Salvage node's Bracken settings
 var stalk_speed := 3.0
@@ -33,6 +38,7 @@ var drag_to_den := true          # drags whoever it kills back to its den, and h
 var drag_speed := 3.3            # how fast it drags them
 var den := Vector2i(-1, -1)      # its den: a corner far from the exit
 var dragging = null              # the watcher it killed, while it drags them
+var drag_id := -1                # online, not the host
 var _drag_body: RigidBody3D
 var cool_rate := 0.25            # how fast its anger wears off
 var hush_time := 1.0             # before it charges, everything goes silent this long
@@ -64,7 +70,7 @@ func setup(game_node: Node3D, tex: Texture2D) -> void:
 # Appear somewhere far from everyone
 func spawn(at: Vector3) -> void:
 	global_position = at
-	if den == Vector2i(-1, -1):
+	if den == Vector2i(-1, -1) and not puppet:
 		den = game.far_cell_from([game._cell_center(game.exit_cell)])
 	visible = true
 	state = STALK
@@ -78,7 +84,7 @@ func alarm(w, for_time: float) -> void:
 		return   # it gets the body home first
 	path.clear()
 	repath = 0.0
-	if w != null and get_script().resource_path.ends_with("bracken.gd"):
+	if w != null and get_script().resource_path.ends_with("bracken.gd") and not puppet:
 		_get_angry(w)   # the Bracken charges
 
 
@@ -87,6 +93,13 @@ func update(delta: float, watchers: Array) -> void:
 	if not visible:
 		return
 	_shade()
+	if puppet:
+		_follow_host(delta)
+		if state == CARRY and drag_id != -1:
+			_drag(game.body_of_id(drag_id))
+		else:
+			_let_go()
+		return
 	repath -= delta
 	var alive := watchers.filter(func(w): return w.alive and _in_maze(w.feet))
 	var seen_by := alive.filter(func(w): return _sees_me(w))
@@ -158,6 +171,7 @@ func update(delta: float, watchers: Array) -> void:
 					_chase(target, stalk_speed, delta)
 					if _reach(target):
 						_kill(target)   # it got you from behind
+	_net_send(delta)
 
 
 # Lit like everything else
@@ -205,6 +219,15 @@ func _model_frame() -> void:
 		var flat := Vector3(at.x - global_position.x, 0, at.z - global_position.z)
 		if flat.length() > 0.01:
 			model.global_rotation.y = atan2(-flat.x, -flat.z)
+
+
+# Online, not the host
+func _follow_host(delta: float) -> void:
+	if net_exact or global_position.distance_to(net_target) > 3.0:
+		global_position = net_target
+	else:
+		global_position = global_position.lerp(net_target, clampf(delta * 10.0, 0.0, 1.0))
+
 
 # Players who are still in the maze and still in play
 func _alive(watchers: Array) -> Array:
@@ -492,6 +515,31 @@ func _let_go() -> void:
 		_drag_body.linear_velocity = Vector3.ZERO
 		_drag_body.angular_velocity = Vector3.ZERO
 	_drag_body = null
+
+
+# Online
+func _net_send(delta: float) -> void:
+	if not Net.online:
+		return
+	_send -= delta
+	if _send <= 0.0:
+		_send = 0.1
+		var m := {"t": "svb", "k": kind_index, "v": visible, "x": snappedf(global_position.x, 0.01), "y": snappedf(global_position.y, 0.01), "z": snappedf(global_position.z, 0.01), "s": state, "d": int(dragging.id) if dragging != null and state == CARRY else -1}
+		m.merge(_net_extra())
+		Net.send(m)
+
+
+# Anything more a kind of hunter sends online
+func _net_extra() -> Dictionary:
+	return {"w": 1} if winding else {}
+
+
+# Online, not the host
+func net_state(m: Dictionary) -> void:
+	state = int(m.get("s", state))
+	drag_id = int(m.get("d", -1))
+	winding = int(m.get("w", 0)) == 1
+
 
 # Its stand-in picture
 func placeholder() -> Texture2D:

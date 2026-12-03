@@ -15,6 +15,12 @@ static func counts(area: Area2D, boss: Node2D) -> bool:
 	if not ("is_spinning" in item):
 		return true   # some other kind of item
 	if item.is_spinning:
+		if item.has_meta("net_remote_throw"):
+			# Online: thrown by another player
+			Net.applying_remote = true
+			knock_away(item, boss)
+			Net.applying_remote = false
+			return false
 		return true
 	if item.get("is_being_held") != true:
 		knock_away(item, boss)

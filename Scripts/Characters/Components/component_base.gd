@@ -18,6 +18,10 @@ func action() -> void
 func shake_a_little(scale := 1.0) -> void:
 	if air_shake <= 0.0 or player == null or not player.is_player:
 		return
+	var coop = player.get_parent().get("coop") if player.get_parent() else null
+	if coop and coop.get("p2") == player and coop.has_method("kick_p2"):
+		coop.kick_p2(air_shake * scale, air_shake_time)
+		return
 	var cam := player.get_node_or_null("Camera2D") as Camera2D
 	if cam == null or not cam.has_method("kick"):
 		cam = player.get_viewport().get_camera_2d()

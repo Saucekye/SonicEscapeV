@@ -33,6 +33,12 @@ func spawn(at: Vector3) -> void:
 
 
 func update(delta: float, watchers: Array) -> void:
+	if puppet:
+		if visible:
+			_shade()
+			_follow_host(delta)
+		_fill(delta, watchers, false)
+		return
 	if not visible:
 		# Gone after taking someone
 		if vanish_left > 0.0:
@@ -41,11 +47,13 @@ func update(delta: float, watchers: Array) -> void:
 				var alive := _alive(watchers)
 				if not alive.is_empty():
 					spawn(game._cell_center(game.far_cell_from(alive.map(func(w): return w.feet))))
+			_net_send(delta)
 		return
 	_shade()
 	var alive := _alive(watchers)
 	_fill(delta, alive, true)
 	if not visible:
+		_net_send(delta)
 		return
 	# Who he's after
 	var t = _pick_target(alive)
@@ -63,6 +71,7 @@ func update(delta: float, watchers: Array) -> void:
 			global_position = game._cell_center(c)
 			if target:
 				closeness = maxi(closeness - 1, 1)
+	_net_send(delta)
 
 
 # Static: looking at him builds it, being right beside him builds it too

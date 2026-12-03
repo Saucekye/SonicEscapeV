@@ -3,6 +3,7 @@ extends RefCounted
 # Characters added without Godot
 
 const DIR := "user://characters/"
+const ONLINE_DIR := "user://characters_online/"   # ones other players sent, kept for next time
 const INFO := "character.txt"
 const PICTURES := ["sheet.png", "icon.png", "highlight.png", "hud.png"]
 const SOUNDS := ["ogg", "wav", "mp3"]
@@ -12,6 +13,8 @@ const MAX_PACK := 8 * 1024 * 1024
 const MAX_PICTURE := 4096
 const ICON_MAX := 1024      # portraits are kept at most this big
 
+static var _packs := {}     # id -> PackedByteArray
+static var _bases := {}     # id -> base character, for one we're still waiting for
 static var _sounds := {}    # "cc:<id>/<file>" -> AudioStream
 static var _signature := ""
 static var problems: Array[String] = []   # folders that didn't load, and why
@@ -19,6 +22,20 @@ static var problems: Array[String] = []   # folders that didn't load, and why
 
 static func is_custom(id: String) -> bool:
 	return id.contains("~")
+
+
+# Base character to show until a custom one arrives from its player
+static func base_for(id: String) -> String:
+	return str(_bases.get(id, "Sonic"))
+
+
+static func expect(id: String, base: String) -> void:
+	if is_custom(id) and base != "" and not is_custom(base):
+		_bases[id] = base
+
+
+static func pack(id: String) -> PackedByteArray:
+	return _packs.get(id, PackedByteArray())
 
 
 static func sound(path: String) -> AudioStream:
@@ -34,6 +51,7 @@ static func load_all(data: GameContent) -> void:
 		if e and e.custom_dir == "":
 			kept.append(e)
 	data.characters = kept
+	_packs.clear()
 	_sounds.clear()
 	problems.clear()
 	_signature = signature()
@@ -45,6 +63,19 @@ static func load_all(data: GameContent) -> void:
 		var id := _clean(folder) + "~" + _hash(bytes)
 		var e := _build(data, id, files, DIR + folder + "/")
 		if e:
+			_packs[id] = bytes
+			data.characters.append(e)
+	for folder in _folders(ONLINE_DIR):
+		var path := ONLINE_DIR + folder + "/"
+		var id := FileAccess.get_file_as_string(path + "id.txt").strip_edges()
+		var bytes := FileAccess.get_file_as_bytes(path + "pack.bin")
+		if not _id_matches(id, bytes) or _find(data, id):
+			continue
+		var files := _unpack_files(bytes)
+		var e := _build(data, id, files, path)
+		if e:
+			e.downloaded = true
+			_packs[id] = bytes
 			data.characters.append(e)
 
 
@@ -61,6 +92,35 @@ static func signature() -> String:
 		for f in DirAccess.get_files_at(path):
 			out += "%s%d," % [f, FileAccess.get_modified_time(path + f)]
 	return out
+
+
+# A character another player sent us
+static func install(id: String, bytes: PackedByteArray) -> CharacterEntry:
+	if not _id_matches(id, bytes):
+		return null
+	var data := Content.data()
+	var have := _find(data, id)
+	if have:
+		return have
+	var files := _unpack_files(bytes)
+	var path := ONLINE_DIR + _clean(id.get_slice("~", 0)) + "_" + id.get_slice("~", 1) + "/"
+	var e := _build(data, id, files, path)
+	if e == null:
+		return null
+	e.downloaded = true
+	_packs[id] = bytes
+	data.characters.append(e)
+	DirAccess.make_dir_recursive_absolute(path)
+	var f := FileAccess.open(path + "pack.bin", FileAccess.WRITE)
+	if f:
+		f.store_buffer(bytes)
+		f.close()
+	f = FileAccess.open(path + "id.txt", FileAccess.WRITE)
+	if f:
+		f.store_string(id)
+		f.close()
+	return e
+
 
 # A new character from pictures anywhere on the computer
 static func create(char_name: String, base_id: String, sheet_path: String, portrait_path: String) -> String:
@@ -135,7 +195,8 @@ jump = 1.0
 const README := """CUSTOM CHARACTERS
 
 Every folder in here is a character. Pick them from the CUSTOM window on the
-character select screen.
+character select screen. Online, the others get yours from you automatically, so
+they see you as it too.
 
 The easy way: CUSTOM, then NEW, then pick your sprite sheet (and a portrait if
 you like). Or make a folder here yourself with:
@@ -246,6 +307,7 @@ static func _build(data: GameContent, id: String, files: Dictionary, dir: String
 			voices.append(s)
 	if not voices.is_empty() and "audio_files" in node:
 		node.audio_files = voices
+	node.set_meta("base_scene", base.scene.resource_path)   # whose character it really is (the Miku radar checks)
 	var scene := PackedScene.new()
 	var err := scene.pack(node)
 	node.free()
@@ -477,11 +539,35 @@ static func _pack_files(files: Dictionary) -> PackedByteArray:
 		ordered[f] = files[f]
 	return var_to_bytes(ordered)
 
+
+# Files someone sent
+static func _unpack_files(bytes: PackedByteArray) -> Dictionary:
+	if bytes.is_empty() or bytes.size() > MAX_PACK + 65536:
+		return {}
+	var v = bytes_to_var(bytes)
+	if not (v is Dictionary):
+		return {}
+	var out := {}
+	for k in v:
+		var low := str(k).to_lower()
+		if not (low == INFO or low in PICTURES or low.get_extension() in SOUNDS):
+			continue
+		if v[k] is PackedByteArray and v[k].size() <= MAX_FILE:
+			out[low] = v[k]
+	return out
+
+
 static func _hash(bytes: PackedByteArray) -> String:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(bytes)
 	return ctx.finish().hex_encode().substr(0, 8)
+
+
+static func _id_matches(id: String, bytes: PackedByteArray) -> bool:
+	return is_custom(id) and not bytes.is_empty() and id.get_slice("~", 1) == _hash(bytes) \
+			and _clean(id.get_slice("~", 0)) == id.get_slice("~", 0) and id.get_slice("~", 0) != ""
+
 
 # "My Guy!" -> "MyGuy"
 static func _clean(text: String) -> String:

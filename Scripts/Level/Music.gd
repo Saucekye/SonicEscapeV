@@ -67,6 +67,9 @@ func _process(delta: float) -> void:
 	# The vision scenes' root is also called "Node2D", like a level
 	if get_tree().current_scene.scene_file_path.ends_with("vision.tscn") or new_scene_name == "Salvage":
 		new_scene_name = "Vision"
+	# The online lobby keeps the character select music going
+	if new_scene_name == "OnlineLobby":
+		new_scene_name = "CharacterSelectScreen"
 	if new_scene_name != current_scene_name:
 		current_scene_name = new_scene_name
 		update_scene_music()

@@ -52,14 +52,22 @@ func _ready():
 	var from_salvage := Test.back_from_salvage
 	Test.back_from_salvage = false
 	rng.randomize()
+	if Net.online:
+		# Online: every player generates the same floor
+		rng.seed = Net.floor_seed()
+		seed(rng.seed)
 	if Test.level == 0 and not from_salvage:
 		rest_done_level = -1  # new run, reset
 		Test.salvage_done_level = -1
 		Test.market_done_level = -1
 		Test.clear_upgrades()
-	elif Test.full_meter_each_floor:
-		Test.meter = Test.maxmeter
+	else:
+		if Test.full_meter_each_floor:
+			Test.meter = Test.maxmeter
+		if Test.p2_up.full_meter_each_floor:   # co-op: Player 2's own
+			Test.p2_meter = Test.max_meter_p2()
 	Test.shields_left = maxi(Test.shields_left, Test.shields_each_floor)
+	Test.p2_up.shields_left = maxi(int(Test.p2_up.shields_left), int(Test.p2_up.shields_each_floor))
 	Test.rest = false  # default; set to true only when a rest chunk spawns
 	Test.in_rest_area = false   # set below for rest areas
 	GlobalCanvasLayer.tricks = 0   # a combo doesn't carry into the next floor (it could summon 2011X there)
@@ -472,7 +480,7 @@ func _spawn_end_chunk():
 func _spawn_miku_on_ground():
 	var spawned = false
 	# Rarely an OC appears instead of Miku
-	var miku = preload("res://Scripts/Effects/miku_saved.gd").rescue_scene(miku_scene, rng).instantiate()
+	var miku = preload("res://Scripts/Effects/miku_saved.gd").rescue_scene(miku_scene, Net.shared_rng("ground_miku") if Net.online else rng).instantiate()
 	add_child(miku)
 	miku.scale = Vector2(125, 125)
 

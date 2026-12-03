@@ -91,6 +91,11 @@ var mutation_cooldown: Timer = Timer.new()
 
 func _ready() -> void:
 	balloon.hide()
+	# Online: skipping a cutscene skips it for everyone
+	add_to_group("cutscene_balloon")
+	var skip_button := get_node_or_null("Button") as Button
+	if skip_button:
+		skip_button.pressed.connect(func(): Net.cutscene_skipped())
 
 	Engine.get_singleton("DialogueManager").mutated.connect(_on_mutated)
 
@@ -234,6 +239,12 @@ func apply_dialogue_line() -> void:
 
 	dialogue_label.show()
 
+	# Online: someone already moved this line on (they got here first): follow them
+	var key := _line_key()
+	var gone_on = Net.dialogue_heard(key)
+	if gone_on != null:
+		get_tree().create_timer(0.4).timeout.connect(func(): net_advance(key, gone_on))
+
 	if not dialogue_line.text.is_empty():
 		dialogue_label.type_out()
 		await dialogue_label.finished_typing
@@ -323,20 +334,44 @@ func _on_balloon_gui_input(event: InputEvent) -> void:
 		and event.is_pressed()
 		and event.button_index == MOUSE_BUTTON_LEFT
 	):
-		next(dialogue_line.next_id)
+		_player_next(dialogue_line.next_id)
 
 	elif (
 		event.is_action_pressed(next_action)
 		and get_viewport().gui_get_focus_owner() == balloon
 	):
-		next(dialogue_line.next_id)
+		_player_next(dialogue_line.next_id)
 
 
 func _on_responses_menu_response_selected(
 	response: DialogueResponse
 ) -> void:
-	next(response.next_id)
+	_player_next(response.next_id)
 
+
+# Online: everyone reads the dialogue together. When anyone moves it on (or picks an
+# answer), it moves on for everyone
+func _line_key() -> String:
+	if dialogue_line == null or dialogue_resource == null:
+		return ""
+	return "%s|%s" % [dialogue_resource.resource_path, dialogue_line.id]
+
+
+func _player_next(next_id: String) -> void:
+	Net.dialogue_advanced(_line_key(), next_id)
+	next(next_id)
+
+
+# Someone else moved this line on
+func net_advance(key: String, next_id: String) -> void:
+	if key == "" or key != _line_key():
+		return
+	if dialogue_label.is_typing:
+		dialogue_label.skip_typing()
+		await get_tree().process_frame
+		if key != _line_key():
+			return
+	next(next_id)
 
 #endregion
 

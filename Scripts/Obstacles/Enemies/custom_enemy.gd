@@ -237,11 +237,18 @@ func death() -> void:
 	if _gone:
 		return
 	_gone = true
+	Net.obj_gone(self, "enemy")   # online: defeated for everyone
 	var boom := SMOKE.instantiate()
 	boom.position = position
 	boom.scale = Vector2(2, 2)
 	get_parent().add_child(boom)
 	queue_free()
+
+
+# Online: another player defeated this enemy
+func net_remove(_kind: String) -> void:
+	death()
+
 
 # Looks
 func _sound(path: String) -> void:

@@ -30,8 +30,14 @@ func update(delta: float, watchers: Array) -> void:
 	_shade()
 	_static(watchers)
 	_twitch()
+	if puppet:
+		if global_position.distance_to(net_target) > 0.05:
+			_smear_at(global_position)
+		global_position = net_target   # skips, like the host's
+		return
 	if rest_left > 0.0:
 		rest_left -= delta
+		_net_send(delta)
 		return
 	var alive := _alive(watchers)
 	var t = _pick_target(alive)
@@ -49,6 +55,7 @@ func update(delta: float, watchers: Array) -> void:
 			_skip(delta, func(dt): _chase(t, chase_speed, dt))
 		if _reach(t) and not settling():
 			_kill(t)
+	_net_send(delta)
 
 
 # Stop-motion: hold still, then make up all the ground at once

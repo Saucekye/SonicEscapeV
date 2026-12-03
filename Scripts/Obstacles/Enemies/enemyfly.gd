@@ -86,6 +86,7 @@ func death():
 	if _gone:
 		return
 	_gone = true
+	Net.obj_gone(self, "enemy")   # online: defeated for everyone
 	var boom = smoke.instantiate()
 	boom.position = position
 	get_parent().add_child(boom)
@@ -145,3 +146,9 @@ func _on_animation_player_animation_finished(anim_name: StringName) -> void:
 func _on_area_2d_area_exited(area: Area2D) -> void:
 	if area.is_in_group("Player"):
 		player_body = null
+
+
+# Online: another player defeated this enemy
+func net_remove(_kind: String) -> void:
+	if not _gone:
+		death()

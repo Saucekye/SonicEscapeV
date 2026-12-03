@@ -1015,7 +1015,8 @@ class HeartLilypad extends Node2D:
 # ---------------- LIFECYCLE ----------------
 func _ready() -> void:
 	if scale_health_with_level:
-		max_health = min(50, max(15, Test.level * 2))
+		max_health = min(75, max(15, Test.level * 2))
+	max_health = Test.boss_health(max_health)
 	health = max_health
 	timer.one_shot = true
 	# Guarded so it also works when the scene already has these connected in the editor
@@ -1137,7 +1138,7 @@ func _push_player_left(delta: float) -> void:
 		return
 	var push_speed := chase_push_speed * (1.0 + phase * chase_phase_bonus)
 	# move_and_collide respects walls, so the player can be pinned against the edge
-	for p in BossTargets.everyone(get_tree()):
+	for p in BossTargets.ours(get_tree()):   # the chase pushes everyone, not just its target
 		if p is CharacterBody2D:
 			p.move_and_collide(Vector2.LEFT * push_speed * delta)
 

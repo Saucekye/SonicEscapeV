@@ -57,7 +57,7 @@ signal end
 
 
 func _ready():
-	max_health = min(75, max(20, Test.level * 2))
+	max_health = Test.boss_health(min(75, max(20, Test.level * 2)))
 	health = max_health
 	process_priority = 100
 

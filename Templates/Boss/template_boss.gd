@@ -45,6 +45,7 @@ var _anim_loops := true
 
 
 func _ready() -> void:
+	max_health = Test.boss_health(max_health)   # more players, more health
 	health = max_health
 	_home = position
 	_play(idle_frames, true)

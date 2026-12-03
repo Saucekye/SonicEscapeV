@@ -29,6 +29,9 @@ static func character(id: String) -> CharacterEntry:
 	for entry in data().characters:
 		if entry.id == id:
 			return entry
+	# Another player's custom character that hasn't reached us yet
+	if CustomCharacters.is_custom(id):
+		return character(CustomCharacters.base_for(id))
 	return null
 
 
@@ -44,7 +47,8 @@ static func display_name(id: String) -> String:
 static func selectable_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for entry in data().characters:
-		ids.append(entry.id)
+		if not entry.downloaded:
+			ids.append(entry.id)
 	return ids
 
 

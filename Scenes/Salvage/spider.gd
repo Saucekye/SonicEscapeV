@@ -60,6 +60,10 @@ func spawn(_at: Vector3) -> void:
 
 func update(delta: float, watchers: Array) -> void:
 	_anim += delta
+	if puppet:
+		_follow_host(delta)
+		_pose(delta)
+		return
 	_t += delta
 	var alive := _alive(watchers)
 	match phase:
@@ -110,6 +114,7 @@ func update(delta: float, watchers: Array) -> void:
 				visible = false
 				_t = -randf_range(return_after.x, return_after.y)
 	_pose(delta)
+	_net_send(delta)
 
 
 func _emerge(c: Vector2i, w) -> void:
@@ -451,6 +456,18 @@ static func _line(img: Image, a: Vector2, b: Vector2, col: Color, thick: int) ->
 				var q := Vector2i(p) + Vector2i(dx, dy)
 				if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height():
 					img.set_pixelv(q, col)
+
+
+func _net_extra() -> Dictionary:
+	return {"ph": phase, "nx": snappedf(_normal.x, 0.01), "ny": snappedf(_normal.y, 0.01), "nz": snappedf(_normal.z, 0.01), "ax": snappedf(_along.x, 0.01), "az": snappedf(_along.z, 0.01)}
+
+
+func net_state(m: Dictionary) -> void:
+	super.net_state(m)
+	phase = int(m.get("ph", phase))
+	_normal = Vector3(float(m.get("nx", 0)), float(m.get("ny", 1)), float(m.get("nz", 0)))
+	_along = Vector3(float(m.get("ax", 0)), 0, float(m.get("az", 1)))
+
 
 func alarm(w, for_time: float) -> void:
 	# The alarm brings it out, hunting

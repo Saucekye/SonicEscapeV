@@ -33,8 +33,10 @@ const UP_Y := 40.0                    # floor of the enormous room above
 const CHUNK_CELL := 4.0               # the size the chunk scenes are made at
 const HOLE := 1.1                     # half-size of the hole you drop through
 const LOOKING_AT := 0.85             # how near the middle of your view a hunter has to be to count as looked at
+const MIC_SIZE := 0.35              # metres tall: the talking mic over online players' heads
 const MAX_LAMPS := 48                 # what the shader can light
 enum { LAMP_DEAD, LAMP_STUTTER, LAMP_ON }
+const SEND_RATE := 20.0               # online position updates per second
 const TAG_COLORS := [Color(0.25, 0.55, 1.0), Color(1.0, 0.18, 0.18), Color(0.25, 0.9, 0.35), Color(1.0, 0.85, 0.15),
 	Color(0.7, 0.35, 1.0), Color(1.0, 0.55, 0.1), Color(0.2, 0.9, 0.95), Color(1.0, 0.45, 0.75)]   # 1P to 8P
 
@@ -191,6 +193,11 @@ const TAG_COLORS := [Color(0.25, 0.55, 1.0), Color(1.0, 0.18, 0.18), Color(0.25,
 @export var fog_color := Color(0.34, 0.35, 0.37)
 @export var fog_clear_time := 2.5            ## seconds for the fog to lift once the latch is pulled
 @export_file("*.wav", "*.mp3", "*.MP3", "*.ogg") var latch_sound := "res://Sounds/SonicSFX/Sonic Homing Attack Reticle SFX.mp3"
+@export_group("Voice Chat")
+@export var voice_near := 3.0                ## online voice chat
+@export var voice_far := 22.0                ## silent this far away
+@export_range(0.0, 1.0) var voice_through_walls := 0.45   ## how loud someone is with a wall between you
+@export var dead_can_talk := false           ## like Lethal Company
 @export_group("Spectating")
 @export var ragdoll_third_person := true     ## caught or blown up
 @export var ragdoll_camera_distance := 3.2   ## how far back it pulls
@@ -214,7 +221,7 @@ const TAG_COLORS := [Color(0.25, 0.55, 1.0), Color(1.0, 0.18, 0.18), Color(0.25,
 @export var touch_button_scale := 1.0        ## size of the jump, sprint, crouch and map buttons
 @export var touch_stick_radius := 105.0      ## how far you drag the walking stick for full speed
 @export_group("Characters")
-@export_range(0.0, 1.0) var character_brightness := 0.6   ## teammates never get darker than this
+@export_range(0.0, 1.0) var character_brightness := 0.6   ## teammates, your co-op partner and online players never get darker than this
 @export_group("Miku")
 @export var mikus := 1                       ## Mikus waiting somewhere down here each visit
 @export var miku_height := 1.5               ## metres tall
@@ -224,6 +231,10 @@ const TAG_COLORS := [Color(0.25, 0.55, 1.0), Color(1.0, 0.18, 0.18), Color(0.25,
 @export var miku_idle_fps := 13.0
 @export var miku_gap := 1.3                  ## how far behind whoever she follows she walks
 @export_group("Reviving")
+@export var revives := true                  ## stand by a teammate who's down and hold Use to get them back up
+@export var revive_time := 10.0              ## seconds of holding Use
+@export var revive_range := 2.2              ## how close to their body
+@export var revive_after := 4.5              ## they have to have been down this long first
 @export_group("Rewrite Tree")
 ## Going in from the rest tree with Rewrite Sonic in it is worse
 @export var danger_extra_hunters := 1        ## one more hunter than usual
@@ -459,6 +470,8 @@ const TAG_COLORS := [Color(0.25, 0.55, 1.0), Color(1.0, 0.18, 0.18), Color(0.25,
 @export var mimic_rest_time := 4.0           ## how long it stands still after catching someone
 @export var mimic_string_range := 6.0        ## its strings show this close
 @export var mimic_stare_time := 2.0          ## when it spots you, it stares at you this long before walking over
+@export var mimic_talks := true              ## now and then it says something one of you said lately over voice chat
+@export var mimic_talk_every := Vector2(12.0, 28.0)   ## seconds between
 @export var mimic_spreads := true            ## whoever it catches becomes a Mimic too
 @export var mimic_rise_after := 2.5          ## seconds before their body gets up as a Mimic
 @export_group("Clone")
@@ -548,13 +561,15 @@ var exit_doors: Array[Node3D] = []
 var departing := false            # ESCAPE was pressed
 var item_nodes: Array[Node3D] = []
 var ring_sfx: AudioStreamPlayer
-var ring_nodes: Array[Sprite3D] = []
+var ring_nodes: Array[Sprite3D] = []  # rings to collect, in the same order for everyone online
 var leaving := false
 var time := 0.0
 var followers: Array = []        # AI teammates following 1P
-var partner_sprites := {}        # local player index -> its sprite
+var partner_sprites := {}        # local player index -> its sprite, seen by the other co-op player
 var hazard_scale := 1.0           # more mines, spikes and pits
 var miku_list: Array = []         # {"sprite", "body", "leader"
+var remote := {}                 # online: peer id -> {"sprite", "target", "escaped"}
+var _send_timer := 0.0
 var level := {}     # Vector2i -> the cell's floor height
 var stair := {}     # Vector2i -> direction its stairs climb toward
 var tree_links := {}   # Vector2i -> the cells the maze's paths join it to
@@ -620,7 +635,11 @@ func _ready() -> void:
 	top_down = force_top_down or Test.salvage_top_down
 	if not Test.jumpscares:
 		jumpscares = false   # Settings: you just see yourself get flung
-	rng.randomize()
+	# Online, everyone builds the same facility from the host's seed
+	if Net.online:
+		rng.seed = Net.salvage_seed
+	else:
+		rng.randomize()
 	Pause.current_scene = "Salvage"
 	_size_for_floor()
 	if Test.salvage_danger:
@@ -676,10 +695,29 @@ func _ready() -> void:
 			_face_up.call_deferred(n))
 	if top_down:
 		_face_up(self)
+	if Net.online:
+		Net.lobby_message.connect(_on_net)
+		Net.custom_sync.arrived.connect(_custom_arrived)
 	# Fade in, then the doors open
 	var t := create_tween()
 	t.tween_property(fade, "color:a", 0.0, 1.2)
+	# The first time here, the gang talks before the doors open (online the doors don't wait for it)
+	if not Test.load_setting("salvage_talk_seen", false) and not Test.playtesting:
+		Test.save_setting("salvage_talk_seen", true)
+		if Net.online:
+			_first_talk(t)
+		else:
+			await _first_talk(t)
 	get_tree().create_timer(doors_open_after).timeout.connect(_open_doors)
+
+
+func _first_talk(fade_in: Tween) -> void:
+	await fade_in.finished
+	var talk: Node = DialogueManager.show_example_dialogue_balloon(load("res://dialogue/salvage_first.dialogue"), "start")
+	var miku := talk.get_node_or_null("Balloon/Miku") as CanvasItem
+	if miku:
+		miku.hide()   # she isn't in this one
+	await DialogueManager.dialogue_ended
 
 
 # Small on the early floors, growing steadily to its biggest by full_size_floor
@@ -731,8 +769,20 @@ func reset_keys() -> void:
 
 # 1P: keyboard + mouse
 func _setup_input() -> Array:
+	var coop := Test.coop_enabled and not Net.online and Test.charactertwo != "" and not Test.mobile
 	var pads: Array = Input.get_connected_joypads()
+	if not Test.coop_test_pads.is_empty():
+		pads = Test.coop_test_pads
 	var p1_pad: int = pads[0] if pads.size() >= 1 else -1
+	var p2_pad := -1
+	if coop:
+		if pads.size() >= 2:
+			p2_pad = pads[1]
+		elif pads.size() == 1:
+			p1_pad = -1          # one controller
+			p2_pad = pads[0]
+		else:
+			coop = false         # no controller for 2P
 	var keys := {
 		"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT],
 		"right": [KEY_D, KEY_RIGHT], "interact": [KEY_E], "sprint": [KEY_SHIFT], "jump": [KEY_SPACE],
@@ -742,11 +792,12 @@ func _setup_input() -> Array:
 	var buttons := {"interact": [JOY_BUTTON_X], "jump": [JOY_BUTTON_A], "trick": [JOY_BUTTON_B], "stun": [JOY_BUTTON_Y],
 		"crouch": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_RIGHT_STICK], "map": [JOY_BUTTON_BACK]}
 	var triggers := {"sprint": JOY_AXIS_TRIGGER_LEFT}
-	for a in keys:
-		var action: String = "sv_" + a
-		if InputMap.has_action(action):
-			InputMap.erase_action(action)
-		InputMap.add_action(action)
+	for prefix in ["sv_", "sv2_"]:
+		for a in keys:
+			var action: String = prefix + a
+			if InputMap.has_action(action):
+				InputMap.erase_action(action)
+			InputMap.add_action(action)
 	for a in keys:
 		for k in keys[a]:
 			var ev := InputEventKey.new()
@@ -767,15 +818,21 @@ func _setup_input() -> Array:
 				j1.button_index = b
 				j1.device = p1_pad
 				InputMap.action_add_event("sv_" + a, j1)
+			if p2_pad >= 0:
+				var j2 := InputEventJoypadButton.new()
+				j2.button_index = b
+				j2.device = p2_pad
+				InputMap.action_add_event("sv2_" + a, j2)
 	for a in triggers:
-		if p1_pad >= 0:
-			var t := InputEventJoypadMotion.new()
-			t.axis = triggers[a]
-			t.axis_value = 1.0
-			t.device = p1_pad
-			InputMap.action_add_event("sv_" + a, t)
-			InputMap.action_set_deadzone("sv_" + a, 0.3)
-	return [p1_pad, -1]
+		for pair in [["sv_", p1_pad], ["sv2_", p2_pad]]:
+			if int(pair[1]) >= 0:
+				var t := InputEventJoypadMotion.new()
+				t.axis = triggers[a]
+				t.axis_value = 1.0
+				t.device = int(pair[1])
+				InputMap.action_add_event(pair[0] + a, t)
+				InputMap.action_set_deadzone(pair[0] + a, 0.3)
+	return [p1_pad, p2_pad if coop else -1]
 
 
 # Mouse look is read before the screen's controls see the mouse
@@ -892,6 +949,8 @@ func set_top_down(on: bool) -> void:
 	# Bigger and always lit from above, back to normal from the eyes
 	var grow := top_down_character_scale if on else 1.0 / top_down_character_scale
 	var people: Array = followers + partner_sprites.values() + miku_list.map(func(mk): return mk.sprite)
+	for id in remote:
+		people.append(remote[id].sprite)
 	for spr in people:
 		if is_instance_valid(spr) and not (on and spr == partner_sprites.get(0) and players.size() == 1):
 			spr.pixel_size *= grow
@@ -1651,6 +1710,7 @@ func _build_tv() -> void:
 		_tv_music.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		_tv_music.attenuation_filter_cutoff_hz = 20500.0
 		_tv_music.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+		_tv_music.set_meta("local_only", true)   # everyone's game has its own TV
 		_tv_music.position = Vector3(0, 1.75, 0.6)
 		root.add_child(_tv_music)
 		_tv_index = -1
@@ -1676,6 +1736,7 @@ func _elevator_music(parent: Node3D, at: Vector3) -> void:
 	m.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	m.attenuation_filter_cutoff_hz = 20500.0
 	m.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+	m.set_meta("local_only", true)   # everyone's game plays its own
 	m.autoplay = true
 	m.position = at
 	parent.add_child(m)
@@ -1721,9 +1782,12 @@ func _tv_reward(p: Node3D) -> void:
 	var from := _tv_root.global_transform * Vector3(0, 0.3, 0.7)
 	var to := p.global_position + (-p.global_transform.basis.z) * 1.8 + p.global_transform.basis.x * 0.9
 	to.y = UP_Y
-	var id := "tv%d_%d" % [p.index, _drops]
+	var id := "tv%d_%d" % [Net.my_id if Net.online else p.index, _drops]
 	_drops += 1
 	_spawn_drop(kind, from, to, id)
+	if Net.online:
+		Net.send({"t": "svd", "x": snappedf(from.x, 0.01), "y": snappedf(from.y, 0.01), "z": snappedf(from.z, 0.01),
+				"items": [[kind[0], id, snappedf(to.x, 0.01), snappedf(to.y, 0.01), snappedf(to.z, 0.01)]]})
 	if ResourceLoader.exists(tv_reward_sound):
 		p.sfx.stream = load(tv_reward_sound)
 		p.sfx.play()
@@ -2224,6 +2288,10 @@ func _clear_fog(i: int, send: bool) -> void:
 		add_child(snd)
 		snd.play()
 		snd.finished.connect(snd.queue_free)
+	if send and Net.online:
+		Net.send({"t": "svf", "i": i})
+
+
 # How deep in fog a point is
 func fog_at(p: Vector3) -> float:
 	var f := 0.0
@@ -2411,6 +2479,8 @@ func _update_crushers(delta: float) -> void:
 						var d: Vector3 = p.global_position - Vector3(mid.x, cr.floor, mid.z)
 						if absf(d.dot(cr.along)) < CRUSHER_LONG * 0.5 + crusher_sense and absf(d.dot(side)) < CRUSHER_WIDE * 0.5 and absf(d.y) < 2.0:
 							crusher_trip(i)
+							if Net.online:
+								Net.send({"t": "svcr", "i": i})
 							break
 			"warn":
 				jitter = Vector3(randf_range(-0.05, 0.05), randf_range(-0.04, 0.0), randf_range(-0.05, 0.05))
@@ -2732,6 +2802,10 @@ func narrow_taken(c: Vector2i) -> bool:
 	for p in players:
 		if not p.dead and Vector2i(roundi(p.global_position.x / cell_size), roundi(p.global_position.z / cell_size)) == c:
 			return true
+	for id in remote:
+		var at: Vector3 = remote[id].get("target", Vector3(INF, 0, INF))
+		if Vector2i(roundi(at.x / cell_size), roundi(at.z / cell_size)) == c:
+			return true
 	return false
 
 
@@ -2845,6 +2919,10 @@ func _alarm_mines(from: Vector3) -> void:
 		var side := randf_range(-0.8, 0.8)
 		picks.append([c.x, c.y, snappedf(side, 0.01)])
 	_place_alarm_mines(picks)
+	if Net.online:
+		Net.send({"t": "svhz", "c": picks})
+
+
 func _place_alarm_mines(picks: Array) -> void:
 	for pk in picks:
 		var c := Vector2i(int(pk[0]), int(pk[1]))
@@ -2861,6 +2939,8 @@ func mine_trip(m: Node3D) -> void:
 		return
 	m.armed = false
 	m.light.visible = true
+	if Net.online:
+		Net.send({"t": "svm", "i": m.index})
 	await get_tree().create_timer(mine_fuse).timeout
 	_mine_blast(m)
 
@@ -2965,13 +3045,15 @@ func _on_pit(body: Node3D) -> void:
 func _hazard_hit(p, loss: int) -> bool:
 	if p.rings <= 0 and hazards_kill_without_rings:
 		return false
-	p.rings = maxi(p.rings - Test.rings_lost(loss), 0)
+	p.rings = maxi(p.rings - Test.rings_lost(loss, p), 0)
 	p._sound(ring_loss_sound, 1.0)
 	return true
 
 
 # A local player died to a hazard
 func hazard_kill(p, fling := Vector3.ZERO) -> void:
+	if Net.online:
+		_send_death(Net.my_id, fling)
 	kill_player(p, fling)
 	var w = watchers.get("local%d" % players.find(p))
 	if w:
@@ -3563,6 +3645,8 @@ func _update_rings() -> void:
 				if ring_sfx.stream:
 					ring_sfx.play()
 				_take_ring(r)
+				if Net.online:
+					Net.send({"t": "svr", "i": int(r.get_meta("index"))})
 				break
 
 
@@ -3603,7 +3687,7 @@ var emerald_taken := false       # the alarm's gone off
 func hunter_speed() -> float:
 	return emerald_hunter_speed if emerald_taken else 1.0
 var emerald_node: Node3D         # the emerald, where it can be picked up
-var _emerald_holder = null       # the player who has it
+var _emerald_holder = null       # one of our players who has it, or another player's id
 var _alarm: AudioStreamPlayer
 var _alarm_red: Array = []       # a red wash over each of our screens
 var _chaos_escape := false       # leaving by Chaos Control, not the elevator
@@ -3779,6 +3863,8 @@ func take_emerald(p) -> void:
 	if not is_instance_valid(emerald_node) or leaving or _chaos_escape:
 		return
 	var first := not emerald_taken
+	if Net.online:
+		Net.send({"t": "svem", "id": Net.my_id})
 	_emerald_taken_by(p, first)
 
 
@@ -3815,6 +3901,8 @@ func play_dead_button() -> void:
 func put_emerald_back(p) -> void:
 	if not can_put_back():
 		return
+	if Net.online:
+		Net.send({"t": "svemback"})
 	_emerald_put_back(p)
 
 
@@ -3835,11 +3923,13 @@ func _check_alarm_start() -> void:
 		return
 	var p = _alarm_pending
 	if not (p is Node) or not is_instance_valid(p):
-		return
+		return   # another player's game tells us
 	var car := exit_car.global_position
 	var out := Vector2(p.global_position.x - car.x, p.global_position.z - car.z).length()
 	if p.dead or (not in_exit_car(p.global_position) and out > CHUNK_CELL * 0.5 + alarm_after_leaving):
-		_lights_out(p)
+		if Net.online:
+			Net.send({"t": "svalarm"})
+		_lights_out(Net.my_id if Net.online else p)
 
 
 func _lights_out(who) -> void:
@@ -3851,7 +3941,7 @@ func _lights_out(who) -> void:
 	_blackout = false
 	if not is_inside_tree() or leaving:
 		return
-	if who is int and who == 0:
+	if who is int and who == Net.my_id:
 		who = players[0] if not players.is_empty() else who   # it's us
 	_sound_alarm(who)
 
@@ -3875,6 +3965,7 @@ func _sound_alarm(who) -> void:
 		_alarm.stream = st
 		_alarm.volume_db = alarm_volume_db
 		_alarm.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+		_alarm.set_meta("local_only", true)   # everyone plays their own
 		add_child(_alarm)
 		_alarm.play()
 	lamp_color = alarm_color
@@ -3907,6 +3998,8 @@ func _sound_alarm(who) -> void:
 					kind = k
 					break
 			_add_hunter(kind)
+	if Net.online and not Net.is_host:
+		return   # the host's game sends its hunters
 	var w = null
 	if who is Node:
 		w = watchers.get("local%d" % players.find(who))
@@ -4000,6 +4093,8 @@ func can_chaos_control(p) -> bool:
 func chaos_control(p) -> void:
 	if not can_chaos_control(p):
 		return
+	if Net.online:
+		Net.send({"t": "svcc"})
 	_chaos_control()
 
 
@@ -4012,6 +4107,7 @@ func _chaos_control() -> void:
 		var snd := AudioStreamPlayer.new()
 		snd.stream = load(chaos_control_sound)
 		snd.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+		snd.set_meta("local_only", true)
 		add_child(snd)
 		snd.play()
 	# A white flash, and whoever's close enough is gone with it
@@ -4051,7 +4147,7 @@ func in_escape(at: Vector3) -> bool:
 var _told_saves := false
 # STUN: each Salvage visit, as many as your Stun items
 func stuns_left(p) -> int:
-	return Test.salvage_stuns - int(p.get_meta("stuns_used", 0))
+	return int(Test.upv(p, "salvage_stuns")) - int(p.get_meta("stuns_used", 0))
 
 
 # One of our players pressed Stun
@@ -4067,15 +4163,23 @@ func use_stun(p) -> void:
 		var mon = monsters[i]
 		if mon.visible and w and mon._flat_dist(w.feet) < stun_range and mon._sees_me(w):
 			hit.append(i)
+	if Net.online and not Net.is_host:
+		Net.send({"t": "svstun", "hit": hit})   # the host's game runs the hunters
 	for i in hit:
 		_stun_hunter(monsters[i])
 
 
 func _stun_hunter(mon: Node3D) -> void:
 	mon.stunned_left = stun_time
+	if Net.online and Net.is_host:
+		Net.send({"t": "svstunned", "i": monsters.find(mon)})
+
+
 # The Survive item took the hit
 func _survived(p, mon: Node3D) -> void:
 	_stun_hunter(mon)
+	if Net.online and not Net.is_host:
+		Net.send({"t": "svstun", "hit": [monsters.find(mon)]})
 	p.hurt_left = survive_grace
 	p.flash_screen(Color(1, 1, 1), 0.6)
 	_play_once(stun_sound, p.global_position)
@@ -4089,6 +4193,7 @@ func _play_once(path: String, _at: Vector3, in_the_dark := false) -> void:
 		snd.set_meta("keep_in_dark", true)
 	snd.stream = load(path)
 	snd.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+	snd.set_meta("local_only", true)
 	add_child(snd)
 	snd.play()
 	snd.finished.connect(snd.queue_free)
@@ -4114,17 +4219,19 @@ func in_exit_car(world: Vector3) -> bool:
 
 # Players Render layers
 func _build_players(pads: Array) -> void:
-	var count := 1
+	var count := 2 if pads[1] >= 0 else 1
 	var canvas := CanvasLayer.new()
 	canvas.layer = 90   # over everything from the 2D game
 	add_child(canvas)
 	var size_now: Vector2i = ps1_resolution if ps1_on() else render_size
-	var res := size_now
-	var chars := [Test.characterone]
+	var res := size_now if count == 1 else Vector2i(size_now.x, size_now.y / 2)
+	var chars := [Test.characterone, Test.charactertwo]
+	if Net.online and Net.peers.has(Net.my_id):
+		chars[0] = Net.peers[Net.my_id]["char"]
 	for i in count:
 		var p = PLAYER.instantiate()
 		p.index = i
-		p.actions = "sv_"
+		p.actions = "sv_" if i == 0 else "sv2_"
 		p.pad = pads[i]
 		p.use_mouse = i == 0
 		p.character = chars[i]
@@ -4134,7 +4241,7 @@ func _build_players(pads: Array) -> void:
 			if j != i:
 				mask &= ~(1 << (TAILS_DOLL.HAUNT_LAYER_BIT + j))   # only the haunted see the doll
 		p.build(self, res, mask)
-		var spot := _spawn_spot(i, count)
+		var spot := _spawn_spot(Net.my_id - 1 if Net.online else i, maxi(Net.peers.size(), count) if Net.online else count)
 		p.global_position = spot
 		p.rotation.y = PI   # facing the doors
 		var mirrors := get_tree().get_nodes_in_group("salvage_mirror")
@@ -4142,10 +4249,14 @@ func _build_players(pads: Array) -> void:
 			# Looking at yourself in the elevator's mirror, to start with
 			var to: Vector3 = (mirrors[0] as Node3D).global_position - spot
 			p.rotation.y = atan2(-to.x, -to.z)
+		# This player's half of the screen
 		var area := Control.new()
 		area.set_anchors_preset(Control.PRESET_FULL_RECT)
+		if count == 2:
+			area.anchor_top = 0.5 * i
+			area.anchor_bottom = 0.5 * (i + 1)
 		area.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		area.clip_contents = true
+		area.clip_contents = true   # 2P's top-down sight would black out 1P's half
 		canvas.add_child(area)
 		# The screen look
 		var post := SubViewport.new()
@@ -4187,7 +4298,11 @@ func _build_players(pads: Array) -> void:
 		if top_down:
 			_add_vision(p, area)
 		var tag := ""
-		var tag_col: Color = TAG_COLORS[i % TAG_COLORS.size()]
+		if count == 2:
+			tag = "%dP" % (i + 1)
+		elif Net.online:
+			tag = "%dP" % Net.my_id
+		var tag_col: Color = TAG_COLORS[(Net.my_id - 1 if Net.online else i) % TAG_COLORS.size()]
 		p.build_hud(area, tag, tag_col)
 		if top_down:
 			p.use_top_down(top_down_height, top_down_fov)
@@ -4211,6 +4326,15 @@ func _build_players(pads: Array) -> void:
 			area.add_child(touch)
 			touch.setup(self, p)
 		players.append(p)
+	if count == 2:
+		var line := ColorRect.new()
+		line.color = Color.BLACK
+		line.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+		line.offset_top = -3
+		line.offset_bottom = 3
+		# It sits right where the captured mouse is
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		canvas.add_child(line)
 	player = players[0]
 	fade = ColorRect.new()
 	fade.color = Color.BLACK
@@ -4230,27 +4354,47 @@ func _spawn_spot(slot: int, count: int) -> Vector3:
 
 # The others, as DOOM-style sprites
 func _build_others() -> void:
-	# From above you see yourself
-	if top_down:
+	# The co-op partner
+	if players.size() == 2 or top_down:   # from above you see yourself too
 		for i in players.size():
 			var spr = _make_sprite(players[i].character, 1 << (1 + i))
 			if spr:
 				partner_sprites[i] = spr
 	# AI teammates: alone, your 2nd, 3rd and 4th picks follow you
-	var picks := [Test.charactertwo, Test.characterthree, Test.characterfour]
-	var n := 0
-	for k in picks.size():
-		var name: String = picks[k]
-		if name == "" or name == Test.characterone:
-			continue
-		var tm = _make_sprite(name, 1)
-		if tm == null:
-			continue
-		n += 1
-		tm.set_meta("lead", 0)
-		tm.gap = 1.4 * n
-		tm.global_position = players[0].global_position + Vector3(0.6 * (1 if n % 2 == 1 else -1), 0, -0.9)
-		followers.append(tm)
+	if not Net.online:
+		var coop_pair := players.size() == 2
+		var picks := [Test.characterthree, Test.characterfour] if coop_pair else [Test.charactertwo, Test.characterthree, Test.characterfour]
+		var n := 0
+		for k in picks.size():
+			var name: String = picks[k]
+			if name == "" or name == Test.characterone:
+				continue
+			var tm = _make_sprite(name, 1)
+			if tm == null:
+				continue
+			var lead: int = k if coop_pair else 0
+			n += 1
+			tm.set_meta("lead", lead)
+			tm.gap = 1.4 * (1 if coop_pair else n)
+			tm.global_position = players[lead].global_position + Vector3(0.6 * (1 if n % 2 == 1 else -1), 0, -0.9)
+			followers.append(tm)
+	# Online: everyone else in the room
+	if Net.online:
+		for id in Net.peers:
+			if id == Net.my_id:
+				continue
+			var spr = _make_sprite(str(Net.peers[id]["char"]), 1)
+			if spr:
+				spr.global_position = _spawn_spot(id - 1, Net.peers.size())
+				remote[id] = {"sprite": spr, "target": spr.global_position}
+
+
+# Another player's custom character reached us mid-floor
+func _custom_arrived(char_id: String) -> void:
+	for id in remote:
+		var spr = remote[id].sprite
+		if is_instance_valid(spr) and str(Net.peers.get(id, {}).get("char", "")) == char_id and not remote[id].get("mimicked", false):
+			spr.reskin(char_id)
 
 
 func _make_sprite(character: String, layer: int):
@@ -4348,6 +4492,7 @@ func _process(delta: float) -> void:
 	_update_signs()
 	_update_deck()
 	_update_maps()
+	_update_mics()
 	for card in ragdoll_cards:
 		if is_instance_valid(card):
 			var l := maxf(_light_at(card.global_position), 1.0 if top_down else character_brightness)
@@ -4363,6 +4508,8 @@ func _physics_process(delta: float) -> void:
 	_update_mirrors(delta)
 	for p in players:
 		p.physics(delta)
+	if Net.online:
+		Net.watch_sounds(player, delta)   # the others hear what you do
 	var cam: Camera3D = player.cam
 	for tm in followers:
 		var lead = players[mini(int(tm.get_meta("lead", 0)), players.size() - 1)]
@@ -4374,6 +4521,8 @@ func _physics_process(delta: float) -> void:
 		spr.visible = not who.escaped and not is_instance_valid(who.knocked)   # a knocked-down body is its own sprite
 		var viewer: Camera3D = who.cam if top_down else players[1 - i].cam
 		spr.drive(who.global_position, viewer, _light_at(who.global_position + Vector3(0, 0.6, 0)), delta, who.anim_state())
+	if Net.online:
+		_net_update(delta)
 	_update_fog(delta)
 	_update_hunters(delta)
 	for card in ragdoll_cards:
@@ -4396,6 +4545,10 @@ func _shadow_casters() -> Array:
 	for tm in followers:
 		if is_instance_valid(tm) and tm.is_visible_in_tree():
 			out.append([tm, tm.layers])
+	for id in remote:
+		var spr = remote[id].sprite
+		if is_instance_valid(spr) and spr.is_visible_in_tree():
+			out.append([spr, spr.layers])
 	for mk in miku_list:
 		if is_instance_valid(mk.sprite) and mk.sprite.is_visible_in_tree():
 			out.append([mk.sprite, mk.sprite.layers])
@@ -4406,6 +4559,37 @@ func _shadow_casters() -> Array:
 		if is_instance_valid(card):
 			out.append([card.get_parent(), card.layers])
 	return out
+
+
+# Blob shadows: under each character
+func _update_mics() -> void:
+	if not Net.online or Net.voice == null:
+		return
+	var who := {}
+	for id in remote:
+		who[id] = remote[id].sprite
+	for i in players.size():
+		if partner_sprites.has(i):
+			who[Net.my_id] = partner_sprites[i]
+	for id in who:
+		var spr = who[id]
+		if not is_instance_valid(spr):
+			continue
+		var mic := spr.get_node_or_null("Mic") as Sprite3D
+		if mic == null:
+			mic = Sprite3D.new()
+			mic.name = "Mic"
+			mic.texture = Net.voice.mic_texture()
+			mic.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			mic.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			mic.shaded = false
+			mic.no_depth_test = true
+			mic.pixel_size = MIC_SIZE / 13.0
+			mic.layers = spr.layers
+			spr.add_child(mic)
+		mic.position = Vector3(0, spr.height + MIC_SIZE * 0.8, 0) / spr.scale.y
+		mic.visible = spr.is_visible_in_tree() and Net.voice.is_speaking(id)
+
 
 func _update_shadows() -> void:
 	var casters := _shadow_casters() if character_shadows else []
@@ -4626,6 +4810,10 @@ func take_miku(p, body: Node3D) -> void:
 	if i < 0 or i >= miku_list.size():
 		return
 	_miku_follows(miku_list[i], p)
+	if Net.online:
+		Net.send({"t": "svmk", "i": i})
+
+
 func _miku_follows(mk: Dictionary, leader) -> void:
 	mk.leader = leader
 	mk.sprite.state = "wave"   # her idle, even on the move
@@ -4649,6 +4837,8 @@ func _miku_leader_at(mk: Dictionary, leaving := false):
 	if l is Node:
 		if is_instance_valid(l) and not l.dead and (leaving or not l.escaped):
 			return l.global_position
+	elif l is int and remote.has(l) and not remote[l].get("dead", false):
+		return remote[l].target
 	return null
 
 
@@ -4672,15 +4862,19 @@ func _update_mikus(cam: Camera3D, delta: float) -> void:
 # The doors have shut
 func _count_mikus() -> void:
 	var saved := 0
+	var by_p2 := 0   # co-op: Player 2's own score
 	for mk in miku_list:
 		if mk.leader == null:
 			continue
 		var at = _miku_leader_at(mk, true)
 		if in_escape(mk.sprite.global_position) or (at != null and in_escape(at)):
 			saved += 1
+			if mk.leader is Node and mk.leader.get("index") == 1 and not Net.online:
+				by_p2 += 1
 	if saved == 0:
 		return
-	Test.mikus_saved += saved
+	Test.mikus_saved += saved - by_p2
+	Test.p2_mikus_saved += by_p2
 	for p in players:
 		if in_escape(p.global_position):
 			p.prompt.text = "+%d" % (saved * Test.MIKU_SCORE)
@@ -4694,6 +4888,8 @@ func try_salvage(p, node: Node3D) -> void:
 		return
 	p.rings -= kind[1]
 	p.carried.append(kind)
+	if Net.online:
+		Net.send({"t": "svp", "id": node.get_meta("id", "")})   # it's gone for everyone
 	_remove_item(node)
 	p.add_item_icon(_item_texture(kind))
 
@@ -4716,7 +4912,9 @@ func _remove_item(node: Node3D) -> void:
 func press_escape(p) -> void:
 	if departing or leaving or emerald_taken:
 		return
-	_depart(p.index + 1)
+	if Net.online:
+		Net.send({"t": "svgo"})
+	_depart(p.index + 1 if not Net.online else Net.my_id)
 
 
 var _depart_tweens: Array = []
@@ -4763,7 +4961,7 @@ func _show_depart_countdown(by: int) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", depart_countdown_size)
-	label.add_theme_color_override("font_color", TAG_COLORS[(by - 1) % TAG_COLORS.size()] if by > 0 else Color.WHITE)
+	label.add_theme_color_override("font_color", Net.TAG_COLORS[(by - 1) % Net.TAG_COLORS.size()] if by > 0 else Color.WHITE)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 12)
 	fade.get_parent().add_child(label)
@@ -4806,10 +5004,14 @@ func _apply_upgrades(p) -> void:
 			SalvageItem.Effect.SKIP_FLOORS:
 				skip += amount
 			_:
-				kind[9].give()   # the rest last the whole run
+				Test.as_player(p, kind[9].give)   # the rest last the whole run (co-op: for whoever brought it)
 	p.carried.clear()
 	if skip > 0:
 		skip_floors += skip
+		if Net.online:
+			Net.send({"t": "svsk", "n": skip})   # everyone has to end up on the same floor
+
+
 func _leave() -> void:
 	if leaving:
 		return
@@ -4834,6 +5036,208 @@ func _return_to_rest() -> void:
 	Test.salvage_done_level = Test.level
 	Test.back_from_salvage = true
 	get_tree().change_scene_to_file(RETURN_SCENE)
+
+
+# Online
+func _net_update(delta: float) -> void:
+	if Net.online and not _told_saves:
+		_told_saves = true
+		Net.send({"t": "svsave", "n": Test.salvage_saves})
+	_send_timer -= delta
+	if _send_timer <= 0.0:
+		_send_timer = 1.0 / SEND_RATE
+		var pos: Vector3 = player.global_position
+		Net.send({"t": "sv", "x": snappedf(pos.x, 0.01), "y": snappedf(pos.y, 0.01), "z": snappedf(pos.z, 0.01), "a": player.anim_state(),
+				"yw": snappedf(player.rotation.y, 0.01), "pt": snappedf(player.head.rotation.x, 0.01), "h": player.hidden, "sh": player.sheltered})
+	for id in remote:
+		var r: Dictionary = remote[id]
+		var spr = r.sprite
+		# Exactly where they were a moment ago, between two of their updates
+		var at: Array = Net.buffer_at(r.get("buf", []), Net.show_time(id))
+		if not at.is_empty():
+			var a: Dictionary = at[0]
+			var b: Dictionary = at[1]
+			var f: float = at[2]
+			r.target = Vector3(float(a.x), float(a.y), float(a.z)).lerp(Vector3(float(b.x), float(b.y), float(b.z)), f)
+			r.yaw = lerp_angle(float(a.get("yw", 0.0)), float(b.get("yw", 0.0)), clampf(f, 0.0, 1.0))
+			r.pitch = lerpf(float(a.get("pt", 0.0)), float(b.get("pt", 0.0)), clampf(f, 0.0, 1.0))
+			var near: Dictionary = a if f < 0.5 else b
+			r.anim = str(near.get("a", ""))
+			r.hidden = bool(near.get("h", false))
+			r.sheltered = bool(near.get("sh", false))
+		if is_instance_valid(spr):
+			spr.drive(r.target, player.cam, _light_at(r.target + Vector3(0, 0.6, 0)), delta, str(r.get("anim", "")), not at.is_empty())
+	# The host's hunters, the same way
+	for mon in monsters:
+		if mon.puppet and not mon.net_buf.is_empty():
+			var at: Array = Net.buffer_at(mon.net_buf, Net.show_time(1))
+			if at.is_empty():
+				continue
+			var a: Dictionary = at[0]
+			var b: Dictionary = at[1]
+			var f: float = at[2]
+			var near: Dictionary = a if f < 0.5 else b
+			var show := bool(near.get("v", true))
+			mon.net_target = Vector3(float(a.x), float(a.y), float(a.z)).lerp(Vector3(float(b.x), float(b.y), float(b.z)), f)
+			if show and not mon.visible:
+				mon.global_position = mon.net_target
+			mon.visible = show
+			mon.net_exact = true
+			if mon.has_method("net_state") and not is_same(near, mon.get_meta("net_shown", null)):
+				mon.set_meta("net_shown", near)
+				mon.net_state(near)
+
+
+func _on_net(m: Dictionary) -> void:
+	var who := int(m.get("from", 0))
+	match str(m.get("t", "")):
+		"sfx":
+			if remote.has(who) and is_instance_valid(remote[who].sprite):
+				for s in m.get("s", []):
+					Net.heard_sound(s, remote[who].sprite)
+		"sv":
+			if remote.has(who) and m.has("ts"):
+				if not remote[who].has("buf"):
+					remote[who].buf = []
+				Net.buffer_add(remote[who].buf, m)
+			elif remote.has(who):
+				remote[who].target = Vector3(float(m.x), float(m.y), float(m.z))
+				remote[who].anim = str(m.get("a", ""))
+				remote[who].yaw = float(m.get("yw", 0.0))
+				remote[who].pitch = float(m.get("pt", 0.0))
+				remote[who].hidden = bool(m.get("h", false))
+				remote[who].sheltered = bool(m.get("sh", false))
+		"svp":
+			for node in item_nodes:
+				if node.get_meta("id", "") == str(m.get("id", "")):
+					_remove_item(node)
+					for p in players:
+						if p.looking_at == node:
+							p.looking_at = null
+		"svd":
+			# Someone else died
+			var from := Vector3(float(m.x), float(m.y), float(m.z))
+			for e in m.get("items", []):
+				for kind in item_list:
+					if kind[0] == str(e[0]):
+						_spawn_drop(kind, from, Vector3(float(e[2]), float(e[3]), float(e[4])), str(e[1]))
+						break
+		"svgo":
+			_depart(who)   # someone pressed ESCAPE
+		"svmk":
+			var mi := int(m.get("i", -1))
+			if mi >= 0 and mi < miku_list.size():
+				_miku_follows(miku_list[mi], who)
+		"svr":
+			var ri := int(m.i)
+			if ri >= 0 and ri < ring_nodes.size():
+				_take_ring(ring_nodes[ri])
+		"svb":
+			# One of the host's hunters
+			var k := int(m.get("k", 0))
+			if k >= 0 and k < monsters.size() and m.has("ts") and monsters[k].puppet:
+				Net.buffer_add(monsters[k].net_buf, m)
+			elif k >= 0 and k < monsters.size():
+				var mon = monsters[k]
+				var at := Vector3(float(m.x), float(m.y), float(m.z))
+				var show := bool(m.get("v", true))
+				if show and not mon.visible:
+					mon.global_position = at
+				mon.visible = show
+				mon.net_target = at
+				if mon.has_method("net_state"):
+					mon.net_state(m)
+		"svk":
+			# One of the host's hunters got someone
+			var id := int(m.get("id", 0))
+			var fling := Vector3(float(m.get("vx", 0)), float(m.get("vy", 0)), float(m.get("vz", 0)))
+			if id == Net.my_id:
+				var by := int(m.get("by", -1))
+				for p in players:
+					if not p.dead:
+						kill_player(p, fling)
+						if by >= 0 and by < monsters.size():
+							_jumpscare(p, monsters[by])
+			elif remote.has(id):
+				_remote_died(id, fling)
+		"svout":
+			_wipe_out()   # everyone's been caught
+		"svspg":
+			# The host's Spider has hold of me
+			if int(m.get("id", -1)) == Net.my_id:
+				var by := int(m.get("by", -1))
+				for p in players:
+					p.grabbed_by = monsters[by] if bool(m.get("on", false)) and by >= 0 and by < monsters.size() else null
+		"svrv":
+			# Someone got back up
+			var id := int(m.get("id", 0))
+			if id == Net.my_id:
+				for p in players:
+					if p.dead:
+						_revive_local(p, Vector3(float(m.x), float(m.y), float(m.z)))
+						break
+			else:
+				_remote_revived(id)
+		"svsk":
+			skip_floors += int(m.get("n", 0))
+		"svf":
+			var fi := int(m.get("i", -1))
+			if fi >= 0 and fi < fog_zones.size():
+				_clear_fog(fi, false)
+		"svstun":
+			# Someone stunned these
+			for i in m.get("hit", []):
+				if int(i) >= 0 and int(i) < monsters.size():
+					_stun_hunter(monsters[int(i)])
+		"svstunned":
+			var i := int(m.get("i", -1))
+			if i >= 0 and i < monsters.size():
+				monsters[i].stunned_left = stun_time
+		"svsave":
+			# How many Survive saves this player has
+			if remote.has(who):
+				remote[who].saves = int(m.get("n", 0))
+		"svsaved":
+			# A hunter got someone who had a Survive save
+			if int(m.get("id", 0)) == Net.my_id:
+				Test.salvage_saves = maxi(Test.salvage_saves - 1, 0)
+				for p in players:
+					if not p.dead:
+						p.hurt_left = survive_grace
+						p.flash_screen(Color(1, 1, 1), 0.6)
+						_play_once(stun_sound, p.global_position)
+						break
+		"svemback":
+			_emerald_put_back(who)   # they put it back
+		"svalarm":
+			_lights_out(who)   # whoever took it got out of the elevator
+		"svem":
+			# Someone took the Chaos Emerald
+			_emerald_taken_by(who, not emerald_taken)
+		"svemd":
+			# Whoever had it died
+			_drop_emerald(Vector3(float(m.x), float(m.y), float(m.z)))
+		"svcc":
+			_chaos_control()   # someone used Chaos Control
+		"svmim":
+			# The host's Mimic turned someone
+			var mid := int(m.get("id", -1))
+			var local_i := 0 if mid == Net.my_id else -1
+			if local_i < 0 and not remote.has(mid):
+				local_i = -2
+			_mimic_body_at(local_i, mid)
+			_mimic_rises(str(m.get("c", "Sonic")), Vector3(float(m.x), float(m.y), float(m.z)), local_i, mid)
+		"svcr":
+			crusher_trip(int(m.get("i", -1)))   # someone set off a crusher
+		"svhz":
+			_place_alarm_mines(m.get("c", []))   # it went red: the host's mines along the way back
+		"svm":
+			# Someone else set off a mine
+			var mi := int(m.get("i", -1))
+			if mi >= 0 and mi < mine_nodes.size() and mine_nodes[mi].armed:
+				mine_nodes[mi].armed = false
+				get_tree().create_timer(mine_fuse).timeout.connect(_mine_blast.bind(mine_nodes[mi]))
+
 
 # Painted words are lit like the walls around them
 func _update_signs() -> void:
@@ -4927,13 +5331,19 @@ func _add_clones(real: Array) -> void:
 var _next_mimic := ""
 
 func mimic_caught(w: Dictionary) -> void:
-	if not mimic_spreads:
+	if not mimic_spreads or (Net.online and not Net.is_host):
 		return
 	var who: String = ""
 	var id := -1
 	if w.local:
 		who = w.local.character
 		w.local.set_meta("mimicked", true)
+	else:
+		id = int(w.id)
+		if remote.has(id):
+			remote[id]["mimicked"] = true
+		if Net.peers.has(id):
+			who = str(Net.peers[id].get("char", ""))
 	if who == "":
 		who = "Sonic"
 	var local_i := players.find(w.local) if w.local else -1
@@ -4941,6 +5351,8 @@ func mimic_caught(w: Dictionary) -> void:
 	if leaving or not is_inside_tree():
 		return
 	var at := _mimic_body_at(local_i, id)
+	if Net.online:
+		Net.send({"t": "svmim", "id": Net.my_id if local_i >= 0 else id, "c": who, "x": snappedf(at.x, 0.01), "y": snappedf(at.y, 0.01), "z": snappedf(at.z, 0.01)})
 	_mimic_rises(who, at, local_i, id)
 
 
@@ -4951,6 +5363,9 @@ func _mimic_body_at(local_i: int, id: int) -> Vector3:
 	if local_i >= 0 and local_i < players.size():
 		body = players[local_i].ragdoll if is_instance_valid(players[local_i].ragdoll) else null
 		at = players[local_i].global_position
+	elif remote.has(id):
+		body = remote[id].get("body") if is_instance_valid(remote[id].get("body")) else null
+		at = remote[id].get("down_at", remote[id].get("target", Vector3.ZERO))
 	if body:
 		at = body.global_position
 		body.visible = false
@@ -4960,6 +5375,8 @@ func _mimic_body_at(local_i: int, id: int) -> Vector3:
 func _mimic_rises(who: String, at: Vector3, local_i: int, id: int) -> void:
 	if local_i >= 0 and local_i < players.size():
 		players[local_i].set_meta("mimicked", true)
+	elif remote.has(id):
+		remote[id]["mimicked"] = true
 	var c := Vector2i(roundi(at.x / cell_size), roundi(at.z / cell_size))
 	at.y = _floor_at(clamp_cell(c), at)
 	_next_mimic = who
@@ -4994,6 +5411,9 @@ func _mimic_character() -> String:
 	var names: Array = []
 	for p in players:
 		names.append(p.character)
+	if Net.online:
+		for id in Net.peers:
+			names.append(str(Net.peers[id].get("char", "Sonic")))
 	names = names.filter(func(n): return n != "")
 	if names.size() < 2:
 		names = Array(Content.character_ids())
@@ -5117,6 +5537,7 @@ func _add_hunter(kind: int) -> Node3D:
 			mon.rest_time = mimic_rest_time
 			mon.string_range = mimic_string_range
 			mon.stare_time = mimic_stare_time
+			mon.talk_every = mimic_talk_every if mimic_talks else Vector2(INF, INF)
 			mon.ceiling = wall_height
 		5:
 			mon = MX.new()
@@ -5171,6 +5592,7 @@ func _add_hunter(kind: int) -> Node3D:
 	if top_down:
 		mon.pixel_size *= top_down_character_scale if mon is TAILS_DOLL else top_down_hunter_scale   # the doll stays the size of a player
 		mon.min_shade = top_down_hunter_brightness
+	mon.puppet = Net.online and not Net.is_host   # online, the host's game runs them
 	monsters.append(mon)
 	return mon
 
@@ -5190,6 +5612,9 @@ func _update_hunters(delta: float) -> void:
 			_freddy_steps(mon)
 		elif mon is MX and not mon.disguised:
 			_freddy_steps(mon, mx_stride, mx_stomp, mx_stomp_range, mx_step_pitch, mx_step_volume)
+		if mon.puppet:
+			mon.update(delta, list)
+			continue
 		# Each turns up a while in, once someone is down in the maze, far from everyone
 		if not mon.visible and mon.state == mon.WAIT and time > mon.spawn_after:
 			var down: Array = []
@@ -5239,7 +5664,7 @@ func _meet_before_exit(list: Array, delta: float) -> void:
 	if meet_before_exit <= 0 or departing:
 		return
 	for mon in monsters:
-		if not mon.visible or mon.get_meta("met", false):
+		if mon.puppet or not mon.visible or mon.get_meta("met", false):
 			continue
 		for w in list:
 			if w.alive and (mon._sees_me(w) or mon._flat_dist(w.feet) < 4.0):
@@ -5250,7 +5675,7 @@ func _meet_before_exit(list: Array, delta: float) -> void:
 		return
 	_meet_check = 0.5
 	for mon in monsters:
-		if mon.get_meta("met", false) or mon.get_meta("put_in_way", false):
+		if mon.puppet or mon.get_meta("met", false) or mon.get_meta("put_in_way", false):
 			continue
 		for w in list:
 			if not w.alive or not mon._in_maze(w.feet):
@@ -5321,7 +5746,7 @@ func _update_watchers(delta: float) -> void:
 		var p = players[i]
 		var key := "local%d" % i
 		if not watchers.has(key):
-			watchers[key] = {"key": key, "alive": true, "local": p, "id": 0, "feet": p.global_position, "speed": 0.0}
+			watchers[key] = {"key": key, "alive": true, "local": p, "id": Net.my_id if Net.online else 0, "feet": p.global_position, "speed": 0.0}
 		var w: Dictionary = watchers[key]
 		w.alive = not p.dead and not p.escaped and not in_exit_car(p.global_position)   # safe in the elevator
 		w.sight = lerpf(64.0, fog_sight, fog_at(p.global_position))
@@ -5332,6 +5757,25 @@ func _update_watchers(delta: float) -> void:
 		w.forward = -p.head.global_transform.basis.z
 		w.hidden = p.hidden
 		w.sheltered = p.sheltered
+	if Net.online and Net.is_host:
+		for id in remote:
+			var r: Dictionary = remote[id]
+			if not watchers.has(id):
+				watchers[id] = {"key": id, "alive": true, "local": null, "id": id, "feet": r.target, "speed": 0.0}
+			var w: Dictionary = watchers[id]
+			var yaw := float(r.get("yaw", 0.0))
+			var pitch := float(r.get("pitch", 0.0))
+			w.alive = not r.get("dead", false) and not departing and not in_exit_car(r.target)
+			w.sight = lerpf(64.0, fog_sight, fog_at(r.target))
+			w.speed = lerpf(w.speed, Vector2(r.target.x - w.feet.x, r.target.z - w.feet.z).length() / maxf(delta, 0.001), clampf(delta * 4.0, 0.0, 1.0))
+			w.static = 0.0
+			w.feet = r.target
+			w.eye = r.target + Vector3(0, 1.0, 0)
+			w.forward = Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+			w.hidden = bool(r.get("hidden", false))
+			w.sheltered = bool(r.get("sheltered", false))
+
+
 # The maze cell furthest from all these points
 func far_cell_from(points: Array, safe := false) -> Vector2i:
 	var dist := {}
@@ -5360,7 +5804,32 @@ func spectate_targets(viewer: Node3D) -> Array:
 	for p in players:
 		if p != viewer and not p.dead and not p.escaped:
 			out.append(p)
+	for id in remote:
+		var spr = remote[id].sprite
+		if not remote[id].get("dead", false) and is_instance_valid(spr) and spr.visible:
+			out.append(spr)
 	return out
+
+
+# Online voice chat
+func voice_volume(id: int) -> float:
+	if not remote.has(id) or players.is_empty():
+		return 1.0
+	var me = players[0]
+	var r: Dictionary = remote[id]
+	if me.dead:
+		return 1.0
+	if r.get("dead", false) and not dead_can_talk:
+		return 0.0
+	var from: Vector3 = me.head.global_position
+	var to: Vector3 = r.target + Vector3(0, 1.4, 0)
+	var v := 1.0 - smoothstep(voice_near, voice_far, from.distance_to(to))
+	if v > 0.0:
+		var q := PhysicsRayQueryParameters3D.create(from, to, 1, [me.get_rid()])
+		if not me.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			v *= voice_through_walls
+	return v
+
 
 # A hunter got someone
 func monster_kill(w: Dictionary, mon: Node3D) -> void:
@@ -5371,9 +5840,16 @@ func monster_kill(w: Dictionary, mon: Node3D) -> void:
 	if mon.stunned_left > 0.0:
 		return
 	# The Survive item
-	if w.local and Test.salvage_saves > 0:
-		Test.salvage_saves -= 1
+	if w.local and int(Test.upv(w.local, "salvage_saves")) > 0:
+		Test.set_upv(w.local, "salvage_saves", int(Test.upv(w.local, "salvage_saves")) - 1)
 		_survived(w.local, mon)
+		if Net.online:
+			Net.send({"t": "svsave", "n": Test.salvage_saves})
+		return
+	if not w.local and remote.has(w.id) and int(remote[w.id].get("saves", 0)) > 0:
+		remote[w.id].saves = int(remote[w.id].saves) - 1
+		_stun_hunter(mon)
+		Net.send({"t": "svsaved", "id": w.id, "by": monsters.find(mon)})
 		return
 	var fling := _fling(mon.global_position, w.feet, hunter_fling)
 	if w.local:
@@ -5384,6 +5860,8 @@ func monster_kill(w: Dictionary, mon: Node3D) -> void:
 		if mon is SPIDER:
 			# Pulled down its pit
 			kill_player(w.local, Vector3(0, -3.0, 0), true)
+			if Net.online:
+				_send_death(w.id, Vector3(0, -3.0, 0), mon.kind_index)
 			_check_all_out()
 			return
 		if snap:
@@ -5407,6 +5885,10 @@ func monster_kill(w: Dictionary, mon: Node3D) -> void:
 				w.local.still_scare(room_jumpscare, room_theme.resource_path if room_theme else "", room_jumpscare_hold, room_jumpscare_hold, 0.0)   # its theme, loud
 		else:
 			_jumpscare(w.local, mon)
+	if Net.online:
+		_send_death(w.id, fling, mon.kind_index)
+		if remote.has(w.id):
+			_remote_died(w.id, fling)
 	_check_all_out()
 
 
@@ -5414,17 +5896,33 @@ func monster_kill(w: Dictionary, mon: Node3D) -> void:
 func spider_hold(w: Dictionary, mon: Node3D, on: bool) -> void:
 	if w.local:
 		w.local.grabbed_by = mon if on else null
+	elif Net.online:
+		Net.send({"t": "svspg", "id": w.id, "by": monsters.find(mon), "on": on})
+
+
 # Did a hunter's kill go through?
 func watcher_dead(w: Dictionary) -> bool:
 	if w.local:
 		return w.local.dead
-	return false
+	return remote.has(w.id) and remote[w.id].get("dead", false)
 
 
 # Where a caught player's body lies
 func body_of(w: Dictionary) -> RigidBody3D:
 	if w.local:
 		return w.local.ragdoll if is_instance_valid(w.local.ragdoll) else null
+	return body_of_id(w.id)
+
+
+# The same, from an online id
+func body_of_id(id: int) -> RigidBody3D:
+	if Net.online and id == Net.my_id:
+		for p in players:
+			if p.dead and is_instance_valid(p.ragdoll):
+				return p.ragdoll
+		return null
+	if remote.has(id) and is_instance_valid(remote[id].get("body")):
+		return remote[id].body
 	return null
 
 
@@ -5435,12 +5933,92 @@ func _fling(from: Vector3, to: Vector3, strength: float) -> Vector3:
 		away = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
 	return away.normalized() * strength + Vector3.UP * strength * 0.6
 
+
+func _send_death(id: int, fling: Vector3, by := -1) -> void:
+	Net.send({"t": "svk", "id": id, "by": by, "vx": snappedf(fling.x, 0.01), "vy": snappedf(fling.y, 0.01), "vz": snappedf(fling.z, 0.01)})
+
+
 func _jumpscare(p, mon: Node3D) -> void:
 	if jumpscares and mon:
 		var sound := jumpscare_sound
 		if mon is FREDDY and freddy_jumpscare_sound != "":
 			sound = freddy_jumpscare_sound
 		p.jumpscare(mon.texture, sound, jumpscare_time, jumpscare_flash, jumpscare_linger, freddy_jumpscare_aim if mon is FREDDY else (tails_doll_jumpscare_aim if mon is TAILS_DOLL else 0.0))
+
+
+func _remote_died(id: int, fling: Vector3) -> void:
+	remote[id].dead = true
+	var spr = remote[id].sprite
+	if is_instance_valid(spr) and ResourceLoader.exists(ring_loss_sound):
+		Net.heard_sound([ring_loss_sound, 1.0, 0.0, "SFX"], spr)   # their rings, where they fell
+	remote[id].died_at = time
+	if is_instance_valid(spr):
+		remote[id].down_at = spr.global_position
+	if is_instance_valid(spr) and spr.visible:
+		if ragdolls:
+			var body := _ragdoll_body(spr.global_position + Vector3(0, 0.6, 0), fling, 0.3)
+			remote[id].body = body
+			_ragdoll_sprite(spr, fling, body)
+		spr.visible = false
+
+
+# Someone down near this player that they could revive
+func revive_target(p) -> Variant:
+	if not revives or departing or leaving or _all_out or p.dead or p.escaped:
+		return null
+	var here: Vector3 = p.global_position
+	for q in players:
+		if q != p and q.dead and time - q.died_at >= revive_after and not q.has_meta("mimicked"):
+			var at: Vector3 = q.ragdoll.global_position if is_instance_valid(q.ragdoll) else q.global_position
+			if _close_to(here, at):
+				return {"who": q, "at": at}
+	for id in remote:
+		var r: Dictionary = remote[id]
+		if r.get("dead", false) and time - float(r.get("died_at", 0.0)) >= revive_after and not r.get("mimicked", false):
+			var at: Vector3 = r.body.global_position if is_instance_valid(r.get("body")) else r.get("down_at", r.target)
+			if _close_to(here, at):
+				return {"who": id, "at": at}
+	return null
+
+
+func _close_to(a: Vector3, b: Vector3) -> bool:
+	return Vector2(a.x - b.x, a.z - b.z).length() < revive_range and absf(a.y - b.y) < 2.5
+
+
+# Back up where their body lies
+func revive(down: Dictionary) -> void:
+	var at: Vector3 = down.at
+	if down.who is int:
+		Net.send({"t": "svrv", "id": down.who, "x": snappedf(at.x, 0.01), "y": snappedf(at.y, 0.01), "z": snappedf(at.z, 0.01)})
+		_remote_revived(down.who)
+	else:
+		_revive_local(down.who, at)
+		if Net.online:
+			Net.send({"t": "svrv", "id": Net.my_id, "x": snappedf(at.x, 0.01), "y": snappedf(at.y, 0.01), "z": snappedf(at.z, 0.01)})
+
+
+func _revive_local(p, at: Vector3) -> void:
+	if not p.dead:
+		return
+	if is_instance_valid(p.ragdoll):
+		p.ragdoll.queue_free()
+	p.ragdoll = null
+	p.revive(at)
+	if not top_down:
+		p.cam.cull_mask &= ~(1 << (1 + players.find(p)))
+
+
+func _remote_revived(id: int) -> void:
+	if not remote.has(id):
+		return
+	var r: Dictionary = remote[id]
+	r.dead = false
+	if is_instance_valid(r.get("body")):
+		r.body.queue_free()
+	r.erase("body")
+	if is_instance_valid(r.sprite):
+		r.sprite.visible = true
+
 
 # Everything a player was carrying spills out around where they died
 var _drops := 0
@@ -5451,10 +6029,12 @@ func _drop_items(p) -> void:
 	var spots := _drop_spots(at, p.carried.size())
 	var sent := []
 	for i in p.carried.size():
-		var id := "d%d_%d" % [p.index, _drops]
+		var id := "d%d_%d" % [Net.my_id if Net.online else p.index, _drops]
 		_drops += 1
 		_spawn_drop(p.carried[i], at, spots[i], id)
 		sent.append([p.carried[i][0], id, snappedf(spots[i].x, 0.01), snappedf(spots[i].y, 0.01), snappedf(spots[i].z, 0.01)])
+	if Net.online:
+		Net.send({"t": "svd", "x": snappedf(at.x, 0.01), "y": snappedf(at.y, 0.01), "z": snappedf(at.z, 0.01), "items": sent})
 	p.carried.clear()
 	p.clear_item_icons()
 
@@ -5589,11 +6169,14 @@ func kill_player(p, fling := Vector3.ZERO, watch_body := true) -> void:
 		p.has_emerald = false
 		var spot: Vector3 = _drop_spots(p.global_position, 1)[0]
 		_drop_emerald(spot)
+		if Net.online:
+			Net.send({"t": "svemd", "x": snappedf(spot.x, 0.01), "y": snappedf(spot.y, 0.01), "z": snappedf(spot.z, 0.01)})
 	p.die()
 	if p.own_death != 0.0 and ResourceLoader.exists(ring_loss_sound):   # not in Tails Doll's silence
 		var snd := AudioStreamPlayer.new()
 		snd.stream = load(ring_loss_sound)
 		snd.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+		snd.set_meta("local_only", true)   # the others play it themselves, where you fell
 		add_child(snd)
 		snd.play()
 		snd.finished.connect(snd.queue_free)
@@ -5674,6 +6257,13 @@ func _check_all_out() -> void:
 	for p in players:
 		if not p.dead:
 			return
+	if Net.online:
+		if not Net.is_host:
+			return   # the host decides, once everyone's been caught
+		for id in remote:
+			if not remote[id].get("dead", false):
+				return
+		Net.send({"t": "svout"})
 	_wipe_out()
 
 
@@ -5689,6 +6279,7 @@ func _wipe_out() -> void:
 		for p in players:
 			p.rings = 0
 		Test.rings = 0
+		Test.p2_rings = 0
 	if wipe_out_loses_items:
 		Test.clear_upgrades()
 	get_tree().create_timer(wipe_out_delay).timeout.connect(_leave)

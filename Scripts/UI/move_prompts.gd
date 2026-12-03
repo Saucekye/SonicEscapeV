@@ -298,7 +298,9 @@ func _cap(text: String) -> Control:
 
 
 func _events(action: String) -> Array:
-	return InputMap.action_get_events(action) if InputMap.has_action(action) else []
+	var prefix: String = controller.current_character.get("input_prefix") if controller and controller.current_character else ""
+	var name := prefix + action if InputMap.has_action(prefix + action) else action
+	return InputMap.action_get_events(name) if InputMap.has_action(name) else []
 
 
 func _key_name(action: String) -> String:

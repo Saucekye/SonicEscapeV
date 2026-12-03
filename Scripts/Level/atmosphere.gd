@@ -113,6 +113,7 @@ var character_light: Dictionary = {}
 var character_materials: Array[ShaderMaterial] = []
 var weather: Node2D
 var city_depth: Node2D
+var view_only := false              # co-op's second view: only what's drawn on its screen
 
 
 func setup(background: Node, background_id: int) -> void:
@@ -137,6 +138,22 @@ func setup(background: Node, background_id: int) -> void:
 	_set_effects(Test.effects_enabled)
 
 
+# Co-op's second view: the screen effects again, for Player 2's camera
+# (lights, reflections and the rest are in the world, so both views already have them)
+func setup_view(background: Node, background_id: int) -> void:
+	view_only = true
+	preset = PRESETS.get(background_id, PRESETS[6]).duplicate()
+	preset.merge(DEPTH.get(background_id, DEPTH[6]))
+	_apply_haze(background)
+	_build_post()
+	_build_particles()
+	_build_foreground()
+	weather = WEATHER.new()
+	add_child(weather)
+	weather.setup(background, background_id, self)
+	_set_effects(Test.effects_enabled)
+
+
 func _process(_delta: float) -> void:
 	if Test.effects_enabled != _effects_on:
 		_set_effects(Test.effects_enabled)
@@ -146,6 +163,8 @@ func _process(_delta: float) -> void:
 		particles.global_position = cam.get_screen_center_position()
 	_update_character_lights()
 	_update_foreground(cam)
+	if view_only:
+		return
 	_update_reflections()
 	_update_character_materials()
 	_update_afterimages(_delta)
@@ -310,6 +329,8 @@ func _set_effects(on: bool) -> void:
 		weather.set_enabled(on)
 	if city_depth:
 		city_depth.set_enabled(on)
+	if view_only:
+		return
 	for g in get_tree().get_nodes_in_group("fx_glow"):
 		g.visible = on
 	for d in get_tree().get_nodes_in_group("fx_depth"):

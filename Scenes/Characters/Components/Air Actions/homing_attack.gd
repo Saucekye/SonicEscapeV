@@ -173,6 +173,9 @@ func get_closest_enemy() -> CharacterBody2D:
 # Only what you can see
 func _on_screen(at: Vector2) -> bool:
 	var cam: Camera2D = player.get_viewport().get_camera_2d()
+	var coop = player.get_parent().get("coop") if player.get_parent() else null
+	if coop and coop.get("p2") == player and coop.get("_cam2"):
+		cam = coop._cam2
 	if cam == null:
 		return true
 	var size: Vector2 = cam.get_viewport_rect().size / cam.zoom

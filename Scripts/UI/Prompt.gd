@@ -11,6 +11,7 @@ var follower_instance = null
 
 # Called when the node enters the scene tree for the first time
 func _ready() -> void:
+	Net.exe_summoned.connect(spawn_follower)   # someone else summoned it
 	$CanvasLayer/Label2.anchor_left = 0.5
 	$CanvasLayer/Label2.anchor_top = 0.5
 	$CanvasLayer/Label2.anchor_right = 0.5
@@ -46,6 +47,7 @@ func spawn_follower():
 	follower_instance = follower_scene.instantiate()
 	get_parent().get_parent().add_child(follower_instance)
 	follower_spawned = true
+	Net.call_exe()   # online: it comes for everyone
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 const EXE_PICTURE := "res://Sprites/Obstacles/2011X/Sprite-00062.png"

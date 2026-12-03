@@ -38,8 +38,8 @@ func _add_missing_slots() -> void:
 	const ROWS := 5
 	var added := 0
 	for entry in Content.characters():
-		if has_node(NodePath(entry.id)):
-			continue
+		if entry.downloaded or has_node(NodePath(entry.id)):
+			continue   # other players' custom characters are theirs
 		if entry.custom_dir != "":
 			_add_custom_slot(entry)   # picked from the CUSTOM window, not this grid
 			continue

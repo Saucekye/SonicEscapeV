@@ -21,6 +21,7 @@ var camera_instance: Camera2D
 # Array to hold all characters for easy cycling
 var characters: Array[CharacterBody2D] = []
 var current_character_index: int = 0
+var coop: Node = null   # set when local co-op is running
 
 func _ready() -> void:
 	GlobalSignals.connect("black", black)
@@ -47,6 +48,10 @@ func _ready() -> void:
 	
 	# Set initial character index and reference
 	self.current_character_index = Test.current_character_index
+	if Test.coop_enabled and not Net.online and characters.size() >= 2:
+		# Co-op: Player 1 is always the first character picked
+		self.current_character_index = 0
+		Test.current_character_index = 0
 	current_character = characters[current_character_index]
 	current_character.position = Vector2.ZERO
 
@@ -67,8 +72,17 @@ func _ready() -> void:
 		if c != current_character:
 			c.position = current_character.position + c.follow_offset
 
+	# Local co-op: the second character is Player 2
+	if Test.coop_enabled and not Net.online:
+		var c = preload("res://Scripts/Level/coop.gd").new()
+		c.name = "Coop"
+		if c.setup(self):
+			coop = c
+			add_child(c)
+		else:
+			c.free()
 	if not Test.zoom_chosen:
-		Test.zoom_level = 1
+		Test.zoom_level = 0 if coop else 1   # local co-op: Wide unless you've picked a zoom
 	# The moves you can do right now, down the right side
 	var prompts_layer := CanvasLayer.new()
 	prompts_layer.name = "MovePrompts"
@@ -146,10 +160,14 @@ func update_character_states():
 			character.follow_offset = Test.FORMATION_OFFSETS[mini(follower_slot, Test.FORMATION_OFFSETS.size() - 1)]
 			
 			follower_slot += 1
+	if coop and coop.has_method("assign_followers"):
+		coop.assign_followers()
 
 func _input(event):
 	if characters.size() <= 1:
 		return  # Don't switch if there's only one character
+	if coop:
+		return  # no switching characters in co-op
 
 	if event.is_action_pressed("switch") and current_character.is_on_floor():
 		on_player_change()
@@ -211,6 +229,8 @@ func swap_to_scene(scene: PackedScene, char_name: String, is_super_form: bool) -
 	if is_super_form:
 		fresh.add_to_group("super_form")
 	fresh.set_meta("character_id", char_name)
+	fresh.input_prefix = old.input_prefix
+	fresh.joy_device = old.joy_device
 	fresh.scale = old.scale
 	fresh.add_to_group("all_characters")
 	add_child(fresh)

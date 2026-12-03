@@ -7,7 +7,19 @@ var button_being_rebound = null
 # Dictionary to store original default bindings: {action_name: [events]}
 var default_bindings = {}
 
+# CO-OP: Player 2 sets their own binds here too
+var p2 := false
+var _who_row: HBoxContainer
+
 func _ready() -> void:
+	_who_row = $ForJump.duplicate() as HBoxContainer
+	_who_row.name = "Who"
+	_who_row.get_node("Label").text = "Player"
+	var who_button: Button = _who_row.get_node("Button")
+	who_button.focus_mode = Control.FOCUS_ALL
+	who_button.pressed.connect(_toggle_who)
+	add_child(_who_row)
+	move_child(_who_row, $ForJump.get_index())
 	# Assign metadata and connect all buttons
 	$ForJump/Button.set_meta("action_name", "ui_accept")
 	$forDash/Button.set_meta("action_name", "airspin")
@@ -34,6 +46,11 @@ func _ready() -> void:
 	# Store initial bindings as defaults
 	_backup_default_bindings()
 	
+	_update_button_texts()
+
+
+func _toggle_who() -> void:
+	p2 = not p2
 	_update_button_texts()
 
 func _backup_default_bindings() -> void:
@@ -98,7 +115,7 @@ func use_salvage_keys(on: bool) -> void:
 			add_child(r)
 			move_child(r, $Button2.get_index())
 			_salvage_rows.append(r)
-	for n in [$ForJump, $forDash, $forDash2, $forTricks, $Left, $Right, $Up, $Down]:
+	for n in [_who_row, $ForJump, $forDash, $forDash2, $forTricks, $Left, $Right, $Up, $Down]:
 		n.visible = not on
 	for r in _salvage_rows:
 		r.visible = on
@@ -106,7 +123,7 @@ func use_salvage_keys(on: bool) -> void:
 
 
 func first_button() -> Button:
-	return _salvage_rows[0].get_node("Button") if salvage else $ForJump/Button
+	return _salvage_rows[0].get_node("Button") if salvage else _who_row.get_node("Button") as Button
 
 
 func _on_bind_button_pressed(button: Button) -> void:
@@ -150,6 +167,14 @@ func _input(event: InputEvent) -> void:
 				button_being_rebound = null
 				_update_button_texts()
 				get_viewport().set_input_as_handled()
+			return
+		if should_rebind and new_event and p2:
+			_rebind_p2(action_to_rebind, new_event)
+			Test.save_p2_binds()
+			waiting_for_rebind = false
+			button_being_rebound = null
+			_update_button_texts()
+			get_viewport().set_input_as_handled()
 			return
 		if should_rebind and new_event:
 			rebind_action(action_to_rebind, new_event)
@@ -226,6 +251,22 @@ func _events_match(event1: InputEvent, event2: InputEvent) -> bool:
 	
 	return false
 
+# Player 2's: same swapping as Player 1's, but only between their own
+func _rebind_p2(action: String, e: InputEvent) -> void:
+	var fresh := _duplicate_event(e)
+	if fresh == null:
+		return
+	var old: Array = Test.p2_events(action)
+	for other in Test.KEYBIND_ACTIONS:
+		if other == action:
+			continue
+		for b in Test.p2_events(other):
+			if _events_match(fresh, b):
+				Test.p2_binds[other] = [_duplicate_event(old[0])] if not old.is_empty() else []
+				break
+	Test.p2_binds[action] = [fresh]
+
+
 func _rebind_salvage(action: String, e: InputEvent) -> void:
 	var saved := _duplicate_event(e) if e is InputEventKey else e.duplicate()
 	if saved is InputEventMouseButton:
@@ -245,6 +286,10 @@ func restore_all_bindings() -> void:
 			here.reset_keys()
 		else:
 			Test.clear_salvage_keys()
+		_update_button_texts()
+		return
+	if p2:
+		Test.clear_p2_binds()
 		_update_button_texts()
 		return
 	print("=== RESTORING TO DEFAULTS ===")
@@ -277,6 +322,8 @@ func _update_button_texts() -> void:
 				if e is InputEventMouseButton:
 					b.text = ["", "Left Click", "Right Click", "Middle Click"][e.button_index] if e.button_index <= 3 else "Mouse %d" % e.button_index
 					break
+	if _who_row:
+		(_who_row.get_node("Button") as Button).text = "Player 2" if p2 else "Player 1"
 	# FIXED: Added missing button
 	for button in [
 		$ForJump/Button,
@@ -294,16 +341,28 @@ func _update_button_texts() -> void:
 			button.text = "ACTION NOT FOUND"
 			continue
 			
-		var events = InputMap.action_get_events(action)
+		var events = Test.p2_events(action) if p2 else InputMap.action_get_events(action)
 		
 		if events.size() > 0:
 			var e0 = events[0]
 			if e0 is InputEventKey and e0.keycode == 0 and e0.physical_keycode != 0:
 				button.text = OS.get_keycode_string(_from_physical(e0.physical_keycode))
 			else:
-				button.text = e0.as_text()
+				button.text = _short(e0.as_text())
 		else:
 			button.text = "Unbound"
+
+
+# "Joypad Button 2 (Left Action, Sony Square, Xbox X, Nintendo Y)" -> "Xbox X"
+func _short(t: String) -> String:
+	var open := t.find("(")
+	if open < 0:
+		return t
+	var parts := t.substr(open + 1).trim_suffix(")").split(", ")
+	for part in parts:
+		if part.begins_with("Xbox"):
+			return part
+	return parts[0]
 
 func _on_button_2_pressed() -> void:
 	restore_all_bindings()

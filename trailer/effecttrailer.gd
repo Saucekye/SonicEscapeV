@@ -8,6 +8,7 @@ var player: CharacterBody2D
 @export var acceleration := 1
 @export var direction_change_threshold := 0.3
 var current_speed := base_speed
+const SCARE_WHILE_WATCHING := 2.5   # online, caught with others still going
 var last_direction := Vector2.ZERO
 
 func _ready() -> void:
@@ -82,11 +83,19 @@ func _on_area_2d_body_entered(body: Node2D) -> void:
 	# Check if the body is in the active_player group OR has is_player = true
 	if body.is_in_group("Player") == true:
 		if body.is_player == true:
+			var instance: Node = null
 			if Test.jumpscares:
 				var scene = load("res://Scenes/Obstacles/2011X/exescreen.tscn")
-				var instance = scene.instantiate()
+				instance = scene.instantiate()
 				get_parent().get_node("CanvasLayer").add_child(instance)
 			else:
 				Test.rings = 0   # caught all the same, just no jumpscare
+			# Online it only starts the floor over once it has caught everyone
+			if Net.exe_caught(body):
+				get_tree().create_timer(SCARE_WHILE_WATCHING).timeout.connect(func():
+					if is_instance_valid(instance):
+						instance.queue_free())
+				queue_free()
+				return
 			Test.fail = true
 			Test.end = true

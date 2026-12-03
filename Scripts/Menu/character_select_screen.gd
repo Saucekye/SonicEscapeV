@@ -21,13 +21,18 @@ func _enter_tree() -> void:
 
 
 func _ready():
+	Test.add_version_label(self)
 	Test.characterone = ""
 	Test.charactertwo = ""
 	Test.characterthree = ""
 	Test.characterfour = ""
 	Test.rings = 0
+	Test.p2_rings = 0
+	Test.p2_meter = 100
 	Test.mikus_saved = 0   # new run
 	Test.tricks_done = 0
+	Test.p2_tricks_done = 0
+	Test.p2_mikus_saved = 0
 	Test.died_this_run = false
 	Test.elapsed_sesion_time = 0.0
 	Test.meter = 100
@@ -36,14 +41,24 @@ func _ready():
 	create_flashy_intro()
 	$Openingsfx.play()
 	# Controller / keyboard navigation
+	if Net.room_code != "":
+		Net.leave()   # back from an online lobby or game
+	# ONLINE: a copy of the TUTORIALS label, under it, that opens the online lobby
 	if has_node("Tutorial"):
+		var online_btn := $Tutorial.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Label
+		online_btn.name = "Online"
+		online_btn.text = "ONLINE"
+		online_btn.offset_top += 70
+		online_btn.offset_bottom += 70
+		add_child(online_btn)
+		online_btn.connect("tutorial", func(): get_tree().change_scene_to_file("res://Scenes/Menu/online_lobby.tscn"))
 		# CUSTOM: opens the characters folder
 		if not OS.has_feature("web"):
 			var custom_btn := $Tutorial.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Label
 			custom_btn.name = "Custom"
 			custom_btn.text = "CUSTOM"
-			custom_btn.offset_top += 70
-			custom_btn.offset_bottom += 70
+			custom_btn.offset_top += 140
+			custom_btn.offset_bottom += 140
 			add_child(custom_btn)
 			custom_btn.connect("tutorial", _open_custom)
 			var layer := CanvasLayer.new()   # on top of everything, in screen space

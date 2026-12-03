@@ -34,7 +34,7 @@ func _flight() -> void:
 	player.ball = false
 	player.crouch = false
 	player.flying = true
-	player.flymeter_current_amount -= fly_meter_drain * Test.fly_drain_scale()	# Drain fly energy per flutter call
+	player.flymeter_current_amount -= fly_meter_drain * Test.fly_drain_scale(player)	# Drain fly energy per flutter call
 	_fly_anim()
 	player.motion.y = -450            # Small upward push per flutter
 	player.sfx.pitch_scale = 2

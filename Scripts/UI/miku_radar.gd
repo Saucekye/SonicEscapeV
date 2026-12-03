@@ -44,8 +44,9 @@ func _process(delta: float) -> void:
 
 
 func _has_radar(p: Node) -> bool:
+	var path: String = p.scene_file_path if p.scene_file_path != "" else str(p.get_meta("base_scene", ""))   # custom characters: their base's
 	for n in who:
-		if n in p.scene_file_path:
+		if n in path:
 			return true
 	return false
 

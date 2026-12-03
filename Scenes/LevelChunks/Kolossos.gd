@@ -32,7 +32,7 @@ var gravity := 900
 
 func _ready():
 	randomize()
-	max_health = min(75, max(10, Test.level * 2))/2
+	max_health = Test.boss_health(min(75, max(10, Test.level * 2))/2)
 	health = max_health
 # PROCESS
 
