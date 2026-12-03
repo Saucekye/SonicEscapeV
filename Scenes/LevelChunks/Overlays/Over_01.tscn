@@ -18,7 +18,7 @@ point_count = 3
 [node name="Enemies" type="Node2D" parent="." unique_id=1048994538]
 
 [node name="Enemy1" parent="Enemies" unique_id=272174499 instance=ExtResource("1_8n0kb")]
-position = Vector2(5196.8, 1390.08)
+position = Vector2(5197, 1315)
 
 [node name="Enemy2" parent="Enemies" unique_id=1654941210 instance=ExtResource("2_4es1o")]
 position = Vector2(4652, 1183)
@@ -41,10 +41,10 @@ position = Vector2(3776.0002, 1404)
 position = Vector2(3847.0002, 1378)
 
 [node name="Ring6" parent="Rings" unique_id=314763490 instance=ExtResource("3_gefvf")]
-position = Vector2(3929.6, 1405.44)
+position = Vector2(3929, 1377)
 
 [node name="Ring7" parent="Rings" unique_id=1884890990 instance=ExtResource("3_gefvf")]
-position = Vector2(4006.4, 1405.44)
+position = Vector2(4005.7998, 1377)
 
 [node name="Ring8" parent="Rings" unique_id=869205396 instance=ExtResource("3_gefvf")]
 position = Vector2(4087, 1400)

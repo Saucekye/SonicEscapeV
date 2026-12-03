@@ -153,16 +153,16 @@ position = Vector2(8691.2, 1443.84)
 position = Vector2(8806.4, 1443.84)
 
 [node name="Ring40" parent="Rings" unique_id=649304862 instance=ExtResource("3_e7nhh")]
-position = Vector2(8921.6, 1482.24)
+position = Vector2(8921, 1441.4)
 
 [node name="Ring41" parent="Rings" unique_id=304993794 instance=ExtResource("3_e7nhh")]
-position = Vector2(9036.8, 1443.84)
+position = Vector2(9053, 1403)
 
 [node name="Ring42" parent="Rings" unique_id=1235024427 instance=ExtResource("3_e7nhh")]
-position = Vector2(9152, 1443.84)
+position = Vector2(9168.2, 1403)
 
 [node name="Ring43" parent="Rings" unique_id=1303446807 instance=ExtResource("3_e7nhh")]
-position = Vector2(9267.2, 1443.84)
+position = Vector2(9283.4, 1403)
 
 [node name="Ring44" parent="Rings" unique_id=1538650584 instance=ExtResource("3_e7nhh")]
 position = Vector2(9382, 1426)

@@ -9,7 +9,7 @@
 
 [sub_resource type="Curve2D" id="Curve2D_wlxpq"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, -28, 5, 0, 0, 0, 0, 216, -304)
+"points": PackedVector2Array(0, 0, 0, 0, -28, 5, 0, 0, 0, 0, 176, -323)
 }
 point_count = 2
 
