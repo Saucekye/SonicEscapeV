@@ -80,9 +80,12 @@ func _start(arena: Node) -> void:
 	if _arena == null:
 		return
 	_find_bosses()
-	if not net.is_host:
-		for b in _bosses:
+	for b in _bosses:
+		if _is_local(b):
+			b.net_setup(self)
+		elif not net.is_host:
 			_set_brain(b, false)
+	if not net.is_host:
 		_watch_triggers()
 	print("[Net] boss fight: %d boss(es), %s" % [_bosses.size(), "running them (host)" if net.is_host else "showing the host's"])
 
@@ -151,10 +154,52 @@ func _set_brain(boss: Node, on: bool) -> void:
 		(t as Timer).paused = not on
 
 
+# Bosses that run their own script on every machine (they have net_setup)
+func _is_local(b: Node) -> bool:
+	return b.has_method("net_setup")
+
+
+# (Client) the host's boss announced something
+func on_boss_event(m: Dictionary) -> void:
+	if net.is_host or _arena == null:
+		return
+	var b := _arena.get_node_or_null(NodePath(str(m.get("p", ""))))
+	if b and _is_local(b):
+		b.net_event(m)
+
+
+# (Host) a boss tells the others something
+func send_boss_event(b: Node, data: Dictionary) -> void:
+	if _arena == null or not net.is_host:
+		return
+	data["t"] = "bfly"
+	data["p"] = str(_arena.get_path_to(b))
+	net.send(data)
+
+
+# Any player's boss to everyone else's
+func send_boss_message(b: Node, data: Dictionary) -> void:
+	if _arena == null:
+		return
+	data["t"] = "bmsg"
+	data["p"] = str(_arena.get_path_to(b))
+	net.send(data)
+
+
+func on_boss_message(m: Dictionary) -> void:
+	if _arena == null:
+		return
+	var b := _arena.get_node_or_null(NodePath(str(m.get("p", ""))))
+	if b and _is_local(b):
+		b.net_message(m)
+
+
 # Attacks: what counts, and keeping track
 func _is_attack(n: Node) -> bool:
 	if not (n is Node2D) or n.scene_file_path == "" or n.has_meta("net_mirror"):
 		return false
+	if n.is_in_group("jarona_hitbox"):
+		return false   # every machine makes its own
 	if "health" in n and "max_health" in n:
 		return false   # a boss, not an attack
 	for g in ATTACK_GROUPS:
@@ -178,7 +223,9 @@ func _check_added(n: Node) -> void:
 		return
 	if "health" in n and "max_health" in n and _arena.is_ancestor_of(n):
 		# A boss arriving mid-fight
-		if not net.is_host:
+		if _is_local(n):
+			n.net_setup(self)
+		elif not net.is_host:
 			_set_brain(n, false)
 		return
 	if not _is_attack(n):
@@ -202,11 +249,11 @@ func _send_snapshot() -> void:
 		if not is_instance_valid(b):
 			continue
 		var anims: Array = []
-		for ap in b.find_children("*", "AnimationPlayer", true, false):
+		for ap in ([] if _is_local(b) else b.find_children("*", "AnimationPlayer", true, false)):
 			var a := ap as AnimationPlayer
 			anims.append([str(b.get_path_to(a)), str(a.current_animation), snappedf(a.current_animation_position, 0.01), a.is_playing()])
 		var sprites: Array = []
-		for s in b.find_children("*", "", true, false):
+		for s in ([] if _is_local(b) else b.find_children("*", "", true, false)):
 			if s is Sprite2D or s is AnimatedSprite2D:
 				var ci := s as Node2D
 				sprites.append([str(b.get_path_to(ci)), int(ci.frame), ci.flip_h, ci.flip_v, ci.visible,
@@ -218,7 +265,10 @@ func _send_snapshot() -> void:
 				"on": b.process_mode != Node.PROCESS_MODE_DISABLED,
 				"x": snappedf(n2.global_position.x, 0.1), "y": snappedf(n2.global_position.y, 0.1),
 				"r": snappedf(n2.global_rotation, 0.01), "v": n2.visible, "a": anims, "s": sprites,
-				"ph": int(b.get("phase")) if "phase" in b else 1})
+				"ph": int(b.get("phase")) if "phase" in b else 1,
+				"go": bool(b.net_fight_started()) if _is_local(b) else false,
+				"mid": bool(b.net_in_middle()) if _is_local(b) else false,
+				"st": b.net_state() if _is_local(b) else {}})
 	var atk: Array = []
 	for id in _attacks.keys():
 		var n = _attacks[id]
@@ -320,7 +370,27 @@ func _apply_snapshot(m: Dictionary) -> void:
 		# The fight has started on the host's game
 		if bool(bd.get("on", true)) and b.process_mode == Node.PROCESS_MODE_DISABLED:
 			b.process_mode = Node.PROCESS_MODE_INHERIT
-			_set_brain(b, false)
+			if not _is_local(b):
+				_set_brain(b, false)
+		if _is_local(b):
+			# It runs itself here: only take the host's health, start and middle point
+			st["local"] = true
+			_check_our_hits(path, b, st)
+			if st.dead:
+				continue
+			if bool(bd.get("go", false)):
+				b.begin_fight()   # only the first call counts
+			b.set("phase", int(bd.get("ph", 0)))
+			var h := int(bd.h)
+			if now - float(st.hit_at) > HIT_GRACE or h < int(b.health):
+				st.health = float(h)
+				if h != int(b.health):
+					b.net_set_health(h)
+			if bool(bd.get("mid", false)):
+				b.net_start_middle()
+			else:
+				b.net_apply_state(bd.get("st", {}))
+			continue
 		if not st.has("brain_off"):
 			st["brain_off"] = true
 			_set_brain(b, false)
@@ -505,6 +575,11 @@ func _client_frame(delta: float) -> void:
 			net.send({"t": "bhit", "p": str(_arena.get_path_to(c)), "c": true})
 	for path in _boss_state:
 		var st: Dictionary = _boss_state[path]
+		if st.has("local"):
+			var own := _arena.get_node_or_null(NodePath(path))
+			if own and not st.dead:
+				_check_our_hits(path, own, st)
+			continue   # never moved from here
 		if st.dead or not st.has("target"):
 			continue
 		var b := _arena.get_node_or_null(NodePath(path)) as Node2D

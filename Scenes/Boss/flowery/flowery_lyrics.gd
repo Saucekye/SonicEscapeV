@@ -3,6 +3,7 @@ extends Node2D
 
 # Works with AudioStreamPlayer or AudioStreamPlayer2D
 @export var music: Node
+@export var music_bus: StringName = &"Music"
 @export var label: RichTextLabel
 @export var guide: ColorRect # optional editor-only guide, hidden when the game runs
 @export var sung_color: Color = Color.YELLOW
@@ -96,6 +97,9 @@ var _last_sung_line := -1
 
 
 func _ready() -> void:
+	if music:
+		music.set("bus", music_bus) # works with AudioStreamPlayer and AudioStreamPlayer2D
+
 	# Build the full note list
 	for t in _note_time_a:
 		_note_time.append(float(t))

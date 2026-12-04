@@ -87,6 +87,9 @@ enum State { INACTIVE, INTRO, IDLE, ATTACKING, TRANSITION, DYING }
 
 
 # =====================================================================
+@export_subgroup("Audio Buses")
+@export var sfx_bus: StringName = &"SFX"
+
 @export_group("Phase 1")
 # =====================================================================
 @export_subgroup("Attack: Jarona (homing lunge)")
@@ -590,6 +593,30 @@ var _last_attack: StringName = &""
 var _fight_requested: bool = false
 var _home_position: Vector2
 
+# Online
+var _sync: Node = null # boss_sync, only set in online games
+var _rng := RandomNumberGenerator.new() # attack randomness, seeded by the host online
+var _target_id: int = 0 # the player he is going after (chosen by the host)
+var _lunge_id: int = 0
+var _net_anim: StringName = &""
+var _net_anim_count: int = 0
+var _net_seen_anim: int = -1
+var _net_pos: Vector2 = Vector2.ZERO
+var _net_has_pos: bool = false
+var _net_lunge_attack: bool = false # (client) copying one of the host's lunge attacks
+var _net_saw_attack: bool = false
+var _out: bool = false # we died: no heart, just watching
+var _done_here: bool = false # our heart attacks are over
+var _done_players: Dictionary = {}
+var _send_left: float = 0.0
+var _ghost_send_left: float = 0.0
+var _ghosts: Dictionary = {} # player id -> {"node", "pos", "age"}
+var _finale_begun: bool = false
+var _performer: int = 0
+var _performer_pos: Vector2 = Vector2.ZERO # fraction of the screen
+var _finale_sends: int = 0
+var _press: float = -1.0
+
 # Halfway transition
 var _transition_started: bool = false
 var _voices_done: bool = false
@@ -1014,11 +1041,14 @@ class HeartLilypad extends Node2D:
 
 # ---------------- LIFECYCLE ----------------
 func _ready() -> void:
+	_rng.randomize()
 	if scale_health_with_level:
 		max_health = min(75, max(15, Test.level * 2))
 	max_health = Test.boss_health(max_health)
 	health = max_health
 	timer.one_shot = true
+	for s in hit_sfx:
+		s.bus = sfx_bus
 	# Guarded so it also works when the scene already has these connected in the editor
 	if not timer.timeout.is_connected(_on_timer_timeout):
 		timer.timeout.connect(_on_timer_timeout)
@@ -1078,10 +1108,371 @@ func _start_fight() -> void:
 
 func _process(delta: float) -> void:
 	_resync_player()
+	_online_process(delta)
 	_update_trail(delta)
 	_hold_players()
 	_update_clash_shake(delta)
 	_update_speed_lines(delta)
+
+
+# ---------------- ONLINE ----------------
+# Every machine runs this script. The host picks the attack, its seed, his health and the middle point.
+func net_setup(sync: Node) -> void:
+	_sync = sync
+
+
+func _online() -> bool:
+	return _sync != null and _sync.net.online
+
+
+func _is_client() -> bool:
+	return _online() and not _sync.net.is_host
+
+
+# The player characters this machine is responsible for
+func _my_players() -> Array:
+	if not _online():
+		return BossTargets.everyone(get_tree())
+	if _sync.net.spectating:
+		return []
+	var me = _sync.net._local_player()
+	return [me] if me else []
+
+
+func net_fight_started() -> bool:
+	return _fight_requested
+
+
+func net_in_middle() -> bool:
+	return _transition_started
+
+
+# (Client) the host started an attack
+func net_event(m: Dictionary) -> void:
+	if m.has("hx"):
+		_net_hitboxes(m)
+		return
+	var attack := StringName(str(m.get("n", "")))
+	if _transition_started or state == State.INACTIVE or state == State.DYING:
+		return
+	if not String(attack).begins_with("attack_") or not has_method(attack):
+		return
+	# Drop whatever we were still doing and follow the host
+	timer.stop()
+	if _active_tween and _active_tween.is_valid():
+		_active_tween.kill()
+	_end_lunge()
+	attack_box.set_deferred("monitoring", false)
+	_rng.seed = int(m.get("s", 0))
+	_last_attack = attack
+	_net_lunge_attack = attack == &"attack_Jarona" or attack == &"attack_Jarona2"
+	_net_saw_attack = false
+	if _net_lunge_attack:
+		_begin_attack() # movement, animation and hurt box come from the host
+	else:
+		call(attack)
+
+
+# (Client) the host's health
+func net_set_health(value: int) -> void:
+	health = value
+	_emit_health()
+	if health <= 0 and state != State.DYING:
+		_die()
+
+
+# (Client) the host reached the middle point
+func net_start_middle() -> void:
+	if _transition_started or state == State.INACTIVE or state == State.DYING:
+		return
+	health = _transition_hp()
+	_emit_health()
+	_start_transition()
+
+
+func _run_attack(attack: StringName) -> void:
+	_last_attack = attack
+	if _online():
+		var attack_seed := randi()
+		_rng.seed = attack_seed
+		_sync.send_boss_event(self, {"n": String(attack), "s": attack_seed})
+	call(attack)
+
+
+# ---------------- ONLINE: TARGET AND POSITION ----------------
+func _is_down(id: int) -> bool:
+	return _sync.net._down.has(id) or _sync.net._exe_caught.has(id)
+
+
+# A player's character on this screen (ours, or their puppet)
+func _player_node(id: int) -> Node2D:
+	if id == _sync.net.my_id:
+		return _sync.net._local_player()
+	var p = _sync.net._puppets.get(id)
+	if p and is_instance_valid(p.node):
+		return p.node
+	return null
+
+
+# (Host) go after whoever alive is closest right now
+func _choose_target() -> void:
+	if not _online() or _is_client():
+		return
+	var best := INF
+	for key in _sync.net.peers:
+		var id := int(key)
+		var node := _player_node(id)
+		if _is_down(id) or node == null:
+			continue
+		var d := sprite.global_position.distance_squared_to(node.global_position)
+		if d < best:
+			best = d
+			_target_id = id
+
+
+# Where attacks aim (the same player on every screen)
+func _aim_node() -> Node2D:
+	if _online():
+		var node := _player_node(_target_id)
+		if node:
+			return node
+	return active_player
+
+
+func _aim_node_or_local() -> Node2D:
+	var node := _player_node(_target_id)
+	return node if node else _sync.net._local_player()
+
+
+func net_state() -> Dictionary:
+	return {"x": sprite.global_position.x, "y": sprite.global_position.y, "an": String(_net_anim),
+		"n": _net_anim_count, "l": _lunging, "k": _lunge_id, "at": state == State.ATTACKING, "tg": _target_id}
+
+
+# (Client) show him exactly where the host has him
+func net_apply_state(d: Dictionary) -> void:
+	if d.is_empty() or state == State.INACTIVE or state == State.DYING or _transition_started:
+		return
+	_net_pos = Vector2(float(d.x), float(d.y))
+	_net_has_pos = true
+	_target_id = int(d.tg)
+	if int(d.n) != _net_seen_anim:
+		_net_seen_anim = int(d.n)
+		if anim.has_animation(StringName(str(d.an))):
+			anim.play(StringName(str(d.an)))
+	if not _net_lunge_attack:
+		return
+	if int(d.k) != _lunge_id:
+		_lunge_id = int(d.k)
+		_lunge_hit_player = false
+		_play_voice(jarona_voice_lines)
+	attack_box.set_deferred("monitoring", bool(d.l))
+	if bool(d.at):
+		_net_saw_attack = true
+	elif _net_saw_attack:
+		_net_lunge_attack = false
+		_enter_idle()
+
+
+# (Client) Jarona 2's hitboxes, from where the host threw them
+func _net_hitboxes(m: Dictionary) -> void:
+	if _transition_started or state == State.INACTIVE or state == State.DYING:
+		return
+	sprite.global_position = Vector2(float(m.hx), float(m.hy))
+	_lunge_dir = Vector2(float(m.dx), float(m.dy))
+	_target_id = int(m.tg)
+	_rng.seed = int(m.s)
+	_summon_hitboxes()
+
+
+func _net_lunge_hit() -> void:
+	if _is_client():
+		_sync.send_boss_message(self, {"k": "hit", "l": _lunge_id})
+
+
+# ---------------- ONLINE: HEARTS AND ENDING ----------------
+func net_message(m: Dictionary) -> void:
+	if not _online():
+		return
+	var from := int(m.get("from", 0))
+	match str(m.get("k", "")):
+		"hit": # (host) a client was hit by the lunge
+			if not _is_client() and int(m.l) == _lunge_id and _lunging:
+				_lunge_hit_player = true
+				_end_lunge()
+		"heart":
+			_update_ghost(from, m)
+		"done":
+			_done_players[from] = true
+		"finale":
+			_begin_net_finale(int(m.who), Vector2(float(m.x), float(m.y)))
+		"press":
+			if from == _performer:
+				_press = float(m.c)
+
+
+# Another player's heart: faded, in their colour, can't touch anything
+func _update_ghost(id: int, m: Dictionary) -> void:
+	if _finale_begun or _heart_layer == null or not is_instance_valid(_heart_layer):
+		return
+	var pos := Vector2(float(m.x), float(m.y)) * _screen_rect().size
+	if not _ghosts.has(id) or not is_instance_valid(_ghosts[id].node):
+		var node := _make_heart()
+		var tint: Color = _sync.net.TAG_COLORS[clampi(id - 1, 0, _sync.net.TAG_COLORS.size() - 1)]
+		tint.a = 0.45
+		node.modulate = tint
+		node.position = pos
+		_heart_layer.add_child(node)
+		_ghosts[id] = {"node": node, "pos": pos, "age": 0.0}
+	_ghosts[id].pos = pos
+	_ghosts[id].age = 0.0
+
+
+func _clear_ghosts() -> void:
+	for id in _ghosts:
+		if is_instance_valid(_ghosts[id].node):
+			_ghosts[id].node.queue_free()
+	_ghosts.clear()
+
+
+# True when the heart attacks must stop here
+func _attacks_over() -> bool:
+	return not is_inside_tree() or _heart == null or not is_instance_valid(_heart) or _out
+
+
+# We died: take our heart and our attacks off the screen
+func _drop_heart() -> void:
+	_out = true
+	_finale_started = true # nothing can hurt it now
+	_charging = false
+	_hopping = false
+	_stop_charge_sound()
+	_dismiss_dash_hint()
+	for c in _heart_layer.get_children():
+		if c != _heart and c != _dash_hint:
+			c.queue_free()
+	_lilypads.clear()
+	_ghosts.clear()
+	_hop_shadow = null
+
+
+func _online_process(delta: float) -> void:
+	if not _online():
+		return
+	if _is_client() and _net_has_pos and not _transition_started and state != State.DYING:
+		sprite.global_position = sprite.global_position.lerp(_net_pos, minf(delta * 20.0, 1.0))
+	if _heart == null or not is_instance_valid(_heart) or _finale_begun:
+		_resend_finale(delta)
+		return
+
+	if _sync.net.spectating and not _out:
+		_drop_heart()
+	if _out:
+		_heart_active = false
+		_heart.visible = false
+
+	# Our heart, for the others
+	_ghost_send_left -= delta
+	if _heart_active and _ghost_send_left <= 0.0:
+		_ghost_send_left = 0.05
+		var at := _heart.position / _screen_rect().size
+		_sync.send_boss_message(self, {"k": "heart", "x": at.x, "y": at.y})
+
+	for id in _ghosts.keys():
+		var g: Dictionary = _ghosts[id]
+		if not is_instance_valid(g.node):
+			_ghosts.erase(id)
+			continue
+		g.age += delta
+		g.node.position = g.node.position.lerp(g.pos, minf(delta * 18.0, 1.0))
+		g.node.visible = g.age < 0.5 and not _is_down(id)
+
+	# Say we're done (repeated, in case a message is lost)
+	_send_left -= delta
+	if _done_here and not _out and _send_left <= 0.0:
+		_send_left = 0.5
+		_done_players[_sync.net.my_id] = true
+		_sync.send_boss_message(self, {"k": "done"})
+
+	if not _is_client():
+		_check_everyone_done()
+
+
+# (Host) once every living player is done: pick who performs the ending
+func _check_everyone_done() -> void:
+	var living: Array = []
+	for key in _sync.net.peers:
+		var id := int(key)
+		if _is_down(id):
+			continue
+		if not _done_players.has(id):
+			return
+		living.append(id)
+	if living.is_empty():
+		return
+	var who: int = _sync.net.my_id if living.has(_sync.net.my_id) else living.max()
+	var pos := _heart.position / _screen_rect().size
+	if who != _sync.net.my_id:
+		pos = Vector2(0.3, 0.5)
+		if _ghosts.has(who):
+			pos = _ghosts[who].pos / _screen_rect().size
+	_finale_sends = 20
+	_begin_net_finale(who, pos)
+
+
+func _resend_finale(delta: float) -> void:
+	if _is_client() or _finale_sends <= 0:
+		return
+	_send_left -= delta
+	if _send_left <= 0.0:
+		_send_left = 0.5
+		_finale_sends -= 1
+		_sync.send_boss_message(self, {"k": "finale", "who": _performer, "x": _performer_pos.x, "y": _performer_pos.y})
+
+
+func _begin_net_finale(who: int, pos: Vector2) -> void:
+	if _finale_begun or _heart == null or not is_instance_valid(_heart):
+		return
+	_finale_begun = true
+	_performer = who
+	_performer_pos = pos
+	_clear_ghosts()
+	_clear_lilypads()
+	# The ending shows the performer's heart, in the same place for everyone
+	_heart_active = false
+	_finale_started = true
+	_hopping = false
+	_charging = false
+	_stop_charge_sound()
+	if _hop_shadow != null and is_instance_valid(_hop_shadow):
+		_hop_shadow.visible = false
+	_heart.position = pos * _screen_rect().size
+	_heart.scale = Vector2(absf(heart_scale.x), absf(heart_scale.y))
+	_heart.rotation = 0.0
+	_heart.modulate.a = 1.0
+	_heart.visible = true
+	_run_finale()
+
+
+func _is_performer() -> bool:
+	return not _online() or _performer == _sync.net.my_id
+
+
+# Whose character appears in the ending
+func _finale_player() -> Node:
+	if _online():
+		var node := _player_node(_performer)
+		if node:
+			return node
+	var p: Node = get_tree().get_first_node_in_group("active_player")
+	return p if p != null else active_player
+
+
+func _attacks_finished() -> void:
+	if not _online():
+		await _run_finale()
+	elif not _out:
+		_done_here = true
 
 
 # ---------------- TRAIL ----------------
@@ -1138,13 +1529,19 @@ func _push_player_left(delta: float) -> void:
 		return
 	var push_speed := chase_push_speed * (1.0 + phase * chase_phase_bonus)
 	# move_and_collide respects walls, so the player can be pinned against the edge
-	for p in BossTargets.ours(get_tree()):   # the chase pushes everyone, not just its target
+	# Online each machine pushes only its own player
+	for p in (_my_players() if _online() else BossTargets.ours(get_tree())):
 		if p is CharacterBody2D:
 			p.move_and_collide(Vector2.LEFT * push_speed * delta)
 
 
 # ---------------- PLAYER TRACKING ----------------
 func _resync_player() -> void:
+	if _online():
+		# Host: the chosen target. Clients: our own player (for the hurt checks)
+		var node: Node2D = _sync.net._local_player() if _is_client() else _aim_node_or_local()
+		active_player = node as CharacterBody2D
+		return
 	# With more than one player it takes turns going after each
 	var p := BossTargets.pick(self)
 	if p:
@@ -1192,10 +1589,11 @@ func _on_timer_timeout() -> void:
 
 
 func _pick_next_attack() -> void:
+	if _is_client():
+		return # the host chooses
 	timer.stop()
 	if debug_force_attack != "None" and has_method(debug_force_attack):
-		_last_attack = StringName(debug_force_attack)
-		call(_last_attack)
+		_run_attack(StringName(debug_force_attack))
 		return
 	var pool: Array = attack_pools[min(phase, attack_pools.size() - 1)].duplicate()
 	if pool.is_empty():
@@ -1204,8 +1602,7 @@ func _pick_next_attack() -> void:
 		return
 	if pool.size() > 1:
 		pool.erase(_last_attack)
-	_last_attack = pool.pick_random()
-	call(_last_attack)
+	_run_attack(pool.pick_random())
 
 
 # ---------------- ATTACK HELPERS ----------------
@@ -1228,6 +1625,8 @@ func _end_attack(token: int) -> void:
 
 # Plays an animation only if it exists, so a typo gives a warning instead of an error.
 func _play_anim(anim_name: StringName) -> void:
+	_net_anim = anim_name
+	_net_anim_count += 1
 	if anim.has_animation(anim_name):
 		anim.play(anim_name)
 	else:
@@ -1240,6 +1639,8 @@ func _play_and_wait(anim_name: StringName) -> void:
 	if not anim.has_animation(anim_name):
 		push_warning("Flowery: missing animation '%s'" % anim_name)
 		return
+	_net_anim = anim_name
+	_net_anim_count += 1
 	anim.play(anim_name)
 	await get_tree().create_timer(anim.current_animation_length).timeout
 
@@ -1272,6 +1673,7 @@ func attack_Jarona() -> void:
 	var telegraphAttack := 0.5
 
 	for i in jarona1Count:
+		_choose_target()
 		_resync_player()
 		if active_player == null:
 			break
@@ -1280,6 +1682,7 @@ func attack_Jarona() -> void:
 		await get_tree().create_timer(telegraphAttack).timeout
 		if _stale(t): return
 
+		_choose_target()
 		_resync_player()
 		if active_player == null:
 			break
@@ -1290,6 +1693,7 @@ func attack_Jarona() -> void:
 		_lunge_hit_player = false
 		_deflected = false
 		_lunging = true
+		_lunge_id += 1
 		attack_box.set_deferred("monitoring", true)
 
 		_play_voice(jarona_voice_lines) # random clip on every lunge
@@ -1330,6 +1734,7 @@ func attack_Jarona2() -> void:
 	var telegraphAttack := 0.5
 
 	for i in jarona1Count:
+		_choose_target()
 		_resync_player()
 		if active_player == null:
 			break
@@ -1338,6 +1743,7 @@ func attack_Jarona2() -> void:
 		await get_tree().create_timer(telegraphAttack).timeout
 		if _stale(t): return
 
+		_choose_target()
 		_resync_player()
 		if active_player == null:
 			break
@@ -1348,6 +1754,7 @@ func attack_Jarona2() -> void:
 		_lunge_hit_player = false
 		_deflected = false
 		_lunging = true
+		_lunge_id += 1
 		attack_box.set_deferred("monitoring", true)
 
 		_play_voice(jarona_voice_lines)
@@ -1436,8 +1843,8 @@ func _spawn_wall(dir: Vector2) -> void:
 	var ceiling_y := _ceiling_y()
 
 	# Middle block: random size and height, kept between the ground and ceiling blocks
-	var mid_size := randf_range(minf(jarona3MiddleSizeMin, jarona3MiddleSizeMax), maxf(jarona3MiddleSizeMin, jarona3MiddleSizeMax))
-	var mid_height := randf_range(minf(jarona3MiddleHeightMin, jarona3MiddleHeightMax), maxf(jarona3MiddleHeightMin, jarona3MiddleHeightMax))
+	var mid_size := _rng.randf_range(minf(jarona3MiddleSizeMin, jarona3MiddleSizeMax), maxf(jarona3MiddleSizeMin, jarona3MiddleSizeMax))
+	var mid_height := _rng.randf_range(minf(jarona3MiddleHeightMin, jarona3MiddleHeightMax), maxf(jarona3MiddleHeightMin, jarona3MiddleHeightMax))
 	# The middle block has to fit between the ceiling and the ground
 	mid_size = minf(mid_size, maxf(ground_y - ceiling_y, 0.0))
 	var mid_y := clampf(ground_y - mid_height, ceiling_y + mid_size * 0.5, ground_y - mid_size * 0.5)
@@ -1691,6 +2098,7 @@ func _on_attack_box_area_entered(area: Area2D) -> void:
 	if area.is_in_group("Player"):
 		_lunge_hit_player = true
 		_hurt_player(area)
+		_net_lunge_hit()
 		_end_lunge()
 
 
@@ -1699,6 +2107,7 @@ func _on_attack_box_body_entered(body: Node2D) -> void:
 		return
 	_lunge_hit_player = true
 	_hurt_player(body)
+	_net_lunge_hit()
 	_end_lunge()
 
 
@@ -1709,6 +2118,12 @@ func _summon_hitboxes() -> void:
 	var back := -forward
 	var side := forward.orthogonal()
 
+	if _online() and not _is_client():
+		var hitbox_seed := randi()
+		_rng.seed = hitbox_seed
+		_sync.send_boss_event(self, {"hx": sprite.global_position.x, "hy": sprite.global_position.y,
+			"dx": _lunge_dir.x, "dy": _lunge_dir.y, "tg": _target_id, "s": hitbox_seed})
+
 	for s in [-1.0, 1.0]:
 		var offset: Vector2 = side * s * jarona2HitboxSpread
 		var hb := _make_hitbox()
@@ -1717,7 +2132,7 @@ func _summon_hitboxes() -> void:
 		_play_hitbox_anim(hb, jarona2HitboxAnim)
 
 		# One hitbox ends up above the player's altitude, the other below
-		var lock_offset: float = s * randf_range(jarona2LockOffsetMin, jarona2LockOffsetMax)
+		var lock_offset: float = s * _rng.randf_range(jarona2LockOffsetMin, jarona2LockOffsetMax)
 		var back_x: float = (_home() + back * jarona2BackDistance + offset).x
 
 		# Single tween: drift back AND settle on the player's altitude at the same time.
@@ -1734,8 +2149,8 @@ func _drift_back(t: float, hb: Area2D, start: Vector2, back_x: float, lock_offse
 		return
 	var e := sin(t * PI * 0.5) # sine ease-out
 	var target_y := start.y
-	if active_player and is_instance_valid(active_player):
-		target_y = active_player.global_position.y + lock_offset
+	if active_player and is_instance_valid(_aim_node()):
+		target_y = _aim_node().global_position.y + lock_offset
 	hb.global_position = Vector2(
 		lerpf(start.x, back_x, e),
 		lerpf(start.y, target_y, e)
@@ -1750,8 +2165,8 @@ func _send_hitbox_forward(hb: Area2D) -> void:
 	hb.set_deferred("monitoring", true) # only dangerous once launched
 
 	var dir := Vector2.LEFT
-	if active_player and is_instance_valid(active_player):
-		if active_player.global_position.x > hb.global_position.x:
+	if active_player and is_instance_valid(_aim_node()):
+		if _aim_node().global_position.x > hb.global_position.x:
 			dir = Vector2.RIGHT
 
 	if jarona2FlipToDirection:
@@ -1911,7 +2326,8 @@ func take_damage(amount: int = 1) -> void:
 		return
 
 	if use_transition and health <= min_health:
-		_start_transition()
+		if not _is_client():
+			_start_transition() # clients wait for the host
 		return
 
 	if _lunging:
@@ -1964,6 +2380,8 @@ func _on_phase_started(_new_phase: int) -> void:
 # NOTE: _update_phase() is NOT called here, so phase 2 hasn't started yet. When you add the
 # next part, call _update_phase() once the transition is over.
 func _start_transition() -> void:
+	if _transition_started:
+		return
 	_transition_started = true
 	state = State.TRANSITION
 	_attack_token += 1 # cancels whatever attack was running
@@ -2091,7 +2509,7 @@ func _surge_grab() -> void:
 	if not surge_enabled:
 		return
 	var players: Array = []
-	for p in BossTargets.everyone(get_tree()):
+	for p in _my_players():
 		if p is Node2D and is_instance_valid(p):
 			players.append(p)
 	if players.is_empty():
@@ -2486,6 +2904,7 @@ func _start_charge_sound() -> void:
 	_charge_sfx = AudioStreamPlayer.new()
 	_charge_sfx.stream = heart_charge_sound
 	_charge_sfx.volume_db = -12.0
+	_charge_sfx.bus = sfx_bus
 	add_child(_charge_sfx)
 	_charge_sfx.finished.connect(_charge_sfx.play) # loops even if the stream isn't set to loop
 	_charge_sfx.play()
@@ -2504,6 +2923,7 @@ func _play_heart_sfx(stream: AudioStream, pitch: float = 1.0) -> void:
 	var p := AudioStreamPlayer.new()
 	p.stream = stream
 	p.pitch_scale = maxf(pitch, 0.01)
+	p.bus = sfx_bus
 	add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
@@ -2738,7 +3158,7 @@ func _pushback_heart(never_forward: bool = false) -> void:
 	tw.tween_property(_heart, "position:x", target_x, lilypad_pushback_time) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await tw.finished
-	if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+	if _attacks_over():
 		return
 	_heart_forced = false
 	_heart_locked = false
@@ -2748,7 +3168,7 @@ func _run_lilypad_attack() -> void:
 	# 1) push the heart back to the left (controls off meanwhile) and clear the intro pads
 	_clear_lilypads()
 	await _pushback_heart()
-	if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+	if _attacks_over():
 		return
 
 	# 2) the pattern, repeated
@@ -2766,18 +3186,18 @@ func _run_lilypad_attack() -> void:
 			# pad + cacti combo is the same distance from the next whatever the jumps do to the scroll.
 			while is_instance_valid(prev_pad) and prev_pad.position.x + spacing > spawn_x:
 				await get_tree().process_frame
-				if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+				if _attacks_over():
 					return
 			if is_instance_valid(prev_pad):
 				x = prev_pad.position.x + spacing
-		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+		if _attacks_over():
 			return
 		prev_pad = _spawn_lilypad_pattern(spacing, x)
 
 	# 3) once the last combo has gone by, the next attack
 	while is_instance_valid(prev_pad):
 		await get_tree().process_frame
-		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+		if _attacks_over():
 			return
 	_attack_pad_spacing = 0.0
 	await _run_bomb_attack()
@@ -2858,7 +3278,7 @@ func _run_bomb_attack() -> void:
 	await _run_word_attack()
 	await _run_ricochet_attack()
 	await _run_rising_attack()
-	await _run_finale()
+	await _attacks_finished()
 	# (nothing follows yet: the fight stops here. Add the next part here.)
 
 
@@ -2873,7 +3293,7 @@ func _bomb_flowers_sequence() -> void:
 	var last_y := -1.0
 	var count := maxi(bomb_flower_count, 0)
 	for i in count:
-		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+		if _attacks_over():
 			return
 		var y := _bomb_random_y()
 		for attempt in 8: # not at the same height as the last flower
@@ -2894,7 +3314,7 @@ func _bomb_flowers_sequence() -> void:
 	# Done once the last flower has exploded
 	while _bomb_flowers_alive > 0:
 		await get_tree().process_frame
-		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+		if _attacks_over():
 			return
 
 
@@ -3035,7 +3455,7 @@ func _ray_to_screen_edge(from: Vector2, dir: Vector2, rect: Rect2) -> Vector2:
 func _run_word_attack() -> void:
 	if not word_attack_enabled or word_list.is_empty():
 		return
-	if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+	if _attacks_over():
 		return
 	await get_tree().create_timer(word_start_delay).timeout
 	var widest := _word_lane_width()
@@ -3047,18 +3467,18 @@ func _run_word_attack() -> void:
 			# Same idea as the lilypads: each column is placed exactly "spacing" after the one before
 			while is_instance_valid(prev) and prev.get_x() + word_wall_spacing > spawn_x:
 				await get_tree().process_frame
-				if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+				if _attacks_over():
 					return
 			if is_instance_valid(prev):
 				x = prev.get_x() + word_wall_spacing
-		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+		if _attacks_over():
 			return
 		prev = _spawn_word_wall(i, x, widest)
 
 	# The attack is over once the last column has gone by
 	while is_instance_valid(prev):
 		await get_tree().process_frame
-		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+		if _attacks_over():
 			return
 
 
@@ -3146,14 +3566,14 @@ func _spawn_word_wall(index: int, x: float, lane_width: float) -> HeartWordWall:
 func _run_ricochet_attack() -> void:
 	if not ricochet_enabled:
 		return
-	if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+	if _attacks_over():
 		return
 	await get_tree().create_timer(ricochet_start_delay).timeout
 	var interval := ricochet_first_interval
 	var speed := ricochet_start_speed
 	var count := maxi(ricochet_count, 0)
 	for i in count:
-		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+		if _attacks_over():
 			return
 		_spawn_ricochet(speed)
 		if i < count - 1:
@@ -3165,7 +3585,7 @@ func _run_ricochet_attack() -> void:
 	# The attack is over once every shot has left the screen
 	while not get_tree().get_nodes_in_group("heart_ricochet").is_empty():
 		await get_tree().process_frame
-		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+		if _attacks_over():
 			return
 
 
@@ -3203,7 +3623,7 @@ func _deflect_ricochet(h: Node) -> void:
 func _run_rising_attack() -> void:
 	if not rise_enabled:
 		return
-	if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+	if _attacks_over():
 		return
 	await get_tree().create_timer(rise_start_delay).timeout
 	var prev: HeartRiseRow = null
@@ -3214,18 +3634,18 @@ func _run_rising_attack() -> void:
 			# Same idea as the word walls: each row is placed exactly "spacing" after the one before
 			while is_instance_valid(prev) and prev.position.y + rise_row_spacing > spawn_y:
 				await get_tree().process_frame
-				if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+				if _attacks_over():
 					return
 			if is_instance_valid(prev):
 				y = prev.position.y + rise_row_spacing
-		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+		if _attacks_over():
 			return
 		prev = _spawn_rise_row(i, y)
 
 	# The attack is over once the last row has gone by
 	while is_instance_valid(prev):
 		await get_tree().process_frame
-		if not is_inside_tree() or _heart == null or not is_instance_valid(_heart):
+		if _attacks_over():
 			return
 
 
@@ -3520,9 +3940,7 @@ func _make_spindash_visual() -> Node2D:
 		af.play(finale_spindash_anim)
 		return af
 
-	var player: Node = get_tree().get_first_node_in_group("active_player")
-	if player == null:
-		player = active_player
+	var player: Node = _finale_player()
 	if player == null:
 		return null
 
@@ -3624,9 +4042,7 @@ func _finale_hit(boss: Sprite2D, clasher: Node2D) -> void:
 func _add_finale_boost(clasher: Node2D) -> void:
 	if clasher == _heart:
 		return # no ball was found, nothing sensible to attach it to
-	var player: Node = get_tree().get_first_node_in_group("active_player")
-	if player == null:
-		player = active_player
+	var player: Node = _finale_player()
 	if player == null:
 		return
 	var src := player.get_node_or_null("Boost") as AnimatedSprite2D
@@ -3640,7 +4056,8 @@ func _add_finale_boost(clasher: Node2D) -> void:
 	fx.scale = src.scale
 	fx.texture_filter = src.texture_filter
 	fx.flip_h = false
-	var mat := _make_recolor_material(_player_heart_color())
+	var tint = player.get("music_color")
+	var mat := _make_recolor_material(tint if tint is Color else Color.WHITE)
 	mat.set_shader_parameter("amount", 0.8) # keeps a little of the art's own shading
 	fx.material = mat
 	clasher.add_child(fx)
@@ -3796,7 +4213,7 @@ func _finale_timing_meter(center: Vector2) -> float:
 
 	# "Press Z", same look as the hint at the start of the transition
 	var prompt := Label.new()
-	prompt.text = finale_prompt_text
+	prompt.text = finale_prompt_text if _is_performer() else ""
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3825,9 +4242,22 @@ func _finale_timing_meter(center: Vector2) -> float:
 		elapsed += get_process_delta_time()
 		var t := minf(elapsed / total, 1.0)
 		marker.position.x = lerpf(x_left, x_right, t) - mw * 0.5
-		if Input.is_action_just_pressed(heart_action_charge):
-			closeness = 1.0 - absf(2.0 * t - 1.0)
+		if _is_performer():
+			if Input.is_action_just_pressed(heart_action_charge):
+				closeness = 1.0 - absf(2.0 * t - 1.0)
+				break
+		elif _press >= 0.0:
 			break
+
+	if _online():
+		if _is_performer():
+			_sync.send_boss_message(self, {"k": "press", "c": closeness})
+		else:
+			var waited := 0.0
+			while _press < 0.0 and waited < 3.0 and is_inside_tree():
+				await get_tree().process_frame
+				waited += get_process_delta_time()
+			closeness = maxf(_press, 0.0)
 
 	# The marker stops and flashes; the meter fades away by itself after a moment (the hit doesn't wait for it)
 	_play_heart_sfx(finale_press_sound)
@@ -4026,7 +4456,7 @@ func hurt_heart() -> void:
 	if _dashing and heart_dash_invulnerable:
 		return
 	_heart_iframes = heart_iframes_time
-	for p in BossTargets.everyone(get_tree()):
+	for p in _my_players():
 		if not _hurt_player(p):
 			push_warning("Flowery: hurt_heart() could not hurt %s (no hurt() method on it or its parents)" % p)
 	_let_hurt_sound_through()
@@ -4050,7 +4480,7 @@ func _spawn_heart_afterimage() -> void:
 # The players are NOT disabled (a disabled player can't take damage properly: its hurt() logic needs to run).
 # They keep processing, but can't be steered (input off) and are held at their position every frame.
 func _freeze_players() -> void:
-	for p in BossTargets.everyone(get_tree()):
+	for p in _my_players():
 		if p is Node2D and is_instance_valid(p):
 			_pinned[p] = p.global_position
 			p.set_process_input(false)

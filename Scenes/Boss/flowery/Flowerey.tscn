@@ -921,7 +921,6 @@ word_wall_count = 10
 ricochet_texture = ExtResource("23_qixhl")
 ricochet_scale = Vector2(0.25, 0.25)
 ricochet_hit_size = Vector2(12, 12)
-ricochet_bounce_sound = ExtResource("13_5uxqj")
 ricochet_deflect_sound = ExtResource("20_8h5u5")
 ricochet_count = 4
 ricochet_max_speed = 800.0

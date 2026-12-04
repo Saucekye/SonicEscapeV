@@ -568,6 +568,10 @@ func _handle(m: Dictionary) -> void:
 			boss_sync.on_snapshot(m)
 		"bhit":
 			boss_sync.on_hit(m)
+		"bfly":
+			boss_sync.on_boss_event(m)
+		"bmsg":
+			boss_sync.on_boss_message(m)
 		"st":
 			_on_state(m)
 		"next":
