@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://c513rbj0rbvuo"
+path="res://.godot/imported/floweryDialogue.dialogue-8792ad9f9563fce7334d8a78e5b65e4b.tres"
+
+[deps]
+
+source_file="res://dialogue/flowery/floweryDialogue.dialogue"
+dest_files=["res://.godot/imported/floweryDialogue.dialogue-8792ad9f9563fce7334d8a78e5b65e4b.tres"]
+
+[params]
+
+defaults=true

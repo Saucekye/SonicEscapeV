@@ -2,21 +2,34 @@
 
 [ext_resource type="Script" uid="uid://dbtqsaf35m10b" path="res://Scripts/Level/chunk_boss.gd" id="1_kknbe"]
 [ext_resource type="PackedScene" uid="uid://cnlvwymtvcnxr" path="res://Scenes/Boss/Boss HP.tscn" id="2_p4bxd"]
+[ext_resource type="Resource" uid="uid://c513rbj0rbvuo" path="res://dialogue/flowery/floweryDialogue.dialogue" id="2_wlc76"]
 [ext_resource type="AudioStream" uid="uid://b17rw8pmc72ox" path="res://Sounds/BossSFX/NeoMetal/stormsfx.MP3" id="3_wua6y"]
+[ext_resource type="Texture2D" uid="uid://cefsq4s7kav4n" path="res://dialogue/flowery/talk_m_002.png" id="3_ytnb2"]
+[ext_resource type="Texture2D" uid="uid://w2bbrtcc5hn" path="res://dialogue/flowery/talk_m_004.png" id="4_1x5kb"]
 [ext_resource type="PackedScene" uid="uid://y0tuk0he8lw3" path="res://Scenes/Boss/flowery/Flowerey.tscn" id="4_2gt5l"]
 [ext_resource type="Script" uid="uid://brw8ea31tjd56" path="res://Scenes/LevelChunks/FlowerPlatformSpawner.gd" id="4_kknbe"]
 [ext_resource type="TileSet" uid="uid://mgepbxbl6ur7" path="res://Tileset/TestTilesBlue.tres" id="4_m2qmp"]
+[ext_resource type="Texture2D" uid="uid://da6v31ul2kdx4" path="res://dialogue/flowery/talk_m_007.png" id="5_2ns56"]
 [ext_resource type="PackedScene" uid="uid://c54emxyp5otrm" path="res://Scenes/ScrollingPlatforms/FlowePlatformA.tscn" id="5_p4bxd"]
 [ext_resource type="Script" uid="uid://bg42bc20ofxy0" path="res://Scripts/UI/map.gd" id="5_xjt8x"]
+[ext_resource type="Texture2D" uid="uid://rcxcgpjesmgn" path="res://dialogue/flowery/talk_m_008.png" id="6_cr8j0"]
 [ext_resource type="PackedScene" uid="uid://duaknis5weaum" path="res://Scenes/ScrollingPlatforms/FlowePlatformB.tscn" id="6_wua6y"]
 [ext_resource type="PackedScene" uid="uid://cw6374p1orbda" path="res://Scenes/ScrollingPlatforms/FlowePlatformC.tscn" id="7_m2qmp"]
 [ext_resource type="AudioStream" uid="uid://dfwy628cvsue1" path="res://Scenes/Boss/flowery/snd_flowery_voiceclip_sorrytokeepaladyinwaiting.wav" id="7_od4oe"]
 [ext_resource type="AudioStream" uid="uid://bfgu85ajllrgt" path="res://misc/Flowery Voice Lines/snd_flowery_voiceclip_jarona1.wav" id="7_q6eon"]
+[ext_resource type="Texture2D" uid="uid://cpof6l4mlxipx" path="res://dialogue/flowery/talk_m_009.png" id="7_sfhhh"]
+[ext_resource type="Texture2D" uid="uid://behhvnu0gxq8u" path="res://dialogue/flowery/talk_m_011.png" id="8_aogd7"]
 [ext_resource type="AudioStream" uid="uid://cds3lymtv8ixj" path="res://misc/Flowery Voice Lines/snd_flowery_voiceclip_jarona2.wav" id="8_f6gt2"]
+[ext_resource type="Texture2D" uid="uid://dnjnlr05011o2" path="res://dialogue/flowery/silver-the-hedgehog-silver.png" id="9_aogd7"]
 [ext_resource type="AudioStream" uid="uid://cytjc7yf5g0ve" path="res://misc/Flowery Voice Lines/snd_flowery_voiceclip_jarona3.wav" id="9_oqhua"]
+[ext_resource type="Texture2D" uid="uid://c2ko3la8wcjch" path="res://Sprites/Boss/Flowery/idle_3/idle_3_00.png" id="10_oqs0q"]
 [ext_resource type="AudioStream" uid="uid://bc0krny0h662b" path="res://misc/Flowery Voice Lines/snd_flowery_voiceclip_jarona4.wav" id="10_x1ky6"]
+[ext_resource type="Texture2D" uid="uid://bmiko4he656nt" path="res://Sprites/Boss/Flowery/head_shake/head_shake_00.png" id="11_ij612"]
 [ext_resource type="Texture2D" uid="uid://bn0715dms3y1a" path="res://Sprites/Boss/Flowery/powering_up_finish/powering_up_finish_04.png" id="11_p4bxd"]
+[ext_resource type="Texture2D" uid="uid://chq3cdk3ipvw4" path="res://Sprites/Boss/Flowery/idle_3_blush/idle_3_blush_00.png" id="12_oo6dy"]
 [ext_resource type="AudioStream" uid="uid://dfkd46gqsmqry" path="res://Scenes/Boss/flowery/snd_boost.wav" id="12_wua6y"]
+[ext_resource type="Texture2D" uid="uid://bl38my7oq5clv" path="res://Sprites/Boss/Flowery/pirouette/pirouette_00.png" id="13_0fqjp"]
+[ext_resource type="AudioStream" uid="uid://bv36lrw00134r" path="res://dialogue/flowery/Toby Fox - DELTARUNE Chapter 5 (Original Game Soundtrack) - 10 Your Dad's Best Friend.mp3" id="14_oqs0q"]
 [ext_resource type="PackedScene" uid="uid://c7k7wv5uebtap" path="res://Scenes/Boss/flowery/FloweryLyrics.tscn" id="15_kknbe"]
 [ext_resource type="PackedScene" uid="uid://b6pwlvi67j877" path="res://Scenes/Obstacles/Rings/ring_strand.tscn" id="16_tr4su"]
 [ext_resource type="Shader" uid="uid://c8s0br7wm7voe" path="res://Scenes/LevelChunks/CoolShader.gdshader" id="19_m2qmp"]
@@ -173,6 +186,22 @@ void fragment() {
 
 [node name="Node2D" type="Node2D" unique_id=139127787]
 script = ExtResource("1_kknbe")
+intro_cutscene = true
+intro_dialogue = ExtResource("2_wlc76")
+portraits = Dictionary[String, Texture2D]({
+"Flowery": ExtResource("10_oqs0q"),
+"Flowery_blush": ExtResource("12_oo6dy"),
+"Flowery_dissapoint": ExtResource("11_ij612"),
+"Flowery_fuckass": ExtResource("13_0fqjp"),
+"Silver_fuckYouPLACEHOLDER": ExtResource("9_aogd7"),
+"Sonic_frustrated": ExtResource("5_2ns56"),
+"Sonic_oops": ExtResource("8_aogd7"),
+"Sonic_shock": ExtResource("6_cr8j0"),
+"Sonic_superShock": ExtResource("7_sfhhh"),
+"Sonic_talk": ExtResource("3_ytnb2"),
+"Sonic_wonder": ExtResource("4_1x5kb")
+})
+intro_music = ExtResource("14_oqs0q")
 
 [node name="BossHPDisplay" parent="." unique_id=2083186901 node_paths=PackedStringArray("boss") instance=ExtResource("2_p4bxd")]
 boss = NodePath("../Flowery")
