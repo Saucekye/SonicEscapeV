@@ -616,6 +616,20 @@ var _performer: int = 0
 var _performer_pos: Vector2 = Vector2.ZERO # fraction of the screen
 var _finale_sends: int = 0
 var _press: float = -1.0
+# Shared attacks (everything after the lilypads)
+var _srng := RandomNumberGenerator.new()
+var _shared: bool = false
+var _shared_seed: int = 0
+var _running_stage: int = -1
+var _my_ready: int = -1 # the stage we are waiting to start
+var _ready_players: Dictionary = {}
+var _go_stage: int = -1
+var _go_seed: int = 0
+var _stage_send_left: float = 0.0
+var _world_send_left: float = 0.0
+var _mirror_pads: Array = []
+var _mirror_cacti: Array = []
+var _mirror_age: float = 0.0
 
 # Halfway transition
 var _transition_started: bool = false
@@ -1042,6 +1056,7 @@ class HeartLilypad extends Node2D:
 # ---------------- LIFECYCLE ----------------
 func _ready() -> void:
 	_rng.randomize()
+	_srng.randomize()
 	if scale_health_with_level:
 		max_health = min(75, max(15, Test.level * 2))
 	max_health = Test.boss_health(max_health)
@@ -1304,6 +1319,12 @@ func net_message(m: Dictionary) -> void:
 			_update_ghost(from, m)
 		"done":
 			_done_players[from] = true
+		"ready":
+			_ready_players[from] = int(m.n)
+		"go":
+			_start_stage(int(m.n), int(m.s))
+		"world":
+			_update_mirror(from, m)
 		"finale":
 			_begin_net_finale(int(m.who), Vector2(float(m.x), float(m.y)))
 		"press":
@@ -1335,9 +1356,141 @@ func _clear_ghosts() -> void:
 	_ghosts.clear()
 
 
+# ---------------- ONLINE: SHARED ATTACKS ----------------
+func _living_ids() -> Array:
+	var ids: Array = []
+	for key in _sync.net.peers:
+		if not _is_down(int(key)):
+			ids.append(int(key))
+	return ids
+
+
+func _process_stages(delta: float) -> void:
+	_stage_send_left -= delta
+	var send := _stage_send_left <= 0.0
+	if send:
+		_stage_send_left = 0.25
+	if _my_ready > _running_stage and not _out:
+		_ready_players[_sync.net.my_id] = _my_ready
+		if send:
+			_sync.send_boss_message(self, {"k": "ready", "n": _my_ready})
+	if _is_client():
+		return
+	# (Host) start the next attack once every living player is waiting for it
+	var next := _go_stage + 1
+	var living := _living_ids()
+	if next < 4 and not living.is_empty() and living.all(func(id): return int(_ready_players.get(id, -1)) >= next):
+		_go_stage = next
+		_go_seed = randi()
+		_sync.send_boss_message(self, {"k": "go", "n": _go_stage, "s": _go_seed})
+		_start_stage(_go_stage, _go_seed)
+	elif send and _go_stage >= 0: # repeated, in case it was lost
+		_sync.send_boss_message(self, {"k": "go", "n": _go_stage, "s": _go_seed})
+
+
+# Everyone, dead or alive, runs the same attack from the same seed
+func _start_stage(stage: int, shared_seed: int) -> void:
+	if stage <= _running_stage or _finale_begun or _heart == null or not is_instance_valid(_heart):
+		return
+	_running_stage = stage
+	if not _shared:
+		_shared = true
+		_clear_mirror()
+		_clear_lilypads()
+	_shared_seed = shared_seed
+	_srng.seed = shared_seed
+	match stage:
+		0: await _bomb_flowers_sequence()
+		1: await _run_word_attack()
+		2: await _run_ricochet_attack()
+		3: await _run_rising_attack()
+	if _out or stage != _running_stage or _finale_begun:
+		return
+	if stage < 3:
+		_my_ready = stage + 1
+	else:
+		_done_here = true
+
+
+# ---------------- ONLINE: WATCHING THE LILYPADS ----------------
+# While dead players exist, the lowest numbered living player sends what is on their screen
+func _process_mirror(delta: float) -> void:
+	if _shared:
+		return
+	_mirror_age += delta
+	if _out and _mirror_age > 0.6:
+		_clear_mirror()
+	_world_send_left -= delta
+	if _out or _world_send_left > 0.0:
+		return
+	_world_send_left = 0.05
+	var living := _living_ids()
+	if living.is_empty() or living.min() != _sync.net.my_id or living.size() == _sync.net.peers.size():
+		return
+	var size := _screen_rect().size
+	var pads: Array = []
+	for pad in _lilypads:
+		if is_instance_valid(pad):
+			pads.append([pad.position.x / size.x, pad.position.y / size.y])
+	var cacti: Array = []
+	for h in get_tree().get_nodes_in_group("heart_hazard"):
+		if h is HeartHazard and is_instance_valid(h):
+			cacti.append([h.position.x / size.x, h.position.y / size.y, h.size.x, h.size.y])
+	_sync.send_boss_message(self, {"k": "world", "p": pads, "c": cacti})
+
+
+# (Dead) draw it
+func _update_mirror(from: int, m: Dictionary) -> void:
+	if not _out or _shared or _heart == null or not is_instance_valid(_heart):
+		return
+	var living := _living_ids()
+	if living.is_empty() or living.min() != from:
+		return
+	_mirror_age = 0.0
+	var size := _screen_rect().size
+	_mirror_pads = _mirror_pads.filter(func(n): return is_instance_valid(n))
+	_mirror_cacti = _mirror_cacti.filter(func(n): return is_instance_valid(n))
+	var pads: Array = m.p
+	while _mirror_pads.size() < pads.size():
+		var pad := spawn_lilypad(Vector2.ZERO)
+		_lilypads.erase(pad) # just a picture
+		_mirror_pads.append(pad)
+	while _mirror_pads.size() > pads.size():
+		_mirror_pads.pop_back().queue_free()
+	for i in pads.size():
+		_mirror_pads[i].position = Vector2(float(pads[i][0]), float(pads[i][1])) * size
+	var cacti: Array = m.c
+	while _mirror_cacti.size() < cacti.size():
+		var cactus := HeartHazard.new()
+		cactus.blue = false
+		cactus.velocity = Vector2.ZERO
+		cactus.size = Vector2(float(cacti[_mirror_cacti.size()][2]), float(cacti[_mirror_cacti.size()][3]))
+		cactus.texture = jarona3HurtTexture
+		cactus.tile = jarona3ArtMode == WallArt.TILE
+		_heart_layer.add_child(cactus)
+		_heart_layer.move_child(cactus, _heart.get_index())
+		_mirror_cacti.append(cactus)
+	while _mirror_cacti.size() > cacti.size():
+		_mirror_cacti.pop_back().queue_free()
+	for i in cacti.size():
+		_mirror_cacti[i].position = Vector2(float(cacti[i][0]), float(cacti[i][1])) * size
+
+
+func _clear_mirror() -> void:
+	for node in _mirror_pads + _mirror_cacti:
+		if is_instance_valid(node):
+			node.queue_free()
+	_mirror_pads.clear()
+	_mirror_cacti.clear()
+
+
 # True when the heart attacks must stop here
 func _attacks_over() -> bool:
-	return not is_inside_tree() or _heart == null or not is_instance_valid(_heart) or _out
+	return not is_inside_tree() or _heart == null or not is_instance_valid(_heart) or (_out and not _shared)
+
+
+func _lily_over() -> bool:
+	return _attacks_over() or _shared
 
 
 # We died: take our heart and our attacks off the screen
@@ -1348,6 +1501,11 @@ func _drop_heart() -> void:
 	_hopping = false
 	_stop_charge_sound()
 	_dismiss_dash_hint()
+	if _hop_shadow != null and is_instance_valid(_hop_shadow):
+		_hop_shadow.visible = false
+	if _shared:
+		return # the shared attacks stay on screen for us to watch
+	# Our own lilypad section goes: we watch another player's instead
 	for c in _heart_layer.get_children():
 		if c != _heart and c != _dash_hint:
 			c.queue_free()
@@ -1393,6 +1551,9 @@ func _online_process(delta: float) -> void:
 		_send_left = 0.5
 		_done_players[_sync.net.my_id] = true
 		_sync.send_boss_message(self, {"k": "done"})
+
+	_process_stages(delta)
+	_process_mirror(delta)
 
 	if not _is_client():
 		_check_everyone_done()
@@ -2384,6 +2545,8 @@ func _start_transition() -> void:
 		return
 	_transition_started = true
 	state = State.TRANSITION
+	# Keep the phone controls above the black screen and the heart
+	get_tree().call_group_flags(SceneTree.GROUP_CALL_DEFERRED, "touch_controls", "lift_above", transition_layer + 3)
 	_attack_token += 1 # cancels whatever attack was running
 	timer.stop()
 	attack_box.set_deferred("monitoring", false)
@@ -3168,7 +3331,7 @@ func _run_lilypad_attack() -> void:
 	# 1) push the heart back to the left (controls off meanwhile) and clear the intro pads
 	_clear_lilypads()
 	await _pushback_heart()
-	if _attacks_over():
+	if _lily_over():
 		return
 
 	# 2) the pattern, repeated
@@ -3186,18 +3349,18 @@ func _run_lilypad_attack() -> void:
 			# pad + cacti combo is the same distance from the next whatever the jumps do to the scroll.
 			while is_instance_valid(prev_pad) and prev_pad.position.x + spacing > spawn_x:
 				await get_tree().process_frame
-				if _attacks_over():
+				if _lily_over():
 					return
 			if is_instance_valid(prev_pad):
 				x = prev_pad.position.x + spacing
-		if _attacks_over():
+		if _lily_over():
 			return
 		prev_pad = _spawn_lilypad_pattern(spacing, x)
 
 	# 3) once the last combo has gone by, the next attack
 	while is_instance_valid(prev_pad):
 		await get_tree().process_frame
-		if _attacks_over():
+		if _lily_over():
 			return
 	_attack_pad_spacing = 0.0
 	await _run_bomb_attack()
@@ -3274,6 +3437,10 @@ func _spawn_lilypad_pattern(spacing: float, x: float) -> HeartLilypad:
 #   finale    voice line, lunge, clash + timing meter, knockback, video, white (the fight stops there for now)
 # Each one starts once the one before it is completely over. Add the next part at the end of this list.
 func _run_bomb_attack() -> void:
+	if _online():
+		if not _out:
+			_my_ready = 0 # wait for the others, then the host starts it for everyone
+		return
 	await _bomb_flowers_sequence()
 	await _run_word_attack()
 	await _run_ricochet_attack()
@@ -3320,7 +3487,7 @@ func _bomb_flowers_sequence() -> void:
 
 func _bomb_random_y() -> float:
 	var limits := _heart_limits()
-	return randf_range(
+	return _srng.randf_range(
 		lerpf(limits.position.y, limits.end.y, minf(bomb_y_min, bomb_y_max)),
 		lerpf(limits.position.y, limits.end.y, maxf(bomb_y_min, bomb_y_max)))
 
@@ -3401,9 +3568,13 @@ func _explode_flower(flower: Node2D, bullet_speed: float, angle_offset: float) -
 	_play_heart_sfx(bomb_explode_sound)
 	var count := maxi(bomb_bullet_count, 1)
 	var bounds := _screen_rect().grow(260.0)
+	var rng := _srng
+	if _online(): # its own seed, so the order flowers burst in doesn't matter
+		rng = RandomNumberGenerator.new()
+		rng.seed = hash([_shared_seed, snappedf(angle_offset, 0.001)])
 	for k in count:
 		var b := HeartBullet.new()
-		b.blue = randf() < bomb_blue_chance
+		b.blue = rng.randf() < bomb_blue_chance
 		b.blue_color = bomb_blue_color
 		b.texture = bomb_bullet_texture
 		if b.blue and bomb_bullet_blue_texture:
@@ -3533,10 +3704,10 @@ func _spawn_word_wall(index: int, x: float, lane_width: float) -> HeartWordWall:
 	var total := 0.0
 	var last := ""
 	while total < need:
-		var text: String = word_list[randi() % word_list.size()]
+		var text: String = word_list[_srng.randi() % word_list.size()]
 		if word_list.size() > 1:
 			while text == last: # not the same word twice in a row
-				text = word_list[randi() % word_list.size()]
+				text = word_list[_srng.randi() % word_list.size()]
 		last = text
 		var ts := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, word_font_size)
 		var w := HeartWord.new()
@@ -3544,7 +3715,7 @@ func _spawn_word_wall(index: int, x: float, lane_width: float) -> HeartWordWall:
 		w.font = word_font
 		w.font_size = word_font_size
 		w.rotation = deg_to_rad(word_rotation_degrees)
-		w.blue = randf() < word_blue_chance
+		w.blue = _srng.randf() < word_blue_chance
 		w.color = word_blue_color if w.blue else word_color
 		w.size = Vector2(ts.y, ts.x) if sideways else ts # the hitbox is the box the text fills on screen
 		wall.add_child(w)
@@ -3552,7 +3723,7 @@ func _spawn_word_wall(index: int, x: float, lane_width: float) -> HeartWordWall:
 		wall.offsets.append(total + w.size.y * 0.5)
 		total += w.size.y + gap
 	wall.span = total
-	wall.scroll = randf() * total # so neighbouring lanes don't line up
+	wall.scroll = _srng.randf() * total # so neighbouring lanes don't line up
 	for i in wall.words.size():
 		wall.words[i].position = Vector2(0.0, wall.top + fposmod(wall.offsets[i] + wall.scroll, wall.span))
 	return wall
@@ -3603,7 +3774,7 @@ func _spawn_ricochet(speed: float) -> void:
 	r.color = ricochet_color
 	r.velocity = Vector2.LEFT * speed
 	r.bounds = rect.grow(400.0)
-	r.position = Vector2(rect.end.x + 60.0, randf_range(y_lo, y_hi))
+	r.position = Vector2(rect.end.x + 60.0, _srng.randf_range(y_lo, y_hi))
 	_heart_layer.add_child(r)
 	_heart_layer.move_child(r, _heart.get_index()) # behind the heart
 
@@ -3671,7 +3842,7 @@ func _spawn_rise_row(index: int, y: float) -> HeartRiseRow:
 	var count := maxi(ceili((rect.size.x + 2.0 * slot) / slot), 1)
 	for k in count:
 		var b := HeartRiseBullet.new()
-		b.blue = randf() < rise_blue_chance
+		b.blue = _srng.randf() < rise_blue_chance
 		b.blue_color = rise_blue_color
 		b.hit_size = rise_bullet_hit_size
 		b.texture = rise_bullet_texture
@@ -3685,7 +3856,7 @@ func _spawn_rise_row(index: int, y: float) -> HeartRiseRow:
 		row.items.append(b)
 		row.offsets.append(float(k) * slot + w * 0.5)
 	row.span = float(count) * slot
-	row.scroll = randf() * row.span # so neighbouring rows don't line up
+	row.scroll = _srng.randf() * row.span # so neighbouring rows don't line up
 	for i in row.items.size():
 		row.items[i].position = Vector2(row.left + fposmod(row.offsets[i] + row.scroll, row.span), 0.0)
 	return row

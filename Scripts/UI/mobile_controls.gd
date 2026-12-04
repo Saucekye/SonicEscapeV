@@ -29,6 +29,7 @@ var BUTTONS := [
 const DIR_ACTIONS := {"left": ["ui_left"], "right": ["ui_right"], "up": ["ui_up"], "down": ["ui_down", "crouch"]}
 
 var old_controls: Control          # the scene's original touch controls
+var _home: Node                    # where we started, even after being lifted
 
 var _stick_touch := -1
 var _stick_origin := Vector2.ZERO
@@ -45,6 +46,8 @@ static var _carry_pos := Vector2.ZERO
 
 
 func _ready() -> void:
+	_home = get_parent()
+	add_to_group("touch_controls")
 	Test.touch_controls_v2 = true   # turns off the old joystick bridge in player_base.gd
 	for b in BUTTONS:   # all to the same smaller size, closer into the corner
 		b.pos = b.pos * SIZE
@@ -72,6 +75,21 @@ func _ready() -> void:
 			child.process_mode = Node.PROCESS_MODE_DISABLED
 	_resume_stick.call_deferred()
 	_add_online_buttons()
+
+
+# Move only these controls onto their own layer, above anything covering the screen
+func lift_above(layer_number: int) -> void:
+	var old := get_parent()
+	while old and not old is CanvasLayer:
+		old = old.get_parent()
+	if old and (old as CanvasLayer).layer >= layer_number:
+		return
+	var lifted := CanvasLayer.new()
+	lifted.layer = layer_number
+	if old:
+		lifted.transform = (old as CanvasLayer).transform
+	get_tree().current_scene.add_child(lifted)
+	reparent(lifted)
 
 
 # ONLINE on a phone: no T or V keys, so Chat and (push to talk) Talk buttons up top
@@ -422,7 +440,7 @@ func _draw_buttons() -> void:
 
 # Tap your character's picture
 func _tapped_icon(pos: Vector2) -> bool:
-	var icon := get_parent().get_node_or_null("Sprite2Dicon") as Sprite2D
+	var icon := (_home.get_node_or_null("Sprite2Dicon") if is_instance_valid(_home) else null) as Sprite2D
 	if icon == null or icon.texture == null or not icon.visible:
 		return false
 	var pc := get_tree().current_scene.find_child("PlayerController", true, false) if get_tree().current_scene else null
