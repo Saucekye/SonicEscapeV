@@ -155,11 +155,11 @@ region = Rect2(1784, 0, 1784, 1037)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e6n52"]
 atlas = ExtResource("6_4rovh")
-region = Rect2(3568, 0, 1784, 1037)
+region = Rect2(0, 1037, 1784, 1037)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_pg2rw"]
 atlas = ExtResource("6_4rovh")
-region = Rect2(5352, 0, 1784, 1037)
+region = Rect2(1784, 1037, 1784, 1037)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_46xdt"]
 atlas = ExtResource("7_j4ulo")
@@ -259,11 +259,11 @@ region = Rect2(1773, 0, 1773, 1120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_etvu8"]
 atlas = ExtResource("8_v2q6r")
-region = Rect2(3546, 0, 1773, 1120)
+region = Rect2(0, 1120, 1773, 1120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_irxv1"]
 atlas = ExtResource("8_v2q6r")
-region = Rect2(5319, 0, 1773, 1120)
+region = Rect2(1773, 1120, 1773, 1120)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_735fa"]
 animations = [{
@@ -295,11 +295,11 @@ region = Rect2(1773, 0, 1773, 1120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_scxrr"]
 atlas = ExtResource("9_n0ivo")
-region = Rect2(3546, 0, 1773, 1120)
+region = Rect2(0, 1120, 1773, 1120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_q65ra"]
 atlas = ExtResource("9_n0ivo")
-region = Rect2(5319, 0, 1773, 1120)
+region = Rect2(1773, 1120, 1773, 1120)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_1xuqf"]
 animations = [{
@@ -335,7 +335,7 @@ region = Rect2(2260, 0, 1130, 1035)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_735fa"]
 atlas = ExtResource("10_s1yhq")
-region = Rect2(3390, 0, 1130, 1035)
+region = Rect2(0, 1035, 1130, 1035)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_j2mpn"]
 animations = [{
@@ -371,7 +371,7 @@ region = Rect2(2260, 0, 1130, 1035)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_6kla1"]
 atlas = ExtResource("11_s3six")
-region = Rect2(3390, 0, 1130, 1035)
+region = Rect2(0, 1035, 1130, 1035)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_urbpr"]
 animations = [{

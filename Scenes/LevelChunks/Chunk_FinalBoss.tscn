@@ -1640,7 +1640,7 @@ region = Rect2(3000, 0, 1000, 1000)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_koqma"]
 atlas = ExtResource("16_tem66")
-region = Rect2(4000, 0, 1000, 1000)
+region = Rect2(0, 1000, 1000, 1000)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_rnhnv"]
 atlas = ExtResource("17_ikhev")

@@ -95,7 +95,9 @@ func death():
 func _on_area_2d_area_entered(area: Area2D) -> void:
 	if area.is_in_group("Enemy"):
 		enemy_body = area.get_parent()
-		if enemy_body.hurt:
+		while enemy_body and not (enemy_body is CharacterBody2D):
+			enemy_body = enemy_body.get_parent()   # the area can sit under the sprite
+		if enemy_body and enemy_body.get("hurt") == true:
 			hurt = true
 
 	if area.is_in_group("Playerattack"):

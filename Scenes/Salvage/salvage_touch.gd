@@ -15,7 +15,10 @@ var BUTTONS := [
 	{"action": "sv_sprint", "tex": "res://misc/DashButton.png", "tex_on": "res://misc/DashButton2.png", "pos": Vector2(350, 118), "r": 64.0, "corner": "bottom"},
 	{"action": "sv_crouch", "tex": "res://misc/Down.png", "tex_on": "res://misc/Down2.png", "pos": Vector2(160, 330), "r": 60.0, "corner": "bottom"},
 	{"action": "sv_map", "tex": "res://misc/mapbutton.png", "tex_on": "res://misc/mapbuttonpress.png", "pos": Vector2(90, 150), "r": 50.0, "corner": "top"},
+	{"action": "sv_trick", "tex": "res://Sprites/UI/TouchScreen/trick.png", "tex_on": "", "pos": Vector2(335, 300), "r": 58.0, "corner": "bottom"},
+	{"action": "sv_interact", "tex": "", "tex_on": "", "label": "USE", "pos": Vector2(525, 135), "r": 58.0, "corner": "bottom"},
 ]
+const AUTO_RUN := 0.92           # stick pushed this far: running, without holding Sprint
 
 var game: Node3D                 # salvage.gd
 var player                       # salvage_player.gd
@@ -31,6 +34,7 @@ var _look_moved := 0.0
 var _touch_button := {}          # touch index -> button index
 var _tex := {}
 var _pause_button: Button
+var _auto_running := false
 
 
 func setup(game_node: Node3D, who) -> void:
@@ -43,7 +47,7 @@ func setup(game_node: Node3D, who) -> void:
 		b.r *= button_scale
 		for key in ["tex", "tex_on"]:
 			var path: String = b[key]
-			if ResourceLoader.exists(path) and not _tex.has(path):
+			if path != "" and ResourceLoader.exists(path) and not _tex.has(path):
 				_tex[path] = load(path)
 	# Pause: the same plain button the levels show on touch screens
 	_pause_button = Button.new()
@@ -155,6 +159,10 @@ func _update_stick(pos: Vector2) -> void:
 	_strength("sv_left", maxf(-_stick_vec.x, 0.0))
 	_strength("sv_back", maxf(_stick_vec.y, 0.0))
 	_strength("sv_forward", maxf(-_stick_vec.y, 0.0))
+	var run := _stick_vec.length() >= AUTO_RUN
+	if run != _auto_running and not _touch_button.values().any(func(i): return BUTTONS[i].action == "sv_sprint"):
+		_auto_running = run
+		_send("sv_sprint", run)
 
 
 func _strength(action: String, s: float) -> void:
@@ -212,9 +220,21 @@ func _draw() -> void:
 		var knob := _stick_origin + (_stick_vec if _stick_vec != Vector2.ZERO else Vector2.ZERO) * STICK_RADIUS
 		draw_circle(knob, 44.0, Color(1, 1, 1, 0.8 * OPACITY_PRESSED))
 		draw_arc(knob, 44.0, 0, TAU, 32, Color(0.85, 0.08, 0.12, 0.9 * OPACITY_PRESSED), 5.0)
+	if game.menu_open():
+		return   # the TV game and the like use the whole screen
 	for i in BUTTONS.size():
 		var b: Dictionary = BUTTONS[i]
 		var held: bool = _touch_button.values().has(i)
+		if b.get("label", "") != "":
+			var cc := _button_center(i)
+			var opl := OPACITY_PRESSED if held else OPACITY_IDLE
+			draw_circle(cc, float(b.r) * (0.92 if held else 1.0), Color(0, 0, 0, 0.45 * opl))
+			draw_arc(cc, float(b.r), 0, TAU, 40, Color(1, 1, 1, opl), 4.0)
+			var f := ThemeDB.fallback_font
+			var fs := int(float(b.r) * 0.5)
+			var w := f.get_string_size(b.label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			draw_string(f, cc + Vector2(-w * 0.5, fs * 0.35), b.label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, opl))
+			continue
 		var key: String = b.tex_on if held and _tex.has(b.tex_on) else b.tex
 		var t: Texture2D = _tex.get(key)
 		var op := OPACITY_PRESSED if held else OPACITY_IDLE

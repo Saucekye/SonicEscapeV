@@ -14,6 +14,7 @@ var _name_edit: LineEdit
 var _tracks: ItemList
 var _note: Label
 var _first: Control
+var _confirm := ""             # song waiting for a second DELETE
 
 
 static func open(parent: Node) -> Node:
@@ -84,7 +85,9 @@ func _ready() -> void:
 	left.add_child(lb)
 	var add := _button("Add >", _add_song)
 	lb.add_child(add)
-	if MusicLibrary.can_add_files():
+	lb.add_child(_button("Add Songs", _pick_songs))
+	lb.add_child(_button("Delete", _delete_song))
+	if MusicLibrary.can_open_folder():
 		lb.add_child(_button("Open Music Folder", func() -> void: MusicLibrary.open_folder()))
 		lb.add_child(_button("Refresh", _refresh_songs))
 
@@ -131,6 +134,7 @@ func _ready() -> void:
 
 	_refresh_songs()
 	_refresh_playlists()
+	TouchUI.apply(root)
 	_first = _songs
 	_songs.grab_focus.call_deferred()
 	if _songs.item_count > 0:
@@ -169,13 +173,40 @@ func _refresh_songs() -> void:
 		_song_ids.append(s.id)
 	if not keep.is_empty() and keep[0] < _songs.item_count:
 		_songs.select(keep[0])
-	if not MusicLibrary.can_add_files():
-		_say("Adding your own songs works in the downloadable version of the game. You can still make playlists of the game's songs here.")
-	elif mine.is_empty():
-		_say("Add your own songs: OPEN MUSIC FOLDER, put .mp3, .ogg or .wav files in it, then REFRESH. Yours are marked ♪.")
+	if mine.is_empty():
+		_say("Add your own .mp3, .ogg or .wav songs with ADD SONGS. Yours are marked ♪.")
 	else:
 		_say("%d of your songs found (marked ♪). Added more? Press REFRESH." % mine.size())
 	MusicManager.apply_playlist()
+
+
+func _pick_songs() -> void:
+	FilePicker.pick(self, FilePicker.SONGS, "songs", _songs_picked, true)
+
+
+func _songs_picked(paths: Array) -> void:
+	var n := MusicLibrary.add_files(paths)
+	_refresh_songs()
+	if n > 0:
+		_say("Added %d song%s (marked ♪)." % [n, "" if n == 1 else "s"])
+
+
+# Press twice to be sure
+func _delete_song() -> void:
+	var sel := _songs.get_selected_items()
+	if sel.is_empty() or not MusicLibrary.is_yours(_song_ids[sel[0]]):
+		_say("Pick one of your songs (marked ♪) to delete.")
+		return
+	var id: String = _song_ids[sel[0]]
+	if _confirm != id:
+		_confirm = id
+		_say("Press DELETE again to delete %s." % MusicLibrary.name_of(id))
+		return
+	_confirm = ""
+	MusicLibrary.delete_song(id)
+	_refresh_songs()
+	_show_playlist()
+	_say("Deleted %s." % MusicLibrary.name_of(id))
 
 
 func _add_song() -> void:

@@ -1769,8 +1769,8 @@ material = SubResource("ShaderMaterial_ul6mg")
 position = Vector2(-2, 57)
 scale = Vector2(1.5, 1.5)
 texture = ExtResource("7_dhlae")
-hframes = 21
-vframes = 2
+hframes = 18
+vframes = 3
 
 [node name="AnimationPlayer2" type="AnimationPlayer" parent="Kolossos/Sprite2D" unique_id=1061364250]
 libraries/ = SubResource("AnimationLibrary_1vx6f")

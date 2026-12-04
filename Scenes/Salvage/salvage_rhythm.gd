@@ -23,6 +23,11 @@ var first_beat := 0.0
 var font: Font
 
 var _clock := -10.0                   # seconds into the song
+var _own_clock := 0.0                 # our own count since the song started
+var _raw_last := -1.0
+var _raw_still := 0.0
+var _use_own_clock := false
+const STUCK_AFTER := 0.3              # the song's position not moving this long: use our own
 var _started := false
 var _last_pos := 0.0
 var _next := 0                        # first note not yet hit or missed
@@ -115,6 +120,8 @@ func _ready() -> void:
 	_end_time = _last_note_time() + 1.0
 	if music.stream and music.stream.get_length() > 0.0:
 		_end_time = minf(_end_time, music.stream.get_length())
+	if Test.mobile:
+		_add_leave_button()
 	_left = _text(area.y * 0.05, Color(1, 1, 1, 0.9))
 	_left.position = Vector2(area.x * 0.67, area.y * 0.38)
 	_left.size = Vector2(area.x * 0.3, area.y * 0.08)
@@ -186,8 +193,19 @@ func _process(delta: float) -> void:
 			music.play(0.0)
 			_count.text = ""
 	else:
-		var pos := music.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
-		if pos < _last_pos - 5.0 or not music.playing:
+		_own_clock += delta
+		var raw := music.get_playback_position()
+		if raw != _raw_last:
+			_raw_last = raw
+			_raw_still = 0.0
+		else:
+			_raw_still += delta
+		var pos := raw + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+		# Some browsers never move the song's position: keep our own time instead
+		if _raw_still > STUCK_AFTER or _use_own_clock:
+			_use_own_clock = true
+			pos = _own_clock
+		if pos < _last_pos - 5.0 or (not music.playing and not _use_own_clock) or (_use_own_clock and pos > _end_time + 1.0):
 			_finish()   # the song came round again
 			return
 		_last_pos = pos
@@ -233,8 +251,43 @@ func _process(delta: float) -> void:
 		_finish()
 
 
+# TOUCH SCREENS: the screen is four tall columns, one per arrow (tap anywhere in it), and an X to leave
+var _touch_lane := {}                 # touch index -> lane
+var _leave: Button
+
+func _touch(event: InputEvent) -> bool:
+	if not (event is InputEventScreenTouch):
+		return false
+	var local: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+	if event.pressed:
+		if _leave and _leave.get_global_rect().has_point(event.position):
+			return false   # the X handles it
+		if not Rect2(Vector2.ZERO, _area).has_point(local):
+			return false   # someone else's half of the screen
+		var lane := clampi(int(local.x / (_area.x / 4.0)), 0, 3)
+		_touch_lane[event.index] = lane
+		_press(lane, true)
+	elif _touch_lane.has(event.index):
+		_press(_touch_lane[event.index], false)
+		_touch_lane.erase(event.index)
+	get_viewport().set_input_as_handled()
+	return true
+
+func _add_leave_button() -> void:
+	_leave = Button.new()
+	_leave.text = "X"
+	_leave.focus_mode = Control.FOCUS_NONE
+	_leave.add_theme_font_size_override("font_size", int(_area.y * 0.06))
+	_leave.size = Vector2(_area.y * 0.12, _area.y * 0.12)
+	_leave.position = Vector2(_area.x - _leave.size.x - _area.y * 0.03, _area.y * 0.03)
+	_leave.pressed.connect(_close)
+	add_child(_leave)
+
+
 func _input(event: InputEvent) -> void:
 	if _ending >= 0.0 or player == null:
+		return
+	if _touch(event):
 		return
 	var lane := -1
 	var acts: String = player.actions
@@ -403,7 +456,7 @@ func _accuracy() -> float:
 
 
 func _update_info() -> void:
-	var key := "[E] " if player and player.use_mouse else "[BACK] "
+	var key := "[X] " if Test.mobile else ("[E] " if player and player.use_mouse else "[BACK] ")
 	_score_label.text = "Score %d     Rank %s" % [_score, _grade(_accuracy())]   # the rank you'd end on, as it stands
 	_info.text = "Misses %d    Accuracy %.1f%%      %sQuit" % [_misses, _accuracy(), key]
 

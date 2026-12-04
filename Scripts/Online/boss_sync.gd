@@ -284,7 +284,55 @@ func _send_snapshot() -> void:
 	for c in _one_hit:
 		if is_instance_valid(c):
 			once.append([str(_arena.get_path_to(c)), bool(c.get("death")) or c.has_meta("net_beaten")])
-	net.send({"t": "boss", "b": bosses, "k": atk, "c": once})
+	net.send({"t": "boss", "b": bosses, "k": atk, "c": once, "m": _music_playing()})
+
+
+# BOSS MUSIC: started by the boss's own script, which only runs on the host,
+# so the host says which music is playing and everyone else plays the same
+const MUSIC_MIN_LENGTH := 20.0   # seconds: longer than this counts as music, not a sound effect
+
+func _music_players() -> Array:
+	var out := []
+	if _arena == null:
+		return out
+	for n in _arena.find_children("*", "AudioStreamPlayer", true, false):
+		var p := n as AudioStreamPlayer
+		if p.stream and _is_music(p) and not _in_local_boss(p):
+			out.append(p)
+	return out
+
+# On the Music bus, from the Music folder, or long enough to be a song
+func _is_music(p: AudioStreamPlayer) -> bool:
+	return p.bus == &"Music" or p.stream.resource_path.begins_with("res://Music/") or p.stream.get_length() > MUSIC_MIN_LENGTH
+
+# Bosses that run on every machine play their own music
+func _in_local_boss(n: Node) -> bool:
+	var a := n.get_parent()
+	while a and a != _arena:
+		if _is_local(a):
+			return true
+		a = a.get_parent()
+	return false
+
+func _music_playing() -> Array:
+	var out := []
+	for p in _music_players():
+		if p.playing:
+			out.append([str(_arena.get_path_to(p)), snappedf(p.get_playback_position(), 0.1)])
+	return out
+
+# (Client) match the host's boss music
+func _apply_music(list: Array) -> void:
+	var want := {}
+	for e in list:
+		want[str(e[0])] = float(e[1])
+	for p in _music_players():
+		var path := str(_arena.get_path_to(p))
+		p.process_mode = Node.PROCESS_MODE_PAUSABLE   # the boss it sits under is switched off on our side
+		if want.has(path) and not p.playing:
+			p.play(want[path])
+		elif not want.has(path) and p.playing:
+			p.stop()
 
 
 func _first_sprite(n: Node) -> Node2D:
@@ -335,6 +383,8 @@ func _start_death(b: Node) -> void:
 func on_snapshot(m: Dictionary) -> void:
 	if net.is_host or _arena == null:
 		return
+	if m.has("m"):
+		_apply_music(m.m)   # straight away, not smoothed
 	if not m.has("ts"):
 		_apply_snapshot(m)
 		return

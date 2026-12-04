@@ -879,18 +879,11 @@ position = Vector2(-8.000002, -10.666671)
 scale = Vector2(0.06, 0.06)
 texture = ExtResource("11_2kwsm")
 
-[node name="Silver" type="AnimatedSprite2D" parent="Charborder" unique_id=1752855487]
-modulate = Color(0.41568628, 0.41568628, 0.41568628, 1)
+[node name="Silver" parent="Charborder" unique_id=1752855487 instance=ExtResource("2_d8uyd")]
 position = Vector2(-512, 448)
-scale = Vector2(3, 3)
-sprite_frames = SubResource("SpriteFrames_thrnm")
-autoplay = "default"
-frame_progress = 0.2057189
-
-[node name="Silvericon" type="Sprite2D" parent="Charborder/Silver" unique_id=1855748548]
-position = Vector2(-8.000002, -10.666671)
-scale = Vector2(0.06, 0.06)
-texture = ExtResource("13_dhxux")
+texture = ExtResource("12_h7w7x")
+sprite2_texture = ExtResource("13_dhxux")
+hover_color = Color(0.62, 1, 0.93, 1)
 
 [node name="Sage" type="AnimatedSprite2D" parent="Charborder" unique_id=1635988817]
 modulate = Color(0.41568628, 0.41568628, 0.41568628, 1)
@@ -1028,7 +1021,7 @@ hover_color = Color(1, 1, 1, 1)
 self_modulate = Color(0, 0, 0, 1)
 z_index = 1
 position = Vector2(1376, 584)
-scale = Vector2(0.1, 0.1)
+scale = Vector2(0.121137, 0.121118)
 texture = ExtResource("9_eh470")
 script = ExtResource("9_73vdo")
 hover_color = Color(1, 1, 1, 1)

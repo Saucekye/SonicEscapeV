@@ -67,7 +67,7 @@ PanelContainer/styles/panel = SubResource("StyleBoxFlat_qkmqt")
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1337t"]
 atlas = ExtResource("2_nlsx6")
-region = Rect2(5405, 0, 1081, 829)
+region = Rect2(2162, 829, 1081, 829)
 
 [sub_resource type="SystemFont" id="SystemFont_qkmqt"]
 subpixel_positioning = 0

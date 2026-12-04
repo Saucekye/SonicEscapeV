@@ -130,6 +130,10 @@
 [ext_resource type="Texture2D" uid="uid://nk8y7vwc4ls2" path="res://Sprites/Obstacles/Ocs/mnky.png" id="116_uqkmv"]
 [ext_resource type="Texture2D" uid="uid://cxys10olvc0fl" path="res://Sprites/Obstacles/Ocs/Sprite-0019.png" id="117_n1wys"]
 [ext_resource type="PackedScene" uid="uid://cngvrob6agmrt" path="res://Scenes/LevelChunks/Chunk_Boss4.tscn" id="118_flwry"]
+[ext_resource type="PackedScene" uid="uid://yr1x38xjcknv" path="res://Scenes/Characters/Silver/Silver.tscn" id="200_silver"]
+[ext_resource type="Texture2D" uid="uid://45n2f7fjqhao" path="res://Sprites/Characters/Silver/highlight.png" id="201_silver"]
+[ext_resource type="Texture2D" uid="uid://ct1k0atkrirav" path="res://Sprites/Characters/Silver/icon.png" id="202_silver"]
+[ext_resource type="Texture2D" uid="uid://jw6ns1f614sb" path="res://Sprites/UI/Icon/UI Icon White.png" id="203_silver"]
 [ext_resource type="PackedScene" uid="uid://c1ey21w67kk3l" path="res://Scenes/LevelChunks/Chunk_41.tscn" id="941_chunk41"]
 [ext_resource type="PackedScene" uid="uid://3owl3hxdac3a" path="res://Scenes/LevelChunks/Chunk_42.tscn" id="942_chunk42"]
 [ext_resource type="PackedScene" uid="uid://bfglqv8ercrpq" path="res://Scenes/LevelChunks/Chunk_43.tscn" id="943_chunk43"]
@@ -238,6 +242,15 @@ select_icon_active = ExtResource("39_ohcfl")
 select_highlight = ExtResource("37_wtiq3")
 hover_color = Color(0.64, 0.68799996, 1, 1)
 
+[sub_resource type="Resource" id="Resource_silver"]
+script = ExtResource("7_585eq")
+id = "Silver"
+scene = ExtResource("200_silver")
+select_icon = ExtResource("203_silver")
+select_icon_active = ExtResource("202_silver")
+select_highlight = ExtResource("201_silver")
+hover_color = Color(0.62, 1, 0.93, 1)
+
 [sub_resource type="Resource" id="Resource_g4g0m"]
 script = ExtResource("42_gmvgv")
 scene = ExtResource("43_msviv")
@@ -338,7 +351,7 @@ size = 0.13636363636363638
 
 [resource]
 script = ExtResource("80_gs8bp")
-characters = Array[ExtResource("7_585eq")]([SubResource("Resource_slo60"), SubResource("Resource_av5oq"), SubResource("Resource_kcvyy"), SubResource("Resource_4hmjl"), SubResource("Resource_pqf7l"), SubResource("Resource_vpq5c"), SubResource("Resource_hn1uo"), SubResource("Resource_jb7k0")])
+characters = Array[ExtResource("7_585eq")]([SubResource("Resource_slo60"), SubResource("Resource_av5oq"), SubResource("Resource_kcvyy"), SubResource("Resource_4hmjl"), SubResource("Resource_pqf7l"), SubResource("Resource_vpq5c"), SubResource("Resource_hn1uo"), SubResource("Resource_jb7k0"), SubResource("Resource_silver")])
 bosses = Array[ExtResource("1_30n0f")]([SubResource("Resource_6pdr5"), SubResource("Resource_1kuxo"), SubResource("Resource_q0fnm"), SubResource("Resource_m76rq"), SubResource("Resource_mrtoq"), SubResource("Resource_flwry")])
 level_chunks = Array[PackedScene]([ExtResource("40_8oi7t"), ExtResource("41_gmvgv"), ExtResource("42_msviv"), ExtResource("43_lobko"), ExtResource("44_57e3r"), ExtResource("45_o3iy0"), ExtResource("46_xpb2t"), ExtResource("47_m5ohs"), ExtResource("48_67dyy"), ExtResource("49_w8jpc"), ExtResource("50_kyyk7"), ExtResource("51_qrpri"), ExtResource("52_um2l5"), ExtResource("53_mmg5a"), ExtResource("54_75dlp"), ExtResource("55_jpis2"), ExtResource("56_fk22t"), ExtResource("57_rnbka"), ExtResource("58_w2uia"), ExtResource("59_6band"), ExtResource("60_jn4si"), ExtResource("61_vih4y"), ExtResource("62_ws0mj"), ExtResource("63_f4vlg"), ExtResource("64_p8dk6"), ExtResource("65_pcsh0"), ExtResource("66_voq54"), ExtResource("67_c6wyf"), ExtResource("68_r3aod"), ExtResource("69_q28h0"), ExtResource("70_n84ii"), ExtResource("71_kxfen"), ExtResource("72_i7vha"), ExtResource("73_rjenc"), ExtResource("74_rbeqi"), ExtResource("75_uqkmv"), ExtResource("76_n1wys"), ExtResource("77_g4g0m"), ExtResource("78_so1l7"), ExtResource("79_hoegn"), ExtResource("941_chunk41"), ExtResource("942_chunk42"), ExtResource("943_chunk43"), ExtResource("944_chunk44"), ExtResource("53_1fbno"), ExtResource("54_b8fp6"), ExtResource("48_30n0f"), ExtResource("56_kcy86"), ExtResource("57_mc8da"), ExtResource("58_cd5gg"), ExtResource("59_e2owy"), ExtResource("60_ouu26"), ExtResource("61_ihcb6"), ExtResource("62_rfbdw"), ExtResource("63_i0jt8")])
 enemies = Array[PackedScene]([ExtResource("40_ohcfl"), ExtResource("41_8oi7t")])

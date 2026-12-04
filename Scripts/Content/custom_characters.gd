@@ -123,7 +123,7 @@ static func install(id: String, bytes: PackedByteArray) -> CharacterEntry:
 
 
 # A new character from pictures anywhere on the computer
-static func create(char_name: String, base_id: String, sheet_path: String, portrait_path: String) -> String:
+static func create(char_name: String, base_id: String, sheet_path: String, portrait_path: String, voices: Array = []) -> String:
 	var clean := _clean(char_name.replace(" ", "_"))
 	if clean == "":
 		return "Type a name first"
@@ -150,6 +150,13 @@ static func create(char_name: String, base_id: String, sheet_path: String, portr
 		return "Couldn't save into the characters folder"
 	if portrait:
 		portrait.save_png(folder + "icon.png")
+	for v in voices.slice(0, MAX_VOICES):
+		var bytes := FileAccess.get_file_as_bytes(v)
+		if not bytes.is_empty() and bytes.size() <= MAX_FILE and str(v).get_extension().to_lower() in SOUNDS:
+			var vf := FileAccess.open(folder + str(v).get_file().validate_filename(), FileAccess.WRITE)
+			if vf:
+				vf.store_buffer(bytes)
+				vf.close()
 	var f := FileAccess.open(folder + INFO, FileAccess.WRITE)
 	if f:
 		f.store_string((EXAMPLE_INFO % base_id).replace("name = My Character", "name = " + char_name.strip_edges().substr(0, 24)))
@@ -157,22 +164,98 @@ static func create(char_name: String, base_id: String, sheet_path: String, portr
 	return ""
 
 
-# A built-in character's sheet, saved where you like, to draw your own over
-static func save_template(base_id: String, path: String) -> String:
+# A built-in character's sheet, to draw your own over (empty if it can't be read)
+static func template_png(base_id: String) -> PackedByteArray:
 	var base := Content.character(base_id)
 	if base == null or base.scene == null:
-		return "No character called %s" % base_id
+		return PackedByteArray()
 	var node := base.scene.instantiate()
 	var spr := node.get_node_or_null("Sprite2D") as Sprite2D
 	var img: Image = spr.texture.get_image() if spr and spr.texture else null
 	node.free()
 	if img == null:
-		return "Couldn't read %s's sheet" % base_id
+		return PackedByteArray()
 	if img.is_compressed():
 		img.decompress()
-	if not path.get_extension().to_lower() == "png":
-		path += ".png"
-	return "" if img.save_png(path) == OK else "Couldn't save %s" % path.get_file()
+	return img.save_png_to_buffer()
+
+
+# One of yours as a .zip, to send to someone (empty if it can't be made)
+static func share_zip(id: String) -> PackedByteArray:
+	var e := _find(Content.data(), id)
+	if e == null or e.custom_dir == "" or e.downloaded:
+		return PackedByteArray()
+	var folder := e.custom_dir.trim_suffix("/").get_file()
+	var tmp := "user://share.zip"
+	var zip := ZIPPacker.new()
+	if zip.open(tmp) != OK:
+		return PackedByteArray()
+	var files := _read_folder(e.custom_dir.trim_suffix("/") + "/")
+	for f in files:
+		zip.start_file(folder + "/" + f)
+		zip.write_file(files[f])
+		zip.close_file()
+	zip.close()
+	var bytes := FileAccess.get_file_as_bytes(tmp)
+	DirAccess.remove_absolute(tmp)
+	return bytes
+
+
+# Characters from a .zip (one folder each, or the files loose). Says how it went
+static func import_zip(path: String) -> String:
+	var zip := ZIPReader.new()
+	if zip.open(path) != OK:
+		return "%s isn't a .zip the game can open" % path.get_file()
+	var groups := {}    # folder in the zip -> {file name: bytes}
+	for f in zip.get_files():
+		var low := f.get_file().to_lower()
+		if not (low == INFO or low in PICTURES or low.get_extension() in SOUNDS):
+			continue
+		var bytes := zip.read_file(f)
+		if bytes.size() > MAX_FILE:
+			continue
+		var key := f.get_base_dir()
+		if not groups.has(key):
+			groups[key] = {}
+		groups[key][low] = bytes
+	zip.close()
+	DirAccess.make_dir_recursive_absolute(DIR)
+	_write_readme()
+	var added := 0
+	for key in groups:
+		var files: Dictionary = groups[key]
+		if not files.has("sheet.png"):
+			continue
+		var clean := _clean(str(key).get_file())
+		if clean == "":
+			clean = _clean(path.get_file().get_basename())
+		if clean == "":
+			clean = "Character"
+		var folder := DIR + clean + "/"
+		var n := 1
+		while DirAccess.dir_exists_absolute(folder):
+			n += 1
+			folder = DIR + "%s%d/" % [clean, n]
+		DirAccess.make_dir_recursive_absolute(folder)
+		for name in files:
+			var out := FileAccess.open(folder + name, FileAccess.WRITE)
+			if out:
+				out.store_buffer(files[name])
+				out.close()
+		added += 1
+	if added == 0:
+		return "No sheet.png in that .zip"
+	return ""
+
+
+static func delete(id: String) -> void:
+	var e := _find(Content.data(), id)
+	if e == null or e.custom_dir == "" or not e.custom_dir.begins_with(DIR):
+		return
+	var folder := e.custom_dir.trim_suffix("/") + "/"
+	for f in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder + f)
+	DirAccess.remove_absolute(folder)
 
 
 const EXAMPLE_INFO := """# Your character. Paint over sheet.png (keep every pose in the same square) and icon.png.
@@ -198,8 +281,9 @@ Every folder in here is a character. Pick them from the CUSTOM window on the
 character select screen. Online, the others get yours from you automatically, so
 they see you as it too.
 
-The easy way: CUSTOM, then NEW, then pick your sprite sheet (and a portrait if
-you like). Or make a folder here yourself with:
+The easy way: CUSTOM, then NEW, then pick your sprite sheet (and a portrait and
+voice lines if you like). IMPORT takes a .zip of character folders, SHARE makes
+one of yours. Or make a folder here yourself with:
   sheet.png       the sprite sheet, in the same layout as the character whose moves
                   it has (TEMPLATE in the NEW window saves theirs to draw over). A
                   bigger sheet with the same grid shows in more detail.

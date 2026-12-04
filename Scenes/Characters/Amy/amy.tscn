@@ -4,7 +4,7 @@
 [ext_resource type="AudioStream" uid="uid://dee4hmkebngud" path="res://Sounds/CharacterVoiceLines/Amy/ALL01_V05_AM.aif.wav" id="2_27prs"]
 [ext_resource type="PackedScene" uid="uid://bl17rh8kbubo" path="res://Scenes/Characters/Components/Air Actions/swipe_attack.tscn" id="2_oejq8"]
 [ext_resource type="AudioStream" uid="uid://6lhmg0dn7b4q" path="res://Sounds/CharacterVoiceLines/Amy/ALL01_V06_AM.aif.wav" id="3_7sq37"]
-[ext_resource type="PackedScene" uid="uid://cqpabthyx2bvr" path="res://Scenes/Characters/Components/Air Actions/flick.tscn" id="3_ysoxq"]
+[ext_resource type="Script" path="res://Scripts/Characters/Components/Air Actions/double_jump.gd" id="3_ysoxq"]
 [ext_resource type="Script" uid="uid://847tj84js4yt" path="res://addons/trail_2d/trail_2d.gd" id="4_jjvf4"]
 [ext_resource type="PackedScene" uid="uid://dnggrubhy13x8" path="res://Scenes/Characters/Components/Air Actions/stomp.tscn" id="4_ocgdo"]
 [ext_resource type="AudioStream" uid="uid://bjuai3u2vqmk" path="res://Sounds/CharacterVoiceLines/Amy/ALL01_V11_AM.aif.wav" id="4_omiba"]
@@ -3040,8 +3040,10 @@ icon_background = ExtResource("5_7sq37")
 trail_ball_position = Vector2(0, 10)
 
 [node name="SwipeAttack" parent="." unique_id=1277984482 instance=ExtResource("2_oejq8")]
+push_forward = true
 
-[node name="Flick" parent="." unique_id=2083981428 instance=ExtResource("3_ysoxq")]
+[node name="DoubleJump" type="Node" parent="." unique_id=2083981428]
+script = ExtResource("3_ysoxq")
 
 [node name="Stomp" parent="." unique_id=1653375046 instance=ExtResource("4_ocgdo")]
 carry_x_speed = true

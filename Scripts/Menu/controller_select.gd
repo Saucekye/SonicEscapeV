@@ -176,6 +176,9 @@ func _back() -> void:
 func _hover(item: Object) -> void:
 	_unhover()
 	_hovered = item
+	var manager := screen.get_node_or_null("Charborder")
+	if manager and manager.has_method("show_slot"):
+		manager.show_slot(item)
 	if item is SelectableCharacter:
 		item._on_mouse_entered()      # same hover animation and sound as the mouse
 	elif item.has_method("set_hovered"):

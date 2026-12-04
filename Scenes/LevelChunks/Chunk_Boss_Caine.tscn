@@ -962,7 +962,8 @@ positions = [NodePath("../GokuBlackPosition"), NodePath("../GokuBlackPosition2")
 material = SubResource("ShaderMaterial_grv3d")
 position = Vector2(0, -8)
 texture = ExtResource("14_grv3d")
-hframes = 61
+hframes = 37
+vframes = 2
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="GoatBlack" unique_id=1136494373]
 root_node = NodePath("../Sprite2D")

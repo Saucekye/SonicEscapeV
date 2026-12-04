@@ -220,19 +220,19 @@ region = Rect2(3600, 0, 360, 589)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_g6syn"]
 atlas = ExtResource("11_2hb08")
-region = Rect2(3960, 0, 360, 589)
+region = Rect2(0, 589, 360, 589)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e8n5q"]
 atlas = ExtResource("11_2hb08")
-region = Rect2(4320, 0, 360, 589)
+region = Rect2(360, 589, 360, 589)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_qitnt"]
 atlas = ExtResource("11_2hb08")
-region = Rect2(4680, 0, 360, 589)
+region = Rect2(720, 589, 360, 589)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_pkx8t"]
 atlas = ExtResource("11_2hb08")
-region = Rect2(5040, 0, 360, 589)
+region = Rect2(1080, 589, 360, 589)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_6uevc"]
 animations = [{
@@ -313,59 +313,59 @@ region = Rect2(3315, 0, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_i221n"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(3978, 0, 663, 590)
+region = Rect2(0, 590, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1ul0y"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(4641, 0, 663, 590)
+region = Rect2(663, 590, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_poub0"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(5304, 0, 663, 590)
+region = Rect2(1326, 590, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_8nsk8"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(5967, 0, 663, 590)
+region = Rect2(1989, 590, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_pfxhj"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(6630, 0, 663, 590)
+region = Rect2(2652, 590, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_aa2fy"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(7293, 0, 663, 590)
+region = Rect2(3315, 590, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_2fitl"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(7956, 0, 663, 590)
+region = Rect2(0, 1180, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_3gonn"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(8619, 0, 663, 590)
+region = Rect2(663, 1180, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1froo"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(9282, 0, 663, 590)
+region = Rect2(1326, 1180, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_4p233"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(9945, 0, 663, 590)
+region = Rect2(1989, 1180, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_gd8fm"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(10608, 0, 663, 590)
+region = Rect2(2652, 1180, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_80h5h"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(11271, 0, 663, 590)
+region = Rect2(3315, 1180, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_mvsfr"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(11934, 0, 663, 590)
+region = Rect2(0, 1770, 663, 590)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_vd8ge"]
 atlas = ExtResource("15_4gbhp")
-region = Rect2(12597, 0, 663, 590)
+region = Rect2(663, 1770, 663, 590)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_wmmba"]
 animations = [{

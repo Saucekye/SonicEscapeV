@@ -130,7 +130,10 @@ func force_unhover():
 
 
 func _on_input_event(viewport: Viewport, event: InputEvent, shape_idx: int):
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	# Phones pick on letting go, so swiping the list doesn't pick who you touched
+	if event.pressed if not Test.mobile else (not event.pressed and not CharacterManager.swiped):
 		select_sprite()
 		$AudioStreamPlayer2.play()
 

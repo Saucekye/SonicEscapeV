@@ -20,9 +20,45 @@ static func folders() -> Array[String]:
 	return out
 
 
-# Adding files only works in the downloadable game
-static func can_add_files() -> bool:
-	return not OS.has_feature("web")
+# Phones and the web version have no folder to open: songs are added with ADD SONGS
+static func can_open_folder() -> bool:
+	return not OS.has_feature("web") and not OS.has_feature("mobile")
+
+
+# Picked songs, copied into your music folder. How many went in
+static func add_files(paths: Array) -> int:
+	DirAccess.make_dir_recursive_absolute(USER_FOLDER)
+	var n := 0
+	for p in paths:
+		var bytes := FileAccess.get_file_as_bytes(p)
+		if bytes.is_empty() or not str(p).get_extension().to_lower() in EXTENSIONS:
+			continue
+		var f := FileAccess.open(USER_FOLDER.path_join(str(p).get_file()), FileAccess.WRITE)
+		if f:
+			f.store_buffer(bytes)
+			f.close()
+			n += 1
+		if str(p).begins_with(FilePicker.IMPORTS):
+			DirAccess.remove_absolute(p)
+	return n
+
+
+static func is_yours(id: String) -> bool:
+	return id.begins_with("file:" + ProjectSettings.globalize_path(USER_FOLDER))
+
+
+# Gone from the folder and every playlist
+static func delete_song(id: String) -> void:
+	if not is_yours(id):
+		return
+	DirAccess.remove_absolute(id.substr(5))
+	_cache.erase(id)
+	for name in playlist_names():
+		var ids := playlist(name)
+		if id in ids:
+			while id in ids:
+				ids.erase(id)
+			save_playlist(name, ids)
 
 
 static func open_folder() -> void:

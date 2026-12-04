@@ -263,6 +263,7 @@ func _setup_button_focus():
 		$Panel/Keybind/Button.focus_mode = Control.FOCUS_ALL
 
 func _process(_delta):
+	_fit_settings()
 	var camera = get_viewport().get_camera_2d()
 
 	if current_scene == "Salvage":
@@ -270,9 +271,10 @@ func _process(_delta):
 		$Panel.position = get_viewport().get_visible_rect().size * 0.5
 		$Panel.scale = Vector2(2, 2)
 	else:
-		$Panel.scale = Vector2.ONE
-		if camera:
-			$Panel.global_position = camera.global_position
+		# On the screen, not in the world: the same size it looked before, centred
+		follow_viewport_enabled = false
+		$Panel.position = get_viewport().get_visible_rect().size * 0.5
+		$Panel.scale = camera.zoom if camera else Vector2.ONE
 	# Salvage: no Restart
 	if has_node("Panel/Menu/Restart"):
 		$Panel/Menu/Restart.visible = current_scene != "Salvage" and not Net.online   # online it would restart only your copy of the floor
@@ -574,3 +576,18 @@ func _on_song_chosen(i: int) -> void:
 		MusicManager.play()
 		MusicManager.node2d_track_index = i
 
+# SETTINGS ON SMALL SCREENS: the list is taller than a phone's screen, so it's shrunk to fit (and centred)
+const SETTINGS_SCREEN_USE := 0.94   # how much of the screen's height it may use
+
+func _fit_settings() -> void:
+	var st := get_node_or_null("Panel/Settings") as Control
+	if st == null or not st.is_visible_in_tree():
+		return
+	var need: Vector2 = st.get_combined_minimum_size()
+	var room: Vector2 = get_viewport().get_visible_rect().size / $Panel.scale   # in the Panel's own size
+	var k := minf(1.0, minf(room.y * SETTINGS_SCREEN_USE / maxf(need.y, 1.0), room.x * SETTINGS_SCREEN_USE / maxf(need.x, 1.0)))
+	var w := maxf(st.size.x, need.x)
+	st.size = Vector2(w, need.y)
+	st.pivot_offset = Vector2.ZERO
+	st.scale = Vector2(k, k)
+	st.position = Vector2(-w * k * 0.5, -need.y * k * 0.5)   # the Panel sits in the middle of the screen

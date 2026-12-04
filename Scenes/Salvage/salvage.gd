@@ -1962,7 +1962,7 @@ const TOP_DOWN_TIP := "Feeling sick? Turn on Salvage Top-Down in the settings."
 
 func _sign_controls() -> Array:
 	if Test.mobile:
-		return ["CONTROLS", "\n".join(["Move: Left side", "Look: Right side", "", TOP_DOWN_TIP])]
+		return ["CONTROLS", "\n".join(["Move: Left side (push all the way to run)", "Look: Right side", "Use: USE button, or tap", "", TOP_DOWN_TIP])]
 	var rows := [
 		["Move", _keys_for(["forward", "left", "back", "right"])],
 		["Look", "Mouse"],

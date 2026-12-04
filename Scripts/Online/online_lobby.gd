@@ -178,7 +178,13 @@ func _ready() -> void:
 		col.add_child(name_l)
 		row.add_child(col)
 		_slots.append([name_l, icon])
-	var hint := _label("LEFT / RIGHT to choose your character", 22, Color(0.75, 0.75, 0.8))
+		# Tap your own character to switch to the next one
+		var slot_id := _slots.size()
+		icon.mouse_filter = Control.MOUSE_FILTER_STOP
+		icon.gui_input.connect(func(ev: InputEvent):
+			if slot_id == Net.my_id and ((ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed)):
+				_cycle(1))
+	var hint := _label("Tap  <  >  or your character to change" if Test.mobile else "LEFT / RIGHT to choose your character", 22, Color(0.75, 0.75, 0.8))
 	_room.add_child(hint)
 	_direct_label = _label("", 18, Color(0.55, 0.85, 0.6))
 	_room.add_child(_direct_label)
@@ -186,10 +192,16 @@ func _ready() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)
 	_room.add_child(buttons)
-	buttons.add_child(_button("<", func(): _cycle(-1)))
+	var prev := _button("<", func(): _cycle(-1))
+	var next := _button(">", func(): _cycle(1))
+	if Test.mobile:   # big enough for a thumb
+		for arrow in [prev, next]:
+			arrow.custom_minimum_size = Vector2(110, 80)
+			arrow.add_theme_font_size_override("font_size", 40)
+	buttons.add_child(prev)
 	_start_btn = _button("START", _on_start)
 	buttons.add_child(_start_btn)
-	buttons.add_child(_button(">", func(): _cycle(1)))
+	buttons.add_child(next)
 	buttons.add_child(_button("LEAVE", _on_leave))
 	# Talking: text chat and voice chat, here in the room as in the game
 	var talk := HBoxContainer.new()
