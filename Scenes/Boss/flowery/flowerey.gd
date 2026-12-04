@@ -90,6 +90,25 @@ enum State { INACTIVE, INTRO, IDLE, ATTACKING, TRANSITION, DYING }
 @export_subgroup("Audio Buses")
 @export var sfx_bus: StringName = &"SFX"
 
+@export_subgroup("Intro")
+@export var intro_enabled: bool = true
+@export var intro_delay: float = 1.0 # seconds before the intro starts
+@export var intro_anim: StringName = &"Floweridle" # Flowery's phase 1 intro animation
+@export var intro_voice: AudioStream
+@export var phase2_intro_anim: StringName = &"Floweridle"
+@export var phase2_intro_voice: AudioStream
+@export var intro_player_ball_anim: StringName = &"ball" # animation names on the PLAYER
+@export var intro_player_run_anim: StringName = &"Dash max"
+@export var intro_start_height: float = 350.0 # how far above the ground they fly in from
+@export var intro_jump_time: float = 0.8
+@export var intro_jump_height: float = 150.0 # extra bulge of the arc
+@export var intro_run_time: float = 0.8
+@export var intro_run_distance: float = 200.0 # how much of the way is run after landing
+
+@export_subgroup("Camera")
+@export var arena_camera: Camera2D # empty: the first Camera2D in the arena
+@export var hide_side_walls_on_wide_screens: bool = true
+
 @export_group("Phase 1")
 # =====================================================================
 @export_subgroup("Attack: Jarona (homing lunge)")
@@ -1057,6 +1076,7 @@ class HeartLilypad extends Node2D:
 func _ready() -> void:
 	_rng.randomize()
 	_srng.randomize()
+	_setup_camera()
 	if scale_health_with_level:
 		max_health = min(75, max(15, Test.level * 2))
 	max_health = Test.boss_health(max_health)
@@ -1118,6 +1138,10 @@ func _start_fight() -> void:
 	_emit_health()
 	if lyrics:
 		lyrics.start()
+	if intro_enabled:
+		await play_intro(intro_anim, intro_voice)
+		if state != State.INTRO:
+			return
 	_enter_idle()
 
 
@@ -1168,7 +1192,7 @@ func net_event(m: Dictionary) -> void:
 		_net_hitboxes(m)
 		return
 	var attack := StringName(str(m.get("n", "")))
-	if _transition_started or state == State.INACTIVE or state == State.DYING:
+	if _transition_started or state == State.INACTIVE or state == State.INTRO or state == State.DYING:
 		return
 	if not String(attack).begins_with("attack_") or not has_method(attack):
 		return
@@ -1266,7 +1290,7 @@ func net_state() -> Dictionary:
 
 # (Client) show him exactly where the host has him
 func net_apply_state(d: Dictionary) -> void:
-	if d.is_empty() or state == State.INACTIVE or state == State.DYING or _transition_started:
+	if d.is_empty() or state == State.INACTIVE or state == State.INTRO or state == State.DYING or _transition_started:
 		return
 	_net_pos = Vector2(float(d.x), float(d.y))
 	_net_has_pos = true
@@ -1634,6 +1658,145 @@ func _attacks_finished() -> void:
 		await _run_finale()
 	elif not _out:
 		_done_here = true
+
+
+# ---------------- CAMERA ----------------
+# A running section: the side walls must never show, on PC or phone.
+func _setup_camera() -> void:
+	var cam := arena_camera
+	if cam == null and get_parent():
+		var found := get_parent().find_children("*", "Camera2D", true, false)
+		if not found.is_empty():
+			cam = found[0] as Camera2D
+	if cam == null:
+		push_warning("Flowery: no arena camera found, set arena_camera in the Inspector")
+		return
+	cam.set_meta("touch_fitted", true) # the touch controls won't zoom this one out
+	if not hide_side_walls_on_wide_screens:
+		return
+	# Screens wider than the game's own shape would see further sideways: zoom in to match
+	var view := get_viewport().get_visible_rect().size
+	var base_aspect := float(ProjectSettings.get_setting("display/window/size/viewport_width")) \
+			/ float(ProjectSettings.get_setting("display/window/size/viewport_height"))
+	var wider := (view.x / view.y) / base_aspect
+	if wider <= 1.001:
+		return
+	var bottom := cam.offset.y + view.y * 0.5 / cam.zoom.y # keep the floor where it is
+	cam.zoom *= wider
+	cam.offset.y = bottom - view.y * 0.5 / cam.zoom.y
+
+
+# ---------------- INTRO ----------------
+# Flowery plays an animation and a voice line while the players jump in from the left and run.
+# Phase 1 calls it from _start_fight(). For phase 2: await play_intro(phase2_intro_anim, phase2_intro_voice)
+func play_intro(boss_anim: StringName, voice: AudioStream) -> void:
+	state = State.INTRO
+	timer.stop()
+	for p in _my_players():
+		if p is Node2D and is_instance_valid(p):
+			_player_entrance(p) # runs on its own: waits off screen, then flies in
+	if intro_delay > 0.0:
+		await get_tree().create_timer(intro_delay).timeout
+		if state != State.INTRO:
+			return
+	_play_anim(boss_anim)
+	var length := intro_jump_time + intro_run_time
+	if anim.has_animation(boss_anim):
+		length = maxf(length, anim.get_animation(boss_anim).length)
+	if voice:
+		voice_player.stream = voice
+		voice_player.play()
+		length = maxf(length, voice.get_length())
+	await get_tree().create_timer(length).timeout
+
+
+func _player_entrance(p: Node2D) -> void:
+	var goal := p.global_position
+	if _online(): # side by side instead of on top of each other
+		goal.x -= 60.0 * (_sync.net.my_id - 1)
+
+	var was_physics := p.is_physics_processing()
+	var was_process := p.is_processing()
+	p.set_physics_process(false) # no gravity or controls while we move them
+	p.set_process(false)
+	# An AnimationTree would keep overriding the animations we play
+	var trees: Array = []
+	for tree in p.find_children("*", "AnimationTree", true, false):
+		if tree.active:
+			tree.active = false
+			trees.append(tree)
+
+	# Land on the ground: find it below where they are
+	if p is CharacterBody2D:
+		var from: Transform2D = p.global_transform
+		from.origin = goal
+		var hit := KinematicCollision2D.new()
+		if p.test_move(from, Vector2.DOWN * 3000.0, hit):
+			goal.y += hit.get_travel().y
+
+	var view: Rect2 = get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()
+	var start := Vector2(view.position.x - 120.0, goal.y - intro_start_height)
+	var land := Vector2(maxf(goal.x - intro_run_distance, start.x), goal.y)
+	var sprite_node := p.get_node_or_null("Sprite2D") as Sprite2D
+	if sprite_node:
+		sprite_node.flip_h = false # facing right
+	var ball: Array = [intro_player_ball_anim, finale_spindash_anim, &"jump"]
+	var running: Array = [intro_player_run_anim, &"running", &"sprint"]
+
+	# 1) flying down in an arc, as a ball
+	p.global_position = start
+	var jump := p.create_tween()
+	if intro_delay > 0.0:
+		jump.tween_interval(intro_delay)
+	jump.tween_method(_intro_arc.bind(p, start, land, ball), 0.0, 1.0, maxf(intro_jump_time, 0.01))
+	await jump.finished
+	if not is_instance_valid(p):
+		return
+
+	# 2) running forward
+	var run := p.create_tween()
+	run.tween_method(_intro_run.bind(p, land, goal, running), 0.0, 1.0, maxf(intro_run_time, 0.01))
+	await run.finished
+	if not is_instance_valid(p):
+		return
+
+	if p is CharacterBody2D:
+		p.velocity = Vector2.ZERO
+	for tree in trees:
+		if is_instance_valid(tree):
+			tree.active = true
+	p.set_physics_process(was_physics)
+	p.set_process(was_process)
+
+
+func _intro_arc(t: float, p: Node2D, start: Vector2, land: Vector2, names: Array) -> void:
+	var x := lerpf(start.x, land.x, t)
+	var y := lerpf(start.y, land.y, t * t) - sin(t * PI) * intro_jump_height # speeds up into the ground
+	p.global_position = Vector2(x, y)
+	_keep_player_anim(p, names)
+
+
+func _intro_run(t: float, p: Node2D, land: Vector2, goal: Vector2, names: Array) -> void:
+	p.global_position = land.lerp(goal, t)
+	_keep_player_anim(p, names)
+
+
+# Plays the first of these names the player has (ignoring upper/lower case), and keeps it playing
+func _keep_player_anim(p: Node, names: Array) -> void:
+	var players := p.find_children("*", "AnimationPlayer", true, false)
+	for wanted in names:
+		for ap in players:
+			for full_name in ap.get_animation_list():
+				if String(full_name).get_file().to_lower() == String(wanted).to_lower():
+					if ap.current_animation != full_name or not ap.is_playing():
+						ap.play(full_name)
+					return
+	if not p.has_meta("intro_warned_" + String(names[0])):
+		p.set_meta("intro_warned_" + String(names[0]), true)
+		var seen: Array = []
+		for ap in players:
+			seen.append_array(Array(ap.get_animation_list()))
+		push_warning("Flowery: no '%s' animation on the player. It has: %s" % [names[0], seen])
 
 
 # ---------------- TRAIL ----------------

@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://bg42bc20ofxy0" path="res://Scripts/UI/map.gd" id="5_xjt8x"]
 [ext_resource type="PackedScene" uid="uid://duaknis5weaum" path="res://Scenes/ScrollingPlatforms/FlowePlatformB.tscn" id="6_wua6y"]
 [ext_resource type="PackedScene" uid="uid://cw6374p1orbda" path="res://Scenes/ScrollingPlatforms/FlowePlatformC.tscn" id="7_m2qmp"]
+[ext_resource type="AudioStream" uid="uid://dfwy628cvsue1" path="res://Scenes/Boss/flowery/snd_flowery_voiceclip_sorrytokeepaladyinwaiting.wav" id="7_od4oe"]
 [ext_resource type="AudioStream" uid="uid://bfgu85ajllrgt" path="res://misc/Flowery Voice Lines/snd_flowery_voiceclip_jarona1.wav" id="7_q6eon"]
 [ext_resource type="AudioStream" uid="uid://cds3lymtv8ixj" path="res://misc/Flowery Voice Lines/snd_flowery_voiceclip_jarona2.wav" id="8_f6gt2"]
 [ext_resource type="AudioStream" uid="uid://cytjc7yf5g0ve" path="res://misc/Flowery Voice Lines/snd_flowery_voiceclip_jarona3.wav" id="9_oqhua"]
@@ -206,6 +207,7 @@ zoom = Vector2(1.1, 1.1)
 [node name="Flowery" parent="." unique_id=14096194 node_paths=PackedStringArray("lyrics") instance=ExtResource("4_2gt5l")]
 position = Vector2(19, 507.00003)
 lyrics = NodePath("../CanvasLayer/FloweryLyrics")
+intro_voice = ExtResource("7_od4oe")
 jarona1Count = 6
 jarona1StartSpeed = 1500.0
 jarona1SpeedIncrease = 700.0
@@ -222,6 +224,11 @@ jarona3MiddleHeightMin = 240.0
 jarona3MiddleHeightMax = 350.0
 surge_texture = ExtResource("11_p4bxd")
 surge_sound = ExtResource("12_wua6y")
+lilypad_attack_count = 15
+lilypad_jump_speed_gain = 0.07
+ricochet_count = 16
+ricochet_start_speed = 700.0
+ricochet_max_speed = 1400.0
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1182778161]
 position = Vector2(1336, 8)
