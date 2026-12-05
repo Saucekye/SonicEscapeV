@@ -251,6 +251,7 @@ var hangable = false    ## Whether attachment is currently allowed (cleared on g
 
 
 func _ready():
+	_setup_small_box()
 	# Voice lines through the echo
 	var voice_player := get_node_or_null("Voice")
 	if voice_echo and voice_player and AudioServer.get_bus_index(Test.VOICE_ECHO_BUS) != -1:
@@ -323,6 +324,8 @@ func _physics_process(delta):
 	if is_player and not is_player_dead and global_position.y > Test.pit_y:
 		_fell_in_pit()
 		return
+	if is_player and not is_player_dead and global_position.y > Test.pit_y - PIT_CAMERA_STOP:
+		_stop_camera()   # falling out of the level: the camera stays, you drop out of sight
 	_ld_carry = maxf(_ld_carry - delta, 0.0)
 	if _light_dash(delta):
 		return
@@ -402,6 +405,7 @@ func _physics_process(delta):
 
 	# ── Rotation & Sprite Alignment ────────────────────────────────────
 	$CollisionShape2D.rotation = rot           # Collision shape snaps to floor angle immediately
+	_update_small_box()
 	$Sprite2D.rotation = lerp_angle($Sprite2D.rotation, rot, 0.25)
 	if finish_spinning:
 		# The trick finisher
@@ -1208,10 +1212,13 @@ func handle_floor_logic(delta):
 			crouch = true
 			ball = true
 			
-		# Auto-stand from ball when fully stopped on flat ground, unless you're holding down
-		if motion.x == 0 and abs(rot) < MIN_ROT_BALL and not (ball and inp_pressed("ui_down") and not inp_just_pressed("ui_accept")):
-			crouch = false
+		# Stopped on flat ground: out of the ball. Still holding down, you crouch
+		if motion.x == 0 and abs(rot) < MIN_ROT_BALL:
+			var was_ball: bool = ball
 			ball = false
+			crouch = inp_pressed("ui_down") and not inp_just_pressed("ui_accept")
+			if crouch and was_ball:
+				ap.play("Crouch")
 			direction = inp_axis("ui_left", "ui_right")   # a ball keeps its old direction
 			spindash()
 			
@@ -1687,7 +1694,7 @@ func player_death():
 		return
 	trail.visible = false
 	ap.speed_scale = 1
-	ap.play("death")
+	_death_fall()
 	sfx.volume_db = 10
 	sfx.pitch_scale = 1
 	sfx.stream = load("res://Sounds/SonicSFX/sonic-game-over-sfx.wav")
@@ -1707,7 +1714,7 @@ func _use_extra_life() -> void:
 	is_player_dead = true
 	trail.visible = false
 	ap.speed_scale = 1
-	ap.play("death")
+	_death_fall()
 	sfx.volume_db = 10
 	sfx.pitch_scale = 1
 	sfx.stream = load("res://Sounds/SonicSFX/sonic-game-over-sfx.wav")
@@ -1721,7 +1728,32 @@ func _use_extra_life() -> void:
 
 # Down a bottomless pit: the floor starts over, losing a life (if you have one) and
 # all your rings, but it's never a game over
-const PIT_FADE := 0.3   # seconds to black, and back in on the restarted floor
+const PIT_FADE := 0.5   # seconds to black, and back in on the restarted floor
+const PIT_HOLD := 0.9   # seconds looking at the empty pit before it goes black
+const PIT_CAMERA_STOP := 560.0   # the camera stops this far above the pit line (just under the lowest ground)
+var _held_camera: Camera2D
+
+# The camera stops following and stays where it is
+func _stop_camera() -> void:
+	if _held_camera:
+		return
+	for c in get_children():
+		if c is Camera2D and c.is_current():
+			_held_camera = c
+			var at: Vector2 = c.global_position
+			c.set_process(false)
+			c.top_level = true
+			c.global_position = at
+			return
+
+func _free_camera() -> void:
+	if _held_camera == null:
+		return
+	if is_instance_valid(_held_camera):
+		_held_camera.top_level = false
+		_held_camera.position = Vector2.ZERO
+		_held_camera.set_process(true)
+	_held_camera = null
 
 # Where a co-op partner or an online player is, if there's one still going
 func _pit_buddy() -> Vector2:
@@ -1743,6 +1775,7 @@ func _fell_in_pit() -> void:
 	# With others playing, you come back next to one of them and the floor carries on
 	var buddy := _pit_buddy()
 	if buddy != Vector2.INF:
+		_free_camera()
 		global_position = buddy + Vector2(0, -60)
 		velocity = Vector2.ZERO
 		motion = Vector2.ZERO
@@ -1751,6 +1784,10 @@ func _fell_in_pit() -> void:
 		return
 	is_player_dead = true
 	set_physics_process(false)
+	_stop_camera()
+	await get_tree().create_timer(PIT_HOLD).timeout   # a moment of the empty pit, then black
+	if not is_inside_tree():
+		return
 	# A black screen that lives on the root, so it can fade back in after the floor restarts
 	var layer := CanvasLayer.new()
 	layer.layer = 1000
@@ -2234,6 +2271,7 @@ func _come_back_after_death() -> void:
 		var n = before[key][0]
 		if is_instance_valid(n):
 			n.set(before[key][1], before[key][2])
+	sprite.z_index = _sprite_z_before
 	var buddy := _pit_buddy()
 	if buddy != Vector2.INF:
 		global_position = buddy + Vector2(0, -60)
@@ -2248,6 +2286,32 @@ func _come_back_after_death() -> void:
 	invincible = true
 
 
+# DYING: like a boss, a pop up and then a fall off the screen (the camera stays put)
+const DEATH_POP := 900.0        # how hard you're thrown up
+const DEATH_DRIFT := 160.0      # a little sideways, either way
+const DEATH_GRAVITY := 2600.0
+const DEATH_FRONT_Z := 100      # in front of everything, water included
+var _sprite_z_before := 0
+
+func _death_fall() -> void:
+	ap.play("death")
+	ap.seek(0.0, true)
+	ap.pause()                  # its frame and switched off hitboxes, but we do the moving
+	_sprite_z_before = sprite.z_index
+	sprite.rotation = 0.0
+	sprite.z_index = DEATH_FRONT_Z
+	var v := Vector2(randf_range(-DEATH_DRIFT, DEATH_DRIFT), -DEATH_POP)
+	var t := 0.0
+	while t < DOWN_DEATH_SHOW + 1.0:
+		await get_tree().process_frame
+		if not is_inside_tree() or not is_player_dead:
+			return   # gone, or back up (co-op)
+		var dt := get_process_delta_time()
+		t += dt
+		v.y += DEATH_GRAVITY * dt
+		sprite.global_position += v * dt
+
+
 # CO-OP / ONLINE: going down plays the same death as on your own, so everyone sees it
 const DOWN_DEATH_SHOW := 1.5   # seconds (the death animation's length) before you're gone
 var _down_dying := false
@@ -2259,7 +2323,7 @@ func _play_down_death(hide_after := true) -> void:
 	_layer_before = collision_layer
 	trail.visible = false
 	ap.speed_scale = 1
-	ap.play("death")
+	_death_fall()
 	sfx.volume_db = 10
 	sfx.pitch_scale = 1
 	sfx.stream = load("res://Sounds/SonicSFX/sonic-game-over-sfx.wav")
@@ -2454,3 +2518,69 @@ func _on_animation_player_animation_finished(anim_name: StringName) -> void:
 			return   # co-op / online: the others are still going
 		GlobalSignals.emit_signal("game_over")
 		
+
+
+# SMALLER WHEN CROUCHED, IN A BALL OR JUMPING
+
+@export var small_height := 0.6   ## crouched or in a ball, your collision and hitbox are this much of your standing height
+var _small_shape: CollisionShape2D
+var _small_off := 0.0             # how far down the small box sits, so your feet stay put
+var _hitbox_home := []            # [position, scale]
+var _is_small := false
+
+func _setup_small_box() -> void:
+	var main := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if main == null or not main.shape is RectangleShape2D:
+		return
+	var rect := main.shape as RectangleShape2D
+	_small_off = rect.size.y * (1.0 - small_height) * 0.5
+	_small_shape = CollisionShape2D.new()
+	_small_shape.name = "SmallShape"
+	var r := RectangleShape2D.new()
+	r.size = Vector2(rect.size.x, rect.size.y * small_height)
+	_small_shape.shape = r
+	_small_shape.disabled = true
+	add_child(_small_shape)
+	var hb := get_node_or_null("Hitbox") as Node2D
+	if hb:
+		_hitbox_home = [hb.position, hb.scale]
+
+
+func _update_small_box() -> void:
+	if _small_shape == null:
+		return
+	var main: CollisionShape2D = $CollisionShape2D
+	var want: bool = (ball or crouch or ap.current_animation == "jump") and not is_ready   # jumping is curled up too; is_ready: the peel out stands
+	if not want and _is_small and _blocked_above():
+		want = true   # stay small under a low ceiling
+	_small_shape.position = main.position + Vector2(0, _small_off).rotated(main.rotation)
+	_small_shape.rotation = main.rotation
+	if want == _is_small:
+		return
+	_is_small = want
+	main.disabled = want
+	_small_shape.disabled = not want
+	var hb := get_node_or_null("Hitbox") as Node2D
+	if hb and not _hitbox_home.is_empty():
+		var home_pos: Vector2 = _hitbox_home[0]
+		var home_scale: Vector2 = _hitbox_home[1]
+		var shape_node := hb.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		var h := 0.0
+		if shape_node and shape_node.shape is RectangleShape2D:
+			h = (shape_node.shape as RectangleShape2D).size.y * home_scale.y
+		hb.scale = Vector2(home_scale.x, home_scale.y * (small_height if want else 1.0))
+		hb.position = home_pos + Vector2(0, h * (1.0 - small_height) * 0.5 if want else 0.0)
+
+
+# Room to stand up?
+func _blocked_above() -> bool:
+	var main: CollisionShape2D = $CollisionShape2D
+	var rect := main.shape as RectangleShape2D
+	var top := RectangleShape2D.new()   # just the part above the small box, a bit narrower
+	top.size = Vector2(rect.size.x * 0.8, rect.size.y * (1.0 - small_height))
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = top
+	q.transform = main.global_transform * Transform2D(0.0, Vector2(0, -rect.size.y * small_height * 0.5))
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid()]
+	return not get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()

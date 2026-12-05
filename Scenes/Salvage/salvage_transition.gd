@@ -18,6 +18,7 @@ var black: ColorRect
 var elevator: Sprite2D
 var title_sprite: Sprite2D
 var anim_time := -1.0        # < 0 while the animation isn't playing
+static var _scene: PackedScene   # kept after the first time, so the next visit doesn't load it all again
 
 
 # Start the transition
@@ -74,6 +75,7 @@ func _run() -> void:
 	t = create_tween()
 	t.tween_property(elevator, "modulate:a", 1.0, 0.5)
 	await t.finished
+	_start_loading()   # Salvage loads while the elevator plays
 	await _wait(type_delay)
 	for i in letter_ends.size():
 		title_sprite.region_rect.size.x = letter_ends[i]
@@ -90,12 +92,32 @@ func _run() -> void:
 	anim_time = -1.0
 	get_tree().paused = false
 	Pause.current_scene = "Salvage"
-	get_tree().change_scene_to_file(SCENE)
+	get_tree().change_scene_to_packed(_loaded())
 	await _wait(0.25)
 	t = create_tween()
 	t.tween_property(black, "color:a", 0.0, 0.8)
 	await t.finished
 	queue_free()
+
+
+# In the background (where the platform has threads)
+func _start_loading() -> void:
+	if _scene == null and ResourceLoader.load_threaded_get_status(SCENE) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(SCENE, "PackedScene", true)
+
+
+func _loaded() -> PackedScene:
+	return scene()
+
+
+# Salvage's scene, loaded the first time it's wanted and kept
+static func scene() -> PackedScene:
+	if _scene == null:
+		if ResourceLoader.load_threaded_get_status(SCENE) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_scene = ResourceLoader.load_threaded_get(SCENE) as PackedScene   # waits if it isn't done yet
+		if _scene == null:
+			_scene = load(SCENE)
+	return _scene
 
 
 func _wait(seconds: float) -> void:

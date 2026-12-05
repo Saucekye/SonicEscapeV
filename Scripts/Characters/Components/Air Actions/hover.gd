@@ -1,5 +1,8 @@
 extends Components_Action
 
+@export var sparkle := true    ## little stars while you use it
+const SPARKLES := preload("res://Scripts/Effects/ability_sparkles.gd")
+
 func action() -> void:
 	# Glide
 	if player.flying == true and player.inp_pressed("ui_accept"):
@@ -56,6 +59,8 @@ func _dash(direction):
 	# BUG: glide_direction is computed but never applied — the character won't gain
 	#      forward momentum from the glide start unless they were already moving.
 	# TODO: add  motion.x = 1100 * glide_direction  if abs(motion.x) < 1100
+	if sparkle:
+		SPARKLES.start(player)
 	player.falling = false
 	player.ball = false
 	player.crouch = false

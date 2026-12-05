@@ -15,6 +15,7 @@
 [ext_resource type="Shader" uid="uid://cuyis2wsllxj" path="res://Shaders/crteffect.gdshader" id="10_4o5oy"]
 [ext_resource type="Texture2D" uid="uid://djn4etla1nvt7" path="res://Sprites/Characters/Shadow/Shadowicon.png" id="11_2kwsm"]
 [ext_resource type="Texture2D" uid="uid://jw6ns1f614sb" path="res://Sprites/UI/Icon/UI Icon White.png" id="12_h7w7x"]
+[ext_resource type="Texture2D" uid="uid://dday5ja045cnm" path="res://Sprites/UI/Icon/UI Icon Dark Neon.png" id="41_sage_icon"]
 [ext_resource type="Texture2D" uid="uid://cus77x304r23l" path="res://Sprites/UI/Icon/UI Icon Pink.png" id="12_up6kj"]
 [ext_resource type="Texture2D" uid="uid://ct1k0atkrirav" path="res://Sprites/Characters/Silver/icon.png" id="13_dhxux"]
 [ext_resource type="Texture2D" uid="uid://cp34mgs8rprwn" path="res://Sprites/UI/Icon/UI Icon Black.png" id="13_g0mmr"]
@@ -885,18 +886,11 @@ texture = ExtResource("12_h7w7x")
 sprite2_texture = ExtResource("13_dhxux")
 hover_color = Color(0.62, 1, 0.93, 1)
 
-[node name="Sage" type="AnimatedSprite2D" parent="Charborder" unique_id=1635988817]
-modulate = Color(0.41568628, 0.41568628, 0.41568628, 1)
+[node name="Sage" parent="Charborder" unique_id=1635988817 instance=ExtResource("2_d8uyd")]
 position = Vector2(-352, 576)
-scale = Vector2(3, 3)
-sprite_frames = SubResource("SpriteFrames_thrnm")
-autoplay = "default"
-frame_progress = 0.2057189
-
-[node name="Sageicon" type="Sprite2D" parent="Charborder/Sage" unique_id=1073617707]
-position = Vector2(-8.000002, -8.000004)
-scale = Vector2(0.06, 0.06)
-texture = ExtResource("40_sage")
+texture = ExtResource("41_sage_icon")
+sprite2_texture = ExtResource("40_sage")
+hover_color = Color(0.55, 1, 0.92, 1)
 
 [node name="Rouge" parent="Charborder" unique_id=606043377 instance=ExtResource("2_d8uyd")]
 position = Vector2(-336, 150)

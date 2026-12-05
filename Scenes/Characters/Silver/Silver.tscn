@@ -3045,7 +3045,7 @@ position = Vector2(0.0799999, 0.280001)
 z_index = 1
 width = 30.0
 width_curve = SubResource("Curve_7xxox")
-default_color = Color(1, 0.835333, 0.24, 0.466667)
+default_color = Color(0.45882353, 1, 0.8980392, 0.5254902)
 script = ExtResource("4_02bp8")
 length = 20
 

@@ -4217,6 +4217,16 @@ func in_exit_car(world: Vector3) -> bool:
 	return absf(l.x) < 1.15 and l.z > -0.55 and l.z < 1.6 and l.y > -0.5 and l.y < 2.5
 
 
+# Your picks, starting with the one you're playing as
+func _team() -> Array:
+	var team := [Test.characterone, Test.charactertwo, Test.characterthree, Test.characterfour].filter(
+			func(c): return c != "" and Content.character(c) != null)
+	if team.is_empty():
+		return [Test.characterone]
+	var i := clampi(Test.current_character_index, 0, team.size() - 1)
+	return team.slice(i) + team.slice(0, i)
+
+
 # Players Render layers
 func _build_players(pads: Array) -> void:
 	var count := 2 if pads[1] >= 0 else 1
@@ -4226,6 +4236,8 @@ func _build_players(pads: Array) -> void:
 	var size_now: Vector2i = ps1_resolution if ps1_on() else render_size
 	var res := size_now if count == 1 else Vector2i(size_now.x, size_now.y / 2)
 	var chars := [Test.characterone, Test.charactertwo]
+	if count == 1 and not Net.online:
+		chars[0] = _team()[0]   # whoever you switched to in the last floor
 	if Net.online and Net.peers.has(Net.my_id):
 		chars[0] = Net.peers[Net.my_id]["char"]
 	for i in count:
@@ -4363,11 +4375,11 @@ func _build_others() -> void:
 	# AI teammates: alone, your 2nd, 3rd and 4th picks follow you
 	if not Net.online:
 		var coop_pair := players.size() == 2
-		var picks := [Test.characterthree, Test.characterfour] if coop_pair else [Test.charactertwo, Test.characterthree, Test.characterfour]
+		var picks: Array = [Test.characterthree, Test.characterfour] if coop_pair else _team().slice(1)
 		var n := 0
 		for k in picks.size():
 			var name: String = picks[k]
-			if name == "" or name == Test.characterone:
+			if name == "" or name == players[0].character:
 				continue
 			var tm = _make_sprite(name, 1)
 			if tm == null:

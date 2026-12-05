@@ -688,7 +688,7 @@ func _head_start_to(floor_level: int, cost: int) -> void:
 
 # The items Salvage can have, from its scene
 func _market_items() -> Array:
-	var state := (load(SALVAGE_SCENE) as PackedScene).get_state()
+	var state := preload("res://Scenes/Salvage/salvage_transition.gd").scene().get_state()   # loaded once, kept for Salvage itself
 	for i in state.get_node_property_count(0):
 		if state.get_node_property_name(0, i) == "item_kinds":
 			return (state.get_node_property_value(0, i) as Array).filter(func(k): return k != null)

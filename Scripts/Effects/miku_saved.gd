@@ -4,11 +4,11 @@ extends RefCounted
 const OC_SCENE := "res://Scenes/Obstacles/Ocs/ocs.tscn"
 
 
-# The scene to spawn where a Miku appears
-static func rescue_scene(miku_scene: PackedScene, r: RandomNumberGenerator = null) -> PackedScene:
+# The scene to spawn where a Miku appears. OCs only in rest areas and boss fights
+static func rescue_scene(miku_scene: PackedScene, r: RandomNumberGenerator = null, allow_oc := true) -> PackedScene:
 	if Test.playtest_look:
 		return load(OC_SCENE) if Test.playtest_rescue_is_oc else miku_scene   # the Sonic Escape panel's Play
-	if (r.randf() if r else randf()) < Content.data().oc_chance:   # how often an OC appears instead of a Miku
+	if allow_oc and (r.randf() if r else randf()) < Content.data().oc_chance:   # how often an OC appears instead of a Miku
 		return load(OC_SCENE)
 	return miku_scene
 

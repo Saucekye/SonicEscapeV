@@ -2,6 +2,8 @@ extends Components_Action
 # Amy's double jump: press jump again in the air for a second jump. Back when she lands.
 
 @export var strength := 0.9   ## how high the second jump goes, compared to a normal jump
+@export var sparkle := true    ## little stars while you use it
+const SPARKLES := preload("res://Scripts/Effects/ability_sparkles.gd")
 
 func action() -> void:
 	if not (player.inp_just_pressed("ui_accept") and player.can_dash and not player.wall_cast.is_colliding() and not player.wall_cast_2.is_colliding() and not player.is_coyote_time_active()):
@@ -22,3 +24,5 @@ func action() -> void:
 	player.sfx.stream = load("res://Sounds/SonicSFX/SA_113.wav")
 	player.sfx.play()
 	player.smokeemit()
+	if sparkle:
+		SPARKLES.start(player, true)

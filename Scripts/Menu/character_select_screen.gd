@@ -26,7 +26,7 @@ func _ready():
 	Test.charactertwo = ""
 	Test.characterthree = ""
 	Test.characterfour = ""
-	Test.rings = 100
+	Test.rings = 0
 	Test.p2_rings = 0
 	Test.p2_meter = 100
 	Test.mikus_saved = 0   # new run
