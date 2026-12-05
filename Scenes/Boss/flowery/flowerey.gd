@@ -10,6 +10,7 @@ signal lunge_done
 # Halfway transition internals (the transition waits for both before showing the heart)
 signal voices_finished
 signal wipe_finished
+signal phase1_finished(hp: int) # the finale is over: the level generator loads phase 2
 # Lilypad chain: how many jumps in a row the heart has made (0 = not jumping). Use it to speed attacks up.
 signal lilypad_chain_changed(count: int)
 
@@ -32,8 +33,9 @@ enum State { INACTIVE, INTRO, IDLE, ATTACKING, TRANSITION, DYING }
 # false: the max_health value below is used as is.
 @export var scale_health_with_level: bool = true
 @export var max_health: int = 30
-# Fraction of his real HP the bar shows (the top part). 0.5 = the bar is empty when he reaches 50%.
-@export_range(0.1, 1.0, 0.05) var visible_health_fraction: float = 0.5
+# Phase 2's health bar, as a fraction of phase 1's max_health. In phase 1 his health never drops below 1:
+# reaching 1 HP starts the middle point (transition).
+@export_range(0.05, 1.0, 0.05) var phase2_health_fraction: float = 0.5
 
 @export_subgroup("Phases")
 @export var phase_thresholds: Array[float] = [0.5]
@@ -174,9 +176,8 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 @export_group("Middle Point (Transition)")
 # =====================================================================
 @export_subgroup("1. Parry, Exit & Voices")
-# At transition_health_ratio of his HP his health locks there, he gets parried and leaves the screen.
+# When his health reaches 1 (it never goes lower in phase 1) he gets parried and leaves the screen.
 @export var halfway_transition: bool = true
-@export_range(0.0, 1.0, 0.01) var transition_health_ratio: float = 0.5
 @export var parried_anim: StringName = &"Deflected" # the "parried" animation (the one the recoil already uses)
 @export var parried_hold_time: float = 0.5 # how long he stays on screen playing it before leaving
 @export var exit_direction: Vector2 = Vector2.RIGHT # direction he flies off in (to the right, off screen)
@@ -611,6 +612,7 @@ var _last_voice_line: AudioStream
 var _last_attack: StringName = &""
 var _fight_requested: bool = false
 var _home_position: Vector2
+var _phase1_done: bool = false # phase1_finished has been emitted (it only ever is once)
 
 # Online
 var _sync: Node = null # boss_sync, only set in online games
@@ -1100,8 +1102,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	# Safety: never leave the game stuck in slow motion
+	# Safety: never leave the game stuck in slow motion, or the players frozen
 	Engine.time_scale = 1.0
+	_unfreeze_players()
 
 
 # The chunk's level script handles "end" in _on_node_2d_end. Connecting it from code means
@@ -1214,6 +1217,8 @@ func net_event(m: Dictionary) -> void:
 
 # (Client) the host's health
 func net_set_health(value: int) -> void:
+	if halfway_transition:
+		value = maxi(value, _transition_hp()) # locked at 1 hp: a host's number can never defeat phase 1
 	health = value
 	_emit_health()
 	if health <= 0 and state != State.DYING:
@@ -1887,14 +1892,11 @@ func _return_home() -> void:
 
 
 # ---------------- HEALTH UI ----------------
-# The bar only shows the top slice of his HP (visible_health_fraction), so it looks empty
-# when he reaches the halfway point. The real "health" is never touched here.
+# The bar shows his whole health pool. In phase 1 his health stops at 1 (see _transition_hp),
+# so the bar is almost empty when the middle point starts.
 func _emit_health() -> void:
-	var shown_max := int(ceil(max_health * visible_health_fraction))
-	var hidden := max_health - shown_max # the part of his HP the bar doesn't show
-	var shown := clampi(health - hidden, 0, shown_max)
-	health_changed.emit(shown, shown_max)
-	update_health_bar.emit(shown, shown_max)
+	health_changed.emit(health, max_health)
+	update_health_bar.emit(health, max_health)
 
 
 # ---------------- ATTACK LOOP ----------------
@@ -2628,18 +2630,19 @@ func _on_hit_box_area_entered(area: Area2D) -> void:
 				p.bounce = 0
 
 
-# The HP the fight locks at when the halfway transition triggers.
+# The HP the fight locks at in phase 1. Reaching it triggers the halfway transition.
 func _transition_hp() -> int:
-	return int(ceil(max_health * transition_health_ratio))
+	return 1
 
 
 func take_damage(amount: int = 1) -> void:
 	if state == State.DYING or state == State.INTRO or state == State.INACTIVE or state == State.TRANSITION:
 		return
 
-	# Until the transition has happened, health can't drop below the halfway point
+	# Until the transition has happened, health can't drop below _transition_hp() (1)
 	var use_transition := halfway_transition and not _transition_started
-	var min_health := _transition_hp() if use_transition else 0
+	# With the halfway transition on, phase 1 never goes below the lock (1 hp), before AND after the transition
+	var min_health := _transition_hp() if halfway_transition else 0
 	health = max(health - amount, min_health)
 	_emit_health()
 	hit_sfx.pick_random().play()
@@ -2676,6 +2679,8 @@ func _flash(duration: float = 0.1) -> void:
 
 # ---------------- PHASES ----------------
 func _update_phase() -> void:
+	if halfway_transition and not _transition_started:
+		return # phase 2 is its own scene now; don't switch attack pools mid-bar
 	var ratio := health / float(max_health)
 	var new_phase := 0
 	for threshold in phase_thresholds:
@@ -2700,7 +2705,8 @@ func _on_phase_started(_new_phase: int) -> void:
 #   wipe_start_delay later the rectangles start covering the screen (it ends fully black, then the background stripes fade in)
 #   when voice 2 AND the wipe are both done: the heart fades in and the player controls it
 #   then                  the attacks (lilypads, bomb flowers, words, straight shots, rising bullets)
-#   then                  the finale (voice line, lunge, clash + timing meter, knockback, video, white). The fight stops there.
+#   then                  the finale (voice line, lunge, clash + timing meter, knockback, video, white).
+#   then                  phase1_finished is emitted and the level generator loads phase 2.
 # NOTE: _update_phase() is NOT called here, so phase 2 hasn't started yet. When you add the
 # next part, call _update_phase() once the transition is over.
 func _start_transition() -> void:
@@ -3597,7 +3603,7 @@ func _spawn_lilypad_pattern(spacing: float, x: float) -> HeartLilypad:
 #   attack 3  the word walls
 #   attack 4  the straight shots (right to left, faster and faster)
 #   attack 5  the rising bullets
-#   finale    voice line, lunge, clash + timing meter, knockback, video, white (the fight stops there for now)
+#   finale    voice line, lunge, clash + timing meter, knockback, video, white, then phase1_finished
 # Each one starts once the one before it is completely over. Add the next part at the end of this list.
 func _run_bomb_attack() -> void:
 	if _online():
@@ -3609,7 +3615,6 @@ func _run_bomb_attack() -> void:
 	await _run_ricochet_attack()
 	await _run_rising_attack()
 	await _attacks_finished()
-	# (nothing follows yet: the fight stops here. Add the next part here.)
 
 
 func _bomb_flowers_sequence() -> void:
@@ -4039,12 +4044,30 @@ func _spawn_rise_row(index: int, y: float) -> HeartRiseRow:
 #      slowing down with him, while the speed lines fade out.
 #   5) once he has stopped and the video covers the whole frame: it plays, and in its last moments the screen
 #      quickly fades to white.
-# The fight stops at the end (nothing follows yet).
+# Then phase1_finished is emitted. _finish_phase1() ALWAYS runs at the end, even when the finale is turned off
+# or stops early, so the level generator never waits forever.
 func _finale_alive() -> bool:
 	return is_inside_tree() and _heart != null and is_instance_valid(_heart)
 
 
+# Runs the finale and then always finishes phase 1.
 func _run_finale() -> void:
+	await _run_finale_body()
+	_finish_phase1()
+
+
+# Phase 1 is over: give the players back and tell the level generator to load phase 2.
+# phase 2 gets phase2_health_fraction of phase 1's max health as its full bar.
+func _finish_phase1() -> void:
+	if _phase1_done or not is_inside_tree():
+		return
+	_phase1_done = true
+	_speed_lines_on = false
+	_unfreeze_players() # input back on, audio back, no more pinning
+	phase1_finished.emit(maxi(ceili(max_health * phase2_health_fraction), 1))
+
+
+func _run_finale_body() -> void:
 	if not finale_enabled or not _finale_alive():
 		return
 	_dismiss_dash_hint()
@@ -4133,7 +4156,7 @@ func _run_finale() -> void:
 
 	# 5) he has stopped and the video covers the frame: it plays, then a quick fade to white
 	await _finale_video_and_white()
-	# (nothing follows yet: the fight stops here, on the white screen)
+	# (phase1_finished is emitted by _finish_phase1(), which _run_finale() calls when this returns)
 
 
 # The video for the finale. It is added NOW (when the knockback starts), off the right edge of the screen, and
@@ -4212,8 +4235,14 @@ func _finale_video_and_white() -> void:
 			length = video.get_stream_length()
 		var fade := maxf(finale_white_fade_time, 0.01)
 
-		# is_playing() turns false when the video reaches its end
+		# is_playing() turns false when the video reaches its end. A time limit stops it from waiting
+		# forever if that never happens.
+		var waited := 0.0
+		var max_wait := (length + 3.0) if length > 0.0 else 600.0
 		while _finale_alive() and is_instance_valid(video) and video.is_playing():
+			waited += get_process_delta_time()
+			if waited > max_wait:
+				break
 			# The white fade starts so that it ends together with the video
 			if white_tween == null and length > 0.0 and video.get_stream_position() >= length - fade:
 				white_tween = _start_white_fade(white, fade)
@@ -4861,7 +4890,8 @@ func _hold_players() -> void:
 			p.velocity = Vector2.ZERO
 
 
-# Not called anywhere yet: use it when the transition ends and the players get control back.
+# Gives the players control back and un-mutes them. Called when phase 1 finishes (_finish_phase1),
+# by the level generator when it swaps to phase 2, and when this node leaves the tree. Safe to call many times.
 func _unfreeze_players() -> void:
 	_apply_player_mute(false)
 	_muted_audio.clear()
@@ -4875,6 +4905,8 @@ func _unfreeze_players() -> void:
 
 # ---------------- DEATH ----------------
 func _die() -> void:
+	if halfway_transition:
+		return # phase 1 only ends through the finale (phase1_finished); it is never a defeat
 	state = State.DYING
 	_attack_token += 1
 	GlobalCanvasLayer.tricks += 10 # same reward as the other bosses

@@ -14,6 +14,9 @@ var level_chunks: Array[PackedScene] = []
 # Miku
 @export var miku_scene: PackedScene = preload("res://Scenes/Obstacles/Miku/miku.tscn")
 
+## Flowery phase 2 arena, loaded when phase 1 finishes
+@export var chunk_flowery_p2: PackedScene
+
 ## Testing a boss
 @export var test_boss: PackedScene
 
@@ -193,7 +196,81 @@ func _spawn_single_chunk(scene: PackedScene) -> Node:
 	last_end_position = chunk.get_node("End").global_position
 	chunks.append(chunk)
 	end_spawned = true
+	for n in chunk.find_children("*", "", true, false):
+		if n.has_signal("phase1_finished"):
+			n.phase1_finished.connect(_swap_to_phase2.bind(chunk, n), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	return chunk
+
+# Replaces the phase 1 arena with the phase 2 one
+func _swap_to_phase2(hp: int, old_chunk: Node, old_boss: Node) -> void:
+	if chunk_flowery_p2 == null:
+		push_error("chunk_flowery_p2 is not set on the level generator")
+		# Don't hang on phase 1's white screen: bring everyone back and end the fight
+		old_boss._unfreeze_players()
+		Net.revive_all()
+		old_boss.end.emit()
+		return
+
+	# Our own white screen, since phase 1's disappears with it
+	var layer := CanvasLayer.new()
+	layer.layer = 95
+	add_child(layer)
+	var white := ColorRect.new()
+	white.color = Color.WHITE
+	layer.add_child(white)
+	white.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	old_boss._unfreeze_players()
+
+	var watcher := get_node_or_null("BossMiku")
+	if watcher:
+		remove_child(watcher)
+		watcher.queue_free()
+
+	# Remove the old chunk BEFORE adding the new one
+	var index := chunks.find(old_chunk)
+	chunks.erase(old_chunk)
+	remove_child(old_chunk)
+	old_chunk.queue_free()
+
+	var chunk := _spawn_single_chunk(chunk_flowery_p2)
+	chunks.erase(chunk)
+	chunks.insert(maxi(index, 0), chunk)
+
+	# Phase 2 starts with everyone alive again (online: players who died in phase 1 stop spectating)
+	Net.revive_all()
+
+	var start: Vector2 = chunk.get_node("Start").global_position
+	var i := 0
+	for p in get_tree().get_nodes_in_group("all_characters"):
+		if p is Node2D and not p.is_queued_for_deletion() and not str(p.name).begins_with("OnlinePlayer"):
+			p.global_position = start + Vector2(-60.0 * i, 0.0)
+			if p is CharacterBody2D:
+				p.velocity = Vector2.ZERO
+			i += 1
+
+	var video_state := {"ready": true}
+	for n in chunk.find_children("*", "", true, false):
+		if n.has_method("setup_from_phase1"):
+			if n.has_signal("video_ready"):
+				video_state.ready = false
+				n.video_ready.connect(func(): video_state.ready = true, CONNECT_ONE_SHOT)
+			n.setup_from_phase1(hp)
+			n.begin_fight()
+
+	_add_boss_miku(chunk)
+	_set_pit.call_deferred()
+
+	# The white stays up until phase 2's video is on screen (3 s at most, so it can never hang)
+	var waited := 0.0
+	while not video_state.ready and waited < 3.0 and is_inside_tree():
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+
+	var fade := white.create_tween()
+	fade.tween_property(white, "modulate:a", 0.0, 0.6)
+	fade.tween_callback(layer.queue_free)
+
 
 # The training stage, followed by the normal goal chunk
 func _spawn_tutorial():

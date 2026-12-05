@@ -28,10 +28,10 @@ extends Node2D
 @export var glow_in_chorus_only: bool = true           # false = glow on every lyric line
 
 # Chorus time ranges: first "Flower Man, Flower Man" up to "Flowers", in both halves
-const CHORUS_RANGES := [[47.25, 72.0], [167.25, 192.0]]
+var CHORUS_RANGES := [[47.25, 72.0], [167.25, 192.0]]
 
 # [start_time, text]. "-" splits syllables. Times are the GML values (the -0.02 is applied in _process).
-const LINES := [
+var LINES := [
 	[0.0, ""],
 	[24.0, "Ten feet twen-ty the Flow-er Man"],
 	[27.38, "Is wai-ting for the touch of his hand"],
@@ -79,6 +79,9 @@ var _note_time_a: Array = [24, 24.38, 24.75, 25.03, 25.31, 25.5, 25.88, 26.25, 2
 
 var _note_time: Array = []
 
+# The second half of the song repeats the note pattern this many seconds later (0 = no repeat)
+var second_half_offset := 120.0
+
 var _plain: Array[String] = []         # each line without hyphens
 var _syl_ends: Array = []              # per line: char index where each syllable ends
 var _line_first_note: Array[int] = []  # index in _note_time of each line's first syllable
@@ -103,8 +106,9 @@ func _ready() -> void:
 	# Build the full note list
 	for t in _note_time_a:
 		_note_time.append(float(t))
-	for t in _note_time_a:
-		_note_time.append(float(t) + 120.0)
+	if second_half_offset > 0.0:
+		for t in _note_time_a:
+			_note_time.append(float(t) + second_half_offset)
 
 	_parse()
 

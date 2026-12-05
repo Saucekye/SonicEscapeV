@@ -56,6 +56,14 @@ func _find_arena() -> Node:
 	return null
 
 
+# Which arena scene this is, so phase 1 and phase 2 snapshots are never mixed up
+func _arena_key() -> String:
+	var n := _arena
+	while n != null and n.scene_file_path == "":
+		n = n.get_parent()
+	return n.scene_file_path if n != null else ""
+
+
 func _on_screen_layer(n: Node) -> bool:
 	var p := n.get_parent()
 	while p:
@@ -284,7 +292,7 @@ func _send_snapshot() -> void:
 	for c in _one_hit:
 		if is_instance_valid(c):
 			once.append([str(_arena.get_path_to(c)), bool(c.get("death")) or c.has_meta("net_beaten")])
-	net.send({"t": "boss", "b": bosses, "k": atk, "c": once, "m": _music_playing()})
+	net.send({"t": "boss", "b": bosses, "k": atk, "c": once, "m": _music_playing(), "ar": _arena_key()})
 
 
 # BOSS MUSIC: started by the boss's own script, which only runs on the host,
@@ -383,6 +391,8 @@ func _start_death(b: Node) -> void:
 func on_snapshot(m: Dictionary) -> void:
 	if net.is_host or _arena == null:
 		return
+	if m.has("ar") and str(m.ar) != _arena_key():
+		return   # from the other phase's arena (one machine swapped to phase 2 a moment before the other)
 	if m.has("m"):
 		_apply_music(m.m)   # straight away, not smoothed
 	if not m.has("ts"):

@@ -86,6 +86,7 @@ var _gen_cache: Node = null
 var _miku_holder := 0         # another player carrying Miku
 var _end_allowed := false  # a client may only end a floor when the host says so
 var _spectate_cam: Camera2D
+var _spectate_saved := {}     # how our player looked before it started spectating (see revive_all)
 var _my_tag: Label
 const TAG_ABOVE := 54.0    # how far above a player's middle their 1P/2P tag sits
 const MIC_SCALE := 4.0      # the talking mic over a player's tag, in pixels per art pixel
@@ -293,6 +294,7 @@ func _reset() -> void:
 	room_max = MAX_PLAYERS
 	peers.clear()
 	spectating = false
+	_spectate_saved = {}
 	_pending.clear()
 	_clear_puppets()
 	if p2p:
@@ -1073,6 +1075,7 @@ func _update_game(delta: float) -> void:
 		_gen_cache = null
 		_miku_holder = 0
 		_spectate_cam = null
+		_spectate_saved = {}
 		_my_tag = null
 		spectating = false
 	if _scene == null or not _scene.scene_file_path.ends_with("test3.tscn"):
@@ -1366,6 +1369,10 @@ func _all_out() -> bool:
 func _watch_others(player: Node2D) -> void:
 	spectating = true
 	_check_everyone_at_goal()
+	# Remember how the player was, so revive_all() can put it back
+	var saved := {"player": player}
+	if player is CollisionObject2D:
+		saved["layer"] = (player as CollisionObject2D).collision_layer
 	if not player.get("_down_dying"):
 		player.visible = false   # (a death plays first, then it hides itself)
 	player.set_physics_process(false)
@@ -1378,11 +1385,51 @@ func _watch_others(player: Node2D) -> void:
 			if c is Camera2D:
 				cam = c
 	if cam:
+		saved["cam"] = cam
+		saved["cam_pos"] = cam.position   # local to the player, before it is reparented
+		saved["cam_mode"] = cam.process_mode
 		var gp := cam.global_position
 		cam.reparent(_scene)
 		cam.global_position = gp
 		cam.process_mode = Node.PROCESS_MODE_ALWAYS
 		_spectate_cam = cam
+	_spectate_saved = saved
+
+
+# Everyone who was down comes back (used when Flowery's phase 2 starts).
+# Every machine calls this at the same moment, so each one revives its own player and forgets who was down.
+func revive_all() -> void:
+	if not online:
+		return
+	_down.clear()
+	_exe_caught.clear()
+	var saved := _spectate_saved
+	_spectate_saved = {}
+	var was_spectating := spectating
+	spectating = false
+	_spectate_cam = null
+	if not was_spectating:
+		return
+	var player = saved.get("player")
+	if player == null or not is_instance_valid(player):
+		return
+	# The camera goes back on the player. It is not made current: the arena camera stays in charge.
+	var cam = saved.get("cam")
+	if cam != null and is_instance_valid(cam):
+		cam.reparent(player)
+		cam.position = saved.get("cam_pos", Vector2.ZERO)
+		cam.process_mode = saved.get("cam_mode", Node.PROCESS_MODE_INHERIT)
+	player.visible = true
+	player.set_physics_process(true)
+	if player is CollisionObject2D and saved.has("layer"):
+		(player as CollisionObject2D).collision_layer = int(saved["layer"])
+	if player.get("_down_dying") != null:
+		player.set("_down_dying", false)
+	# Hook for the player's own script (health, death flags, animation)
+	if player.has_method("net_revive"):
+		player.net_revive()
+	elif player.has_method("revive"):
+		player.revive()
 
 
 func _all_down() -> bool:

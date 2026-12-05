@@ -13,7 +13,6 @@
 [ext_resource type="AudioStream" uid="uid://d0km82uy0n1a8" path="res://Scenes/Boss/flowery/Flowery_voiceclip_get_a_chance_2.wav" id="10_s53v6"]
 [ext_resource type="Shader" uid="uid://cccaamr31e552" path="res://misc/flashwhite.gdshader" id="10_up7cy"]
 [ext_resource type="Texture2D" uid="uid://bo84lnc8i2ema" path="res://Sprites/Boss/Flowery/Soul Sprite/SOUL_battle_orange.png" id="11_fslvq"]
-[ext_resource type="Texture2D" uid="uid://cqkmakx35rgvr" path="res://Sprites/Boss/Flowery/deflected/deflected_00.png" id="11_s53v6"]
 [ext_resource type="AudioStream" uid="uid://bqkgdlbuvmsig" path="res://Scenes/Boss/flowery/snd_great_shine.ogg" id="12_8h5u5"]
 [ext_resource type="AudioStream" uid="uid://buxux6a8pq17b" path="res://misc/startup1.MP3" id="12_fslvq"]
 [ext_resource type="AudioStream" uid="uid://cbuguaci5i6ts" path="res://Scenes/Boss/flowery/snd_flowery_power_up.wav" id="12_xnqj0"]
@@ -38,6 +37,29 @@
 [ext_resource type="AudioStream" uid="uid://cfwqh213xhgh2" path="res://Scenes/Boss/flowery/snd_closet_impact.ogg" id="29_nprdo"]
 [ext_resource type="Texture2D" uid="uid://dnrcwbnp356g" path="res://Sprites/Boss/Flowery/hurt/hurt_00.png" id="30_myojj"]
 [ext_resource type="VideoStream" uid="uid://j2trap1ktxy4" path="res://Scenes/Boss/flowery/finallyihatethisactually.ogv" id="31_f28l4"]
+[ext_resource type="Texture2D" uid="uid://bl38my7oq5clv" path="res://Sprites/Boss/Flowery/pirouette/pirouette_00.png" id="34_c7pcf"]
+[ext_resource type="Texture2D" uid="uid://bnvdkafjkyqix" path="res://Sprites/Boss/Flowery/pirouette/pirouette_01.png" id="38_ym3ej"]
+[ext_resource type="Texture2D" uid="uid://c3g7dj3pw21sw" path="res://Sprites/Boss/Flowery/pirouette/pirouette_02.png" id="39_wnjsi"]
+[ext_resource type="Texture2D" uid="uid://bwos1iucvy466" path="res://Sprites/Boss/Flowery/pirouette/pirouette_03.png" id="40_2fej5"]
+[ext_resource type="Texture2D" uid="uid://cwtqsaoi5c7y2" path="res://Sprites/Boss/Flowery/pirouette/pirouette_04.png" id="41_nfpv7"]
+[ext_resource type="Texture2D" uid="uid://ch1eav4ocf7ou" path="res://Sprites/Boss/Flowery/pirouette/pirouette_05.png" id="42_qwyem"]
+[ext_resource type="Texture2D" uid="uid://cp4csydtkpd4c" path="res://Sprites/Boss/Flowery/pirouette/pirouette_06.png" id="43_kv884"]
+[ext_resource type="Texture2D" uid="uid://b77jcaeso16xa" path="res://Sprites/Boss/Flowery/pirouette/pirouette_07.png" id="44_wiuwt"]
+[ext_resource type="Texture2D" uid="uid://dd7hvqwwk03u2" path="res://Sprites/Boss/Flowery/powering_up/powering_up_00.png" id="45_3eh8i"]
+[ext_resource type="Texture2D" uid="uid://bp0wo2y2wtgyu" path="res://Sprites/Boss/Flowery/powering_up/powering_up_01.png" id="46_ysist"]
+[ext_resource type="Texture2D" uid="uid://ch8qhoredps3" path="res://Sprites/Boss/Flowery/powering_up_finish/powering_up_finish_00.png" id="47_s65a0"]
+[ext_resource type="Texture2D" uid="uid://33ljuwjama0d" path="res://Sprites/Boss/Flowery/powering_up_finish/powering_up_finish_01.png" id="48_1wr0a"]
+[ext_resource type="Texture2D" uid="uid://btxmik06iceot" path="res://Sprites/Boss/Flowery/powering_up_finish/powering_up_finish_02.png" id="49_tchlq"]
+[ext_resource type="Texture2D" uid="uid://bp15o637vnt2r" path="res://Sprites/Boss/Flowery/powering_up_finish/powering_up_finish_03.png" id="50_ta4ea"]
+[ext_resource type="Texture2D" uid="uid://bn0715dms3y1a" path="res://Sprites/Boss/Flowery/powering_up_finish/powering_up_finish_04.png" id="51_cehnm"]
+[ext_resource type="Texture2D" uid="uid://bw70ctas1ligb" path="res://Sprites/Boss/Flowery/powerup_into_idle_transition/powerup_into_idle_transition_00.png" id="52_vr3nr"]
+[ext_resource type="Texture2D" uid="uid://d2lkd83k1sgio" path="res://Sprites/Boss/Flowery/powerup_into_idle_transition/powerup_into_idle_transition_01.png" id="53_4bx4j"]
+[ext_resource type="Texture2D" uid="uid://ccc2ycpbxkey" path="res://Sprites/Boss/Flowery/powerup_into_idle_transition/powerup_into_idle_transition_02.png" id="54_lgus8"]
+[ext_resource type="Texture2D" uid="uid://4no5gxks8mpw" path="res://Sprites/Boss/Flowery/powerup_into_idle_transition/powerup_into_idle_transition_03.png" id="55_1xlxe"]
+[ext_resource type="Texture2D" uid="uid://bad1mi7qodpef" path="res://Sprites/Boss/Flowery/powerup_into_idle_transition/powerup_into_idle_transition_04.png" id="56_knps5"]
+[ext_resource type="Texture2D" uid="uid://bou43leh23dcp" path="res://Sprites/Boss/Flowery/powerup_into_idle_transition/powerup_into_idle_transition_05.png" id="57_e5dc6"]
+[ext_resource type="Texture2D" uid="uid://cgvhaoy3m6xoo" path="res://Sprites/Boss/Flowery/powerup_into_idle_transition/powerup_into_idle_transition_06.png" id="58_gn31m"]
+[ext_resource type="Texture2D" uid="uid://bsmxqd53rhdff" path="res://Sprites/Boss/Flowery/powerup_into_idle_transition/powerup_into_idle_transition_07.png" id="59_n3bws"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_wlcxu"]
 shader = ExtResource("9_x4kqd")
@@ -505,6 +527,22 @@ tracks/0/keys = {
 "values": ["res://.godot/imported/deflected_00.png-8886817c697b14581203039f2393647a.ctex"]
 }
 
+[sub_resource type="Animation" id="Animation_vjwgs"]
+resource_name = "EmanatorFlowery"
+length = 6.0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.6, 1.7, 1.8, 1.9, 2, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [ExtResource("34_c7pcf"), ExtResource("38_ym3ej"), ExtResource("39_wnjsi"), ExtResource("40_2fej5"), ExtResource("41_nfpv7"), ExtResource("42_qwyem"), ExtResource("43_kv884"), ExtResource("34_c7pcf"), ExtResource("38_ym3ej"), ExtResource("39_wnjsi"), ExtResource("40_2fej5"), ExtResource("41_nfpv7"), ExtResource("42_qwyem"), ExtResource("43_kv884"), ExtResource("44_wiuwt"), ExtResource("45_3eh8i"), ExtResource("46_ysist"), ExtResource("47_s65a0"), ExtResource("48_1wr0a"), ExtResource("49_tchlq"), ExtResource("50_ta4ea"), ExtResource("51_cehnm"), ExtResource("52_vr3nr"), ExtResource("53_4bx4j"), ExtResource("54_lgus8"), ExtResource("55_1xlxe"), ExtResource("56_knps5"), ExtResource("57_e5dc6"), ExtResource("58_gn31m"), ExtResource("59_n3bws")]
+}
+
 [sub_resource type="Animation" id="Animation_jo2ac"]
 resource_name = "Floweridle"
 length = 0.6
@@ -713,6 +751,18 @@ tracks/10/keys = {
 "update": 1,
 "values": ["res://.godot/imported/idle_3_00.png-154c6f201795140fd287dbe5ad503696.ctex"]
 }
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath(".:texture")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("34_c7pcf")]
+}
 
 [sub_resource type="Animation" id="Animation_bht0p"]
 resource_name = "death"
@@ -870,6 +920,7 @@ _data = {
 &"Attack2to": SubResource("Animation_wlcxu"),
 &"Attack3": SubResource("Animation_qmkhx"),
 &"Deflected": SubResource("Animation_fe7rs"),
+&"EmanatorFlowery": SubResource("Animation_vjwgs"),
 &"Floweridle": SubResource("Animation_jo2ac"),
 &"Idle": SubResource("Animation_yyfmi"),
 &"Jarona": SubResource("Animation_o25vk"),
@@ -957,7 +1008,7 @@ libraries/ = SubResource("AnimationLibrary_qmkhx")
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=764279375]
 material = SubResource("ShaderMaterial_58vct")
 position = Vector2(780, 20)
-texture = ExtResource("11_s53v6")
+texture = ExtResource("34_c7pcf")
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Sprite2D" unique_id=1250821519]
 libraries/ = SubResource("AnimationLibrary_58vct")

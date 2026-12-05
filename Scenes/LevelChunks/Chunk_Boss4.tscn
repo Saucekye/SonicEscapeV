@@ -186,9 +186,8 @@ void fragment() {
 
 [node name="Node2D" type="Node2D" unique_id=139127787]
 script = ExtResource("1_kknbe")
-intro_cutscene = true
 intro_dialogue = ExtResource("2_wlc76")
-portraits = Dictionary[String, Texture2D]({
+portraits = {
 "Flowery": ExtResource("10_oqs0q"),
 "Flowery_blush": ExtResource("12_oo6dy"),
 "Flowery_dissapoint": ExtResource("11_ij612"),
@@ -200,7 +199,7 @@ portraits = Dictionary[String, Texture2D]({
 "Sonic_superShock": ExtResource("7_sfhhh"),
 "Sonic_talk": ExtResource("3_ytnb2"),
 "Sonic_wonder": ExtResource("4_1x5kb")
-})
+}
 intro_music = ExtResource("14_oqs0q")
 
 [node name="BossHPDisplay" parent="." unique_id=2083186901 node_paths=PackedStringArray("boss") instance=ExtResource("2_p4bxd")]
