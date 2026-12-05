@@ -914,9 +914,10 @@ func _add_miku_radar() -> void:
 	hud.add_child(radar)
 
 
-# The game's own character icon panel
+# The game's own character icon panel (preloaded, so it loads with Salvage, not when you arrive)
+const UI_SCENE := preload("res://Scenes/Level/UIGAME.tscn")
 func _add_icon_panel() -> void:
-	var ui: Node = (load("res://Scenes/Level/UIGAME.tscn") as PackedScene).instantiate()
+	var ui: Node = UI_SCENE.instantiate()
 	for part in ["Sprite2D", "Sprite2Dicon", "Label", "AnimationPlayer"]:
 		var n := ui.get_node_or_null(part)
 		if n == null:
