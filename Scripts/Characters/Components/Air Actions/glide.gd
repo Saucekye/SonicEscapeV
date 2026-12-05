@@ -1,6 +1,8 @@
 extends Components_Action
 
 @export var min_glide_speed : float = 1100
+@export var sparkle := true    ## little stars while you use it
+const SPARKLES := preload("res://Scripts/Effects/ability_sparkles.gd")
 
 func action() -> void:
 	if player.flying == true and player.inp_pressed("ui_accept"):
@@ -24,6 +26,8 @@ func _dash(direction) -> void:
 	player.crouch = false
 	player.flying = true       # Glide flag — triggers handle_glide_physics every frame
 	player.can_dash = false
+	if sparkle:
+		SPARKLES.start(player)
 
 	player.motion.y = clamp(player.motion.y, -200, 100)  # Gentle starting descent
 	player.fall_gravity = 80                        # Much lower than default — nearly floating

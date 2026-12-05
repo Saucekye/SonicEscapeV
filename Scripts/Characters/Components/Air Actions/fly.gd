@@ -4,6 +4,8 @@ extends Components_Action
 @export var fly_meter_drain : float = 1		## Number of units drained while flying
 ## Flying straight after an airspin keeps the airspin animation
 @export var keep_airspin : bool = false
+@export var sparkle := true    ## little stars while you use it
+const SPARKLES := preload("res://Scripts/Effects/ability_sparkles.gd")
 
 var was_flying : bool = false
 
@@ -19,9 +21,12 @@ func action() -> void:
 		player.flymeter.visible = true  # Show meter only while actively flying
 
 	if player.inp_just_pressed("ui_accept") and (not player.inp_pressed("ui_down") or player.inp_pressed("ui_down")) and player.can_dash and not player.is_coyote_time_active():
+		var started: bool = not player.flying   # not every flap
 		_flight()
 		player.can_stomp = true
 		_fly_anim()
+		if sparkle and started:
+			SPARKLES.start(player)
 		
 	if !player.flying:
 		player.fall_gravity = player.default

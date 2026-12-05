@@ -479,8 +479,8 @@ func _spawn_end_chunk():
 # Miku Spawn Function
 func _spawn_miku_on_ground():
 	var spawned = false
-	# Rarely an OC appears instead of Miku
-	var miku = preload("res://Scripts/Effects/miku_saved.gd").rescue_scene(miku_scene, Net.shared_rng("ground_miku") if Net.online else rng).instantiate()
+	# Always Miku here, OCs are for rest areas and boss fights
+	var miku = preload("res://Scripts/Effects/miku_saved.gd").rescue_scene(miku_scene, Net.shared_rng("ground_miku") if Net.online else rng, false).instantiate()
 	add_child(miku)
 	miku.scale = Vector2(125, 125)
 
