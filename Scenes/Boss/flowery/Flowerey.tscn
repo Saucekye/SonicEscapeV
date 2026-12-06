@@ -529,7 +529,7 @@ tracks/0/keys = {
 
 [sub_resource type="Animation" id="Animation_vjwgs"]
 resource_name = "EmanatorFlowery"
-length = 6.0
+length = 3.1
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -803,6 +803,22 @@ tracks/2/keys = {
 "values": [false]
 }
 
+[sub_resource type="Animation" id="Animation_c7pcf"]
+resource_name = "hahafunny"
+length = 0.6
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [ExtResource("38_ym3ej"), ExtResource("39_wnjsi"), ExtResource("40_2fej5"), ExtResource("41_nfpv7"), ExtResource("42_qwyem"), ExtResource("43_kv884"), ExtResource("44_wiuwt")]
+}
+
 [sub_resource type="Animation" id="Animation_rmv83"]
 resource_name = "intro"
 length = 5.0
@@ -926,6 +942,7 @@ _data = {
 &"Jarona": SubResource("Animation_o25vk"),
 &"RESET": SubResource("Animation_pb8k7"),
 &"death": SubResource("Animation_bht0p"),
+&"hahafunny": SubResource("Animation_c7pcf"),
 &"intro": SubResource("Animation_rmv83"),
 &"jaronaWindup": SubResource("Animation_2mcqd"),
 &"transitontoattack": SubResource("Animation_m05y8")

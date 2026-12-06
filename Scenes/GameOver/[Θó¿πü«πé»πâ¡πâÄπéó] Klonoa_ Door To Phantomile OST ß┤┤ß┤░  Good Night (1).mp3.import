@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bnj2fdxib5vou"
+path="res://.godot/imported/[Θó¿πü«πé»πâ¡πâÄπéó] Klonoa_ Door To Phantomile OST ß┤┤ß┤░  Good Night (1).mp3-707a680625cdd978193bf29ba362c8f5.mp3str"
+
+[deps]
+
+source_file="res://Scenes/GameOver/[Θó¿πü«πé»πâ¡πâÄπéó] Klonoa_ Door To Phantomile OST ß┤┤ß┤░  Good Night (1).mp3"
+dest_files=["res://.godot/imported/[Θó¿πü«πé»πâ¡πâÄπéó] Klonoa_ Door To Phantomile OST ß┤┤ß┤░  Good Night (1).mp3-707a680625cdd978193bf29ba362c8f5.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

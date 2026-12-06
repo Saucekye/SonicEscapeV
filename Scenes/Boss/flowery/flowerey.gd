@@ -395,6 +395,7 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 @export var bomb_tick_end_pitch: float = 2.0 # ...rising to this one right before the shot (2 = an octave higher)
 @export var bomb_launch_sound: AudioStream # the noise when the projectile is sent
 @export var bomb_explode_sound: AudioStream
+@export var bomb_explode_volume_db: float = -8.0 # 0 = as loud as the file; -8 dB is about 60% quieter (several burst at once, so keep it low)
 @export var bomb_start_delay: float = 1.0 # pause after the lilypads before the first flower
 @export var bomb_flower_count: int = 8
 @export var bomb_flower_margin: float = 120.0 # distance from the right edge of the screen
@@ -3249,12 +3250,13 @@ func _stop_charge_sound() -> void:
 	_charge_sfx = null
 
 
-func _play_heart_sfx(stream: AudioStream, pitch: float = 1.0) -> void:
+func _play_heart_sfx(stream: AudioStream, pitch: float = 1.0, volume_db: float = 0.0) -> void:
 	if stream == null:
 		return
 	var p := AudioStreamPlayer.new()
 	p.stream = stream
 	p.pitch_scale = maxf(pitch, 0.01)
+	p.volume_db = volume_db
 	p.bus = sfx_bus
 	add_child(p)
 	p.finished.connect(p.queue_free)
@@ -3733,7 +3735,7 @@ func _bomb_flower_body(y: float, fuse: float, proj_speed: float, bullet_speed: f
 func _explode_flower(flower: Node2D, bullet_speed: float, angle_offset: float) -> void:
 	var pos := flower.position
 	flower.queue_free()
-	_play_heart_sfx(bomb_explode_sound)
+	_play_heart_sfx(bomb_explode_sound, 1.0, bomb_explode_volume_db)
 	var count := maxi(bomb_bullet_count, 1)
 	var bounds := _screen_rect().grow(260.0)
 	var rng := _srng

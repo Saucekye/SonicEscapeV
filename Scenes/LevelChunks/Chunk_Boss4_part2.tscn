@@ -23,12 +23,31 @@
 [ext_resource type="VideoStream" uid="uid://byguvj52el36i" path="res://Scenes/Boss/flowery/Phase2/gkdbgdjgd.ogv" id="21_iyqxv"]
 [ext_resource type="AudioStream" uid="uid://ctcslx0i48dsq" path="res://Scenes/Boss/flowery/Phase2/audiomass-output.mp3" id="22_22or8"]
 [ext_resource type="Script" uid="uid://ccx1cy0vosel2" path="res://Scenes/Boss/flowery/flowery_lyrics_part2.gd" id="23_gqgi8"]
+[ext_resource type="Texture2D" uid="uid://d0dh8dat41ere" path="res://Sprites/Obstacles/Miku/teto - play.png" id="23_waiqh"]
+[ext_resource type="Texture2D" uid="uid://hn4lao2snnog" path="res://misc/taunt.png" id="24_llurm"]
+[ext_resource type="Texture2D" uid="uid://corr0p7i6mkwo" path="res://Scenes/Characters/Metal Sonic/metalicon.png" id="25_cow7i"]
+[ext_resource type="Texture2D" uid="uid://djn4etla1nvt7" path="res://Sprites/Characters/Shadow/Shadowicon.png" id="26_c5674"]
 [ext_resource type="PackedScene" uid="uid://b6pwlvi67j877" path="res://Scenes/Obstacles/Rings/ring_strand.tscn" id="27_1alhl"]
+[ext_resource type="Texture2D" uid="uid://ebmyb37nvs72" path="res://Scenes/Characters/Cream/creamicon.png" id="27_m2udq"]
+[ext_resource type="Texture2D" uid="uid://ct1k0atkrirav" path="res://Sprites/Characters/Silver/icon.png" id="28_gi22l"]
 [ext_resource type="PackedScene" uid="uid://c7k7wv5uebtap" path="res://Scenes/Boss/flowery/FloweryLyrics.tscn" id="28_qfnui"]
 [ext_resource type="Script" uid="uid://brw8ea31tjd56" path="res://Scenes/LevelChunks/FlowerPlatformSpawner.gd" id="29_2fqyq"]
+[ext_resource type="Texture2D" uid="uid://cmnvscrn7jx8v" path="res://Scenes/Characters/Rouge/rougeicon.png" id="29_wl08k"]
 [ext_resource type="PackedScene" uid="uid://c54emxyp5otrm" path="res://Scenes/ScrollingPlatforms/FlowePlatformA.tscn" id="30_1mypg"]
+[ext_resource type="Texture2D" uid="uid://dod8xj5btd0gq" path="res://Scenes/Characters/Blaze/blazeicon.png" id="30_hcxyn"]
 [ext_resource type="PackedScene" uid="uid://duaknis5weaum" path="res://Scenes/ScrollingPlatforms/FlowePlatformB.tscn" id="31_48jy1"]
+[ext_resource type="Texture2D" uid="uid://b5egmnj3iwf03" path="res://Scenes/Characters/Amy/Icon1.png" id="31_svkaq"]
+[ext_resource type="Texture2D" uid="uid://btlvpn04xuhe5" path="res://Scenes/Characters/Knuckles/Icon.png" id="32_6a1xy"]
 [ext_resource type="PackedScene" uid="uid://cw6374p1orbda" path="res://Scenes/ScrollingPlatforms/FlowePlatformC.tscn" id="32_hwkuh"]
+[ext_resource type="Texture2D" uid="uid://du7tjcgip7io5" path="res://Scenes/Characters/Tails/icon.png" id="33_ksjwm"]
+[ext_resource type="Texture2D" uid="uid://b4e0hgth6wlej" path="res://Sprites/UI/Icon/sonicicon-Recovered.png" id="34_f6a40"]
+[ext_resource type="Texture2D" uid="uid://dmx3rgamae32d" path="res://Sprites/Salvage/item_box.png" id="35_wvvj5"]
+[ext_resource type="Texture2D" uid="uid://vaqnyux5gavu" path="res://Sprites/Obstacles/Miku/itch.png" id="37_llurm"]
+[ext_resource type="AudioStream" uid="uid://bljbska3gcab0" path="res://Scenes/Boss/flowery/Phase2/snd_ja_kidding.wav" id="38_cow7i"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_st480"]
+atlas = ExtResource("37_llurm")
+region = Rect2(0, 184, 96, 88)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_yyfmi"]
 size = Vector2(128.0239, 765.8023)
@@ -84,18 +103,67 @@ zoom = Vector2(1.1, 1.1)
 [node name="Flowery" parent="." unique_id=14096194 instance=ExtResource("19_e8hta")]
 position = Vector2(19, 507.00003)
 script = ExtResource("20_a5x6i")
-max_health = 15
 idle_time = 2.0
 background_texture = null
 background_layer = -10
 intro_video = ExtResource("21_iyqxv")
 video_pause_time = 5.0
 video_fade_time = 1.0
-video_volume_db = 0.0
+video_volume_db = -6.0
 level_fade_nodes = Array[NodePath]([NodePath("../Ring Strand"), NodePath("../Level"), NodePath("../Node2D")])
 intro_anim = &"EmanatorFlowery"
 intro_voice = ExtResource("22_22or8")
 chase_push_speed = 100.0
+debug_log_animations = false
+bounce_sprites = Array[Texture2D]([ExtResource("23_waiqh"), ExtResource("24_llurm"), ExtResource("25_cow7i"), ExtResource("26_c5674"), ExtResource("27_m2udq"), ExtResource("28_gi22l"), ExtResource("29_wl08k"), ExtResource("30_hcxyn"), ExtResource("31_svkaq"), ExtResource("32_6a1xy"), ExtResource("33_ksjwm"), ExtResource("34_f6a40"), ExtResource("35_wvvj5"), SubResource("AtlasTexture_st480")])
+bounce_count = 8
+bounce_spawn_interval = 0.5
+bounce_spawn_jitter = 0.0
+bounce_blue_chance = 0.25
+bounce_blue_tint = Color(0.4, 0.7, 1, 1)
+bounce_radius = 36.0
+bounce_fit_sprite = true
+bounce_sprite_scale = Vector2(1, 1)
+bounce_spin_max = 0.0
+bounce_speed_min = 250.0
+bounce_speed_max = 400.0
+bounce_vertical_speed_max = 500.0
+bounce_gravity = 1400.0
+bounce_restitution = 1.0
+bounce_space_node = NodePath("")
+bounce_floor_y = 700.0
+bounce_ceiling_y = 70.0
+bounce_windup_anim = &"jaronaWindup"
+bounce_recover_anim = &""
+bounce_windup_time = 0.5
+bounce_wait_for_clear = true
+bounce_end_delay = 0.5
+bounce_hitbox_scale = 0.7
+bounce_show_hitbox = true
+jarona_count = 8
+jarona_start_speed = 2000.0
+jarona_speed_increase = 700.0
+jarona_speed_decrease = 400.0
+jarona_min_speed = 1000.0
+jarona_max_speed = 4000.0
+jarona_max_lunge_time = 2.0
+jarona_recoil_distance = 140.0
+jarona_recoil_time = 0.3
+jarona_windup_anim = &"jaronaWindup"
+jarona_lunge_anim = &"Jarona"
+jarona_deflected_anim = &"Deflected"
+jarona_cancel_chance = 0.35
+jarona_cancel_min_time = 0.1
+jarona_cancel_max_time = 0.3
+jarona_cancel_voice_lines = Array[AudioStream]([ExtResource("38_cow7i")])
+jarona_cancel_anim = &"hahafunny"
+jarona_cancel_anim_time = 1.0
+jarona_cancel_return_time = 0.25
+jarona_cancel_follow_ups = Array[StringName]([])
+break_rings = 1
+break_meter = 5
+break_sound = null
+break_sound_volume_db = 0.0
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1182778161]
 position = Vector2(1336, 8)
