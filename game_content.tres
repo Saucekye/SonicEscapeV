@@ -172,7 +172,6 @@ arena = ExtResource("6_htit1")
 script = ExtResource("1_30n0f")
 display_name = "Flowery"
 arena = ExtResource("118_flwry")
-enabled = false
 
 [sub_resource type="Resource" id="Resource_slo60"]
 script = ExtResource("7_585eq")

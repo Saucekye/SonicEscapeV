@@ -6,4 +6,3 @@
 [node name="LevelGenerator" type="Node2D" unique_id=1884788569]
 script = ExtResource("1_q7b6x")
 chunk_flowery_p2 = ExtResource("2_vo2gg")
-test_boss = ExtResource("2_vo2gg")

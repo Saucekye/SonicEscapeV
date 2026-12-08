@@ -11,6 +11,15 @@ extends Node2D
 @export var font_size: int = 28
 @export var lyric_offset: float = 0.0 # seconds; raise if text feels late, lower if early
 
+@export_group("Looping")
+@export var loop_when_finished: bool = true # the song restarts if it reaches its end while the fight is still going (e.g. the player paused and waited)
+@export var loop_start: float = 0.0 # seconds into the song where it restarts
+
+@export_group("Auto timing")
+# Only used when _note_time_a is empty: each line's syllables are spread evenly from its start time.
+@export var auto_fill_fraction: float = 0.85 # how much of the time until the next line the syllables fill
+@export var auto_max_line_time: float = 6.0 # a line never counts as longer than this
+
 @export_group("Chorus ghost pulse")
 @export var ghost_alpha: float = 0.45          # starting opacity of each ghost
 @export var ghost_duration: float = 0.6        # seconds for a ghost to grow and fade out
@@ -87,6 +96,8 @@ var _syl_ends: Array = []              # per line: char index where each syllabl
 var _line_first_note: Array[int] = []  # index in _note_time of each line's first syllable
 
 var _line := -1
+var _running := false # between start() and stop()
+var _music_base_db := 0.0 # the music player's own Volume Db (from the Inspector), restored every time the song starts
 
 # Glow layer (drawn behind the main label)
 var _glow: RichTextLabel
@@ -102,6 +113,13 @@ var _last_sung_line := -1
 func _ready() -> void:
 	if music:
 		music.set("bus", music_bus) # works with AudioStreamPlayer and AudioStreamPlayer2D
+		_music_base_db = float(music.get("volume_db")) # keep whatever volume is set on the player
+
+	if music and music.has_signal("finished") and not music.is_connected("finished", _on_music_finished):
+		music.connect("finished", _on_music_finished)
+
+	if _note_time_a.is_empty():
+		_note_time_a = _auto_note_times()
 
 	# Build the full note list
 	for t in _note_time_a:
@@ -140,6 +158,24 @@ func _ready() -> void:
 	set_process(false)
 
 
+# One time per syllable, spread evenly across each line (used when no note times are given)
+func _auto_note_times() -> Array:
+	var out: Array = []
+	for i in LINES.size():
+		var text: String = LINES[i][1]
+		var n := 0
+		for w in text.split(" ", false):
+			n += w.split("-").size()
+		if n == 0:
+			continue
+		var start: float = LINES[i][0]
+		var next_start: float = LINES[i + 1][0] if i + 1 < LINES.size() else start + auto_max_line_time
+		var span := minf(next_start - start, auto_max_line_time) * auto_fill_fraction
+		for k in n:
+			out.append(start + span * float(k) / float(n))
+	return out
+
+
 func _parse() -> void:
 	var note_counter := 0
 	for entry in LINES:
@@ -163,6 +199,15 @@ func _parse() -> void:
 
 
 func start(from_time: float = 0.0) -> void:
+	_running = true
+	_reset_display()
+	music.volume_db = _music_base_db
+	_apply_stream_loop()
+	music.play(from_time)
+	set_process(true)
+
+
+func _reset_display() -> void:
 	_line = -1
 	_pulse_timer = 0.0
 	_last_sung = 0
@@ -172,12 +217,32 @@ func start(from_time: float = 0.0) -> void:
 		_glow.visible = false
 	if label:
 		label.text = ""
-	music.volume_db = 0.0
-	music.play(from_time)
+
+
+# Lets the audio engine loop the song itself. That keeps working while the game is paused or the lyrics
+# node isn't running; _on_music_finished below is only the fallback for streams that can't loop.
+func _apply_stream_loop() -> void:
+	if not loop_when_finished or music == null:
+		return
+	var st = music.get("stream")
+	if st != null and "loop" in st:
+		st.loop = true
+		if "loop_offset" in st:
+			st.loop_offset = loop_start
+
+
+# The song reached its end while it should still be playing: start it over
+func _on_music_finished() -> void:
+	if not loop_when_finished or not _running:
+		return
+	_reset_display()
+	music.volume_db = _music_base_db
+	music.play(loop_start)
 	set_process(true)
 
 
 func stop(fade_time: float = 0.0) -> void:
+	_running = false
 	set_process(false)
 	_clear_ghosts()
 	if _glow:
@@ -219,6 +284,11 @@ func _process(delta: float) -> void:
 	if not music.playing or label == null:
 		return
 	var t := song_time()
+
+	# The song jumped back (it looped): step back to the right line
+	while _line >= 0 and t < LINES[_line][0] - 0.02:
+		_line -= 1
+		_last_sung_line = -1
 
 	# Advance the line
 	while _line + 1 < LINES.size() and t >= LINES[_line + 1][0] - 0.02:

@@ -573,6 +573,13 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 @export var finale_video_volume_db: float = 0.0
 @export var finale_white_fade_time: float = 0.25 # the fade to white takes this long and ends together with the video (the last 0.25 s)
 
+@export_subgroup("5. After the Finale")
+# true: the fight ENDS when the finale is over (like a normal defeat: tricks, "defeated" and "end" are emitted, he is
+# removed). Use this while Phase 2 isn't finished, so Flowery can sit in the normal boss pool.
+# false: phase1_finished is emitted instead and the level generator loads phase 2.
+@export var finale_ends_fight: bool = true
+@export var finale_end_fade: float = 0.6 # seconds the white takes to fade away (revealing the level) before the fight ends
+
 @export_group("Phase 2")
 # =====================================================================
 # No attacks yet. When Phase 2 gets its own attacks, put each one in a subgroup here
@@ -723,6 +730,7 @@ var _lines_timer: float = 0.0
 var _lines_strength: float = 1.0 # 1 = full speed lines, 0 = none (faded out while the video slides in)
 var _finale_video: VideoStreamPlayer # the finale video: paused on its first frame, off screen, until it slides in
 var _finale_video_ready: bool = false # true once the first frame has been decoded and the video is paused
+var _finale_white: ColorRect # the white that fades in at the very end of the finale (faded back out when the fight ends)
 
 # One list per phase. Phase 2 has no attacks yet: add them to the second list when they exist.
 var attack_pools: Array = [
@@ -2707,7 +2715,8 @@ func _on_phase_started(_new_phase: int) -> void:
 #   when voice 2 AND the wipe are both done: the heart fades in and the player controls it
 #   then                  the attacks (lilypads, bomb flowers, words, straight shots, rising bullets)
 #   then                  the finale (voice line, lunge, clash + timing meter, knockback, video, white).
-#   then                  phase1_finished is emitted and the level generator loads phase 2.
+#   then                  finale_ends_fight on: the fight ends (defeated + end). Off: phase1_finished is emitted and the
+#                         level generator loads phase 2.
 # NOTE: _update_phase() is NOT called here, so phase 2 hasn't started yet. When you add the
 # next part, call _update_phase() once the transition is over.
 func _start_transition() -> void:
@@ -4046,8 +4055,8 @@ func _spawn_rise_row(index: int, y: float) -> HeartRiseRow:
 #      slowing down with him, while the speed lines fade out.
 #   5) once he has stopped and the video covers the whole frame: it plays, and in its last moments the screen
 #      quickly fades to white.
-# Then phase1_finished is emitted. _finish_phase1() ALWAYS runs at the end, even when the finale is turned off
-# or stops early, so the level generator never waits forever.
+# Then the fight ends (finale_ends_fight on) or phase1_finished is emitted (off). _finish_phase1() ALWAYS runs at the
+# end, even when the finale is turned off or stops early, so the level never waits forever.
 func _finale_alive() -> bool:
 	return is_inside_tree() and _heart != null and is_instance_valid(_heart)
 
@@ -4058,15 +4067,60 @@ func _run_finale() -> void:
 	_finish_phase1()
 
 
-# Phase 1 is over: give the players back and tell the level generator to load phase 2.
+# The finale is over. With finale_ends_fight on, the fight ends here (see _end_fight_after_finale).
+# Otherwise: give the players back and tell the level generator to load phase 2.
 # phase 2 gets phase2_health_fraction of phase 1's max health as its full bar.
 func _finish_phase1() -> void:
 	if _phase1_done or not is_inside_tree():
 		return
 	_phase1_done = true
 	_speed_lines_on = false
+	if finale_ends_fight:
+		_end_fight_after_finale() # runs on its own
+		return
 	_unfreeze_players() # input back on, audio back, no more pinning
 	phase1_finished.emit(maxi(ceili(max_health * phase2_health_fraction), 1))
+
+
+# Ends the fight at the end of the finale, the same way _die() ends it for the other bosses (tricks, defeated, end,
+# queue_free), but without the falling animation: he is already gone. The screen is white at this point, so
+# everything is cleared away underneath it and the white then fades out to reveal the level.
+func _end_fight_after_finale() -> void:
+	state = State.DYING
+	_attack_token += 1
+	_heart_active = false
+	timer.stop()
+	voice_player.stop()
+	_clear_hitboxes()
+	attack_box.set_deferred("monitoring", false)
+	if _active_tween and _active_tween.is_valid():
+		_active_tween.kill()
+	_end_lunge()
+	_stop_charge_sound()
+	_unfreeze_players() # input back on, audio back, no more pinning
+	_restore_lyrics_layer() # the lyrics label goes back to where it was
+	GlobalCanvasLayer.tricks += 10 # same reward as the other bosses
+
+	# Everything the transition built, cleared under the white
+	var white: ColorRect = _finale_white if (_finale_white != null and is_instance_valid(_finale_white)) else null
+	if _wipe_layer != null and is_instance_valid(_wipe_layer):
+		_wipe_layer.queue_free()
+	if _heart_layer != null and is_instance_valid(_heart_layer):
+		for c in _heart_layer.get_children():
+			if c != white:
+				c.queue_free()
+	sprite.visible = false
+
+	if white != null and finale_end_fade > 0.0:
+		var tw := white.create_tween()
+		tw.tween_property(white, "modulate:a", 0.0, finale_end_fade)
+		await tw.finished
+		if not is_inside_tree():
+			return
+
+	defeated.emit()
+	end.emit()
+	queue_free()
 
 
 func _run_finale_body() -> void:
@@ -4210,6 +4264,7 @@ func _finale_video_and_white() -> void:
 	white.size = rect.size
 	white.modulate.a = 0.0
 	_heart_layer.add_child(white)
+	_finale_white = white
 	var white_tween: Tween = null
 
 	var video: VideoStreamPlayer = _finale_video if (_finale_video != null and is_instance_valid(_finale_video)) else null
