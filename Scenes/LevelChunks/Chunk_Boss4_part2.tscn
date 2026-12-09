@@ -44,6 +44,7 @@
 [ext_resource type="Texture2D" uid="uid://dmx3rgamae32d" path="res://Sprites/Salvage/item_box.png" id="35_wvvj5"]
 [ext_resource type="Texture2D" uid="uid://vaqnyux5gavu" path="res://Sprites/Obstacles/Miku/itch.png" id="37_llurm"]
 [ext_resource type="AudioStream" uid="uid://bljbska3gcab0" path="res://Scenes/Boss/flowery/Phase2/snd_ja_kidding.wav" id="38_cow7i"]
+[ext_resource type="AudioStream" uid="uid://dajb16lewp4nw" path="res://Scenes/Boss/flowery/Phase2/ytmp3free.cc_ex-nihilo-mirei-x-hoyomix-official-english-lyrics-hsr-ep-full-aha-youtubemp3free.org.mp3" id="41_cow7i"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_st480"]
 atlas = ExtResource("37_llurm")
@@ -100,10 +101,11 @@ position = Vector2(1828.7343, 668.7998)
 position = Vector2(1264, 392)
 zoom = Vector2(1.1, 1.1)
 
-[node name="Flowery" parent="." unique_id=14096194 instance=ExtResource("19_e8hta")]
+[node name="Flowery" parent="." unique_id=14096194 node_paths=PackedStringArray("lyrics") instance=ExtResource("19_e8hta")]
 position = Vector2(19, 507.00003)
 script = ExtResource("20_a5x6i")
 idle_time = 2.0
+lyrics = NodePath("../CanvasLayer/FloweryLyrics")
 background_texture = null
 background_layer = -10
 intro_video = ExtResource("21_iyqxv")
@@ -182,6 +184,13 @@ position = Vector2(1274, 637)
 [node name="FloweryLyrics" parent="CanvasLayer" unique_id=1495710990 instance=ExtResource("28_qfnui")]
 position = Vector2(0, -600)
 script = ExtResource("23_gqgi8")
+song = ExtResource("41_cow7i")
+song_volume_db = 0.0
+lyrics_file = "res://phase2_lyrics.txt"
+untimed_line_spacing = 3.0
+instrumental_clear_after = 4.0
+end_clear_delay = 4.0
+chorus_effects = true
 
 [node name="Node2D" type="Node2D" parent="." unique_id=1528303241]
 z_index = 1

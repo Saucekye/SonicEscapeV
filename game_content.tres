@@ -166,7 +166,6 @@ arena_file = "res://Scenes/LevelChunks/Chunk_Boss_DeltaRune.tscn"
 script = ExtResource("1_30n0f")
 display_name = "Flowery"
 arena_file = "res://Scenes/LevelChunks/Chunk_Boss4.tscn"
-enabled = false
 
 [sub_resource type="Resource" id="Resource_slo60"]
 script = ExtResource("7_585eq")
