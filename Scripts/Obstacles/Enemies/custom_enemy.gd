@@ -1,4 +1,6 @@
 extends CharacterBody2D
+
+const PSYCHIC := preload("res://Scripts/Characters/Components/psychokinesis.gd")
 # Enemy configured entirely from the Inspector
 
 enum Movement { STAND_STILL, WALK_BACK_AND_FORTH, FLY_BACK_AND_FORTH, HOVER_UP_AND_DOWN, CHASE_THE_PLAYER }
@@ -180,9 +182,13 @@ func _nearest_player() -> Node2D:
 
 # Getting hit
 func _on_area_2d_area_entered(area: Area2D) -> void:
+	if area.is_in_group("Playerattack"):
+		set_meta("hit_by", area.get_parent())   # who knocked it out (Silver catches his)
 	if area.is_in_group("Enemy"):
 		var other = area.get_parent()
 		if other != self and other.get("hurt") == true:
+			if other.has_meta("hit_by"):
+				set_meta("hit_by", other.get_meta("hit_by"))
 			_defeat(0.0)   # hit by a defeated enemy flying past
 	if area.is_in_group("Playerattack") and not hurt:
 		var attacker = area.get_parent()
@@ -236,6 +242,8 @@ func _defeat(launch: float) -> void:
 func death() -> void:
 	if _gone:
 		return
+	if PSYCHIC.catch(self):
+		return   # Silver caught it instead
 	_gone = true
 	Net.obj_gone(self, "enemy")   # online: defeated for everyone
 	var boom := SMOKE.instantiate()

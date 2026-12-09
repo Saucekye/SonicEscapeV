@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const PSYCHIC := preload("res://Scripts/Characters/Components/psychokinesis.gd")
+
 # === Constants ===
 const GRAVITY = 900
 const HURT_JUMP_FORCE = -400.0
@@ -81,6 +83,8 @@ func start_death_check() -> void:
 func death():
 	if _gone:
 		return
+	if PSYCHIC.catch(self):
+		return   # Silver caught it instead
 	_gone = true
 	Net.obj_gone(self, "enemy")   # online: defeated for everyone
 	var boom = smoke.instantiate()
@@ -93,12 +97,16 @@ func death():
 	queue_free()
 
 func _on_area_2d_area_entered(area: Area2D) -> void:
+	if area.is_in_group("Playerattack"):
+		set_meta("hit_by", area.get_parent())   # who knocked it out (Silver catches his)
 	if area.is_in_group("Enemy"):
 		enemy_body = area.get_parent()
 		while enemy_body and not (enemy_body is CharacterBody2D):
 			enemy_body = enemy_body.get_parent()   # the area can sit under the sprite
 		if enemy_body and enemy_body.get("hurt") == true:
 			hurt = true
+			if enemy_body.has_meta("hit_by"):
+				set_meta("hit_by", enemy_body.get_meta("hit_by"))
 
 	if area.is_in_group("Playerattack"):
 		hurt = true

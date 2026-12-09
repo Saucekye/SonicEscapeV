@@ -45,6 +45,10 @@ var _retry_at := -1.0      # when to try again
 const REJOIN_FOR := 18.0
 var _rejoin_until := -1.0     # trying to get back in until then
 var _rejoin_at := -1.0        # next attempt
+# After a crash: the room and seat we were in, kept on disk so the game can get back in
+const SEAT_FOR := 600         # seconds a saved seat is worth trying
+var _fresh_rejoin := false    # getting back in from the menu (nothing set up yet)
+var _run_picks := {}          # host: who's playing what this run, kept when someone drops out
 # Some players' Godot builds fail the server's certificate check even though browsers accept it
 var _tls_relaxed := false
 # "HOST ON MY PC": the relay runs inside the host's game
@@ -59,7 +63,7 @@ var boss_sync: Node
 var voice: Node             # voice.gd: proximity voice chat
 var custom_sync: Node       # custom_sync.gd
 # Always through the server
-const SERVER_ONLY := ["host", "join", "list", "pick", "start", "rtc_sdp", "rtc_ice"]
+const SERVER_ONLY := ["host", "join", "list", "pick", "start", "rtc_sdp", "rtc_ice", "catchup", "resume"]
 const CHAT_LENGTH := 120
 var room_name := ""        # this room's name and size
 var room_max := 8
@@ -274,6 +278,7 @@ var _left_on_purpose := false
 
 func leave() -> void:
 	_left_on_purpose = true
+	clear_seat()
 	stop_local_relay()
 	_retry_at = -1.0
 	_first_msg = {}
@@ -486,6 +491,7 @@ func _handle(m: Dictionary) -> void:
 			peers = {1: {"char": "Sonic"}}
 			room_created.emit(room_code)
 			peers_changed.emit()
+			_save_seat()
 		"joined":
 			room_code = m.code
 			room_name = str(m.get("name", ""))
@@ -498,7 +504,11 @@ func _handle(m: Dictionary) -> void:
 			joined_room.emit(room_code, my_id)
 			peers_changed.emit()
 			send(_pick_msg(peers[my_id]["char"]))
+			_save_seat()
 		"rejoined":
+			if _fresh_rejoin:
+				_back_from_crash(m)
+				return
 			_rejoin_until = -1.0
 			print("[Net] back in room %s as %dP" % [room_code, my_id])
 			net_status.emit("")
@@ -509,6 +519,10 @@ func _handle(m: Dictionary) -> void:
 			peers_changed.emit()
 		"error":
 			last_error = str(m.msg)
+			if _fresh_rejoin:
+				_fresh_rejoin = false
+				clear_seat()   # that seat's gone
+				_reset()
 			if _rejoin_until >= 0.0:
 				_rejoin_until = -1.0
 				net_error.emit(last_error)
@@ -529,6 +543,8 @@ func _handle(m: Dictionary) -> void:
 			if peers.has(who):
 				var changed: bool = peers[who]["char"] != str(m.char)
 				peers[who]["char"] = str(m.char)
+				if online:
+					_run_picks[who] = str(m.char)
 				peers[who]["hs"] = int(m.get("hs", 0))
 				peers[who]["deep"] = int(m.get("deep", 0))
 				custom_sync.saw(who, str(m.char), str(m.get("base", "")))
@@ -552,6 +568,7 @@ func _handle(m: Dictionary) -> void:
 			_remove_puppet(id)
 			peers_changed.emit()
 		"host_left":
+			clear_seat()
 			last_error = "The host left the game"
 			net_error.emit(last_error)
 			_ws.close()
@@ -617,6 +634,10 @@ func _handle(m: Dictionary) -> void:
 			for b in get_tree().get_nodes_in_group("cutscene_balloon"):
 				if b.has_method("net_advance"):
 					b.net_advance(k, str(m.get("to", "")))
+		"catchup":
+			_send_catchup(int(m.get("from", 0)))
+		"resume":
+			_resume(m)
 		"goscene":
 			# The host went into a cutscene scene
 			if online and not is_host:
@@ -692,6 +713,111 @@ func _drop_to_title() -> void:
 		get_tree().change_scene_to_file("res://Scenes/Menu/online_lobby.tscn")
 
 
+# REJOIN AFTER A CRASH
+
+func _save_seat() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(Test.SETTINGS_PATH)
+	cfg.set_value("online", "seat", {"url": server_url(), "code": room_code, "id": my_id,
+		"host": is_host, "at": int(Time.get_unix_time_from_system())})
+	cfg.save(Test.SETTINGS_PATH)
+
+
+func clear_seat() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(Test.SETTINGS_PATH) != OK or not cfg.has_section_key("online", "seat"):
+		return
+	cfg.erase_section_key("online", "seat")
+	cfg.save(Test.SETTINGS_PATH)
+
+
+# The room we were in when the game closed, if it's recent; {} if none.
+# The host's seat isn't kept: the run lives on the host's game.
+func saved_seat() -> Dictionary:
+	var cfg := ConfigFile.new()
+	if cfg.load(Test.SETTINGS_PATH) != OK:
+		return {}
+	var seat = cfg.get_value("online", "seat", {})
+	if not (seat is Dictionary) or seat.is_empty() or bool(seat.get("host", false)):
+		return {}
+	if int(Time.get_unix_time_from_system()) - int(seat.get("at", 0)) > SEAT_FOR:
+		return {}
+	return seat
+
+
+# Back into the saved room as the same player
+func rejoin_saved() -> bool:
+	var seat := saved_seat()
+	if seat.is_empty() or online or room_code != "":
+		return false
+	_session_url = str(seat.url) if str(seat.url) != server_url() else ""
+	room_code = str(seat.code)
+	my_id = int(seat.id)
+	is_host = false
+	_fresh_rejoin = true
+	_start({"t": "rejoin", "code": room_code, "id": my_id})
+	return true
+
+
+func _back_from_crash(m: Dictionary) -> void:
+	_fresh_rejoin = false
+	room_code = str(m.get("code", room_code))
+	my_id = int(m.get("id", my_id))
+	is_host = false
+	room_name = str(m.get("name", ""))
+	room_max = int(m.get("max", MAX_PLAYERS))
+	peers.clear()
+	for id in m.get("ids", []):
+		peers[int(id)] = {"char": "Sonic"}
+	peers[my_id] = {"char": Test.characterone if Test.characterone != "" else "Sonic"}
+	print("[Net] back in room %s as %dP after a restart" % [room_code, my_id])
+	_save_seat()
+	joined_room.emit(room_code, my_id)
+	peers_changed.emit()
+	if not bool(m.get("started", false)):
+		send(_pick_msg(peers[my_id]["char"]))   # mid-run the host tells us who we were
+	else:
+		net_status.emit("Getting back into the game...")
+		send({"t": "catchup", "to": 1})   # the host sends where the run is
+
+
+# Host: someone's back mid-run; tell them where everyone is
+func _send_catchup(who: int) -> void:
+	if not is_host or not online or who <= 1:
+		return
+	var lg = load("res://Scripts/Level/level_generator.gd")
+	var picks := {}
+	for id in peers:
+		picks[str(id)] = _run_picks.get(int(id), peers[id]["char"])
+	if peers.has(who) and _run_picks.has(who):
+		peers[who]["char"] = _run_picks[who]   # same character as before they dropped
+	var path := _scene.scene_file_path if _scene else "res://Scenes/Level/test3.tscn"
+	send({"t": "resume", "to": who, "seed": run_seed, "picks": picks, "level": Test.level,
+		"rest_done": lg.rest_done_level, "rest": Test.rest, "final": Test.final,
+		"rot": Test.boss_rotation_order, "salvage": salvage_seed, "path": path})
+
+
+# Back into the run where the host is
+func _resume(m: Dictionary) -> void:
+	if is_host:
+		return
+	_begin(int(m.seed), m.picks)   # sets up the run (and loads the first floor)
+	var lg = load("res://Scripts/Level/level_generator.gd")
+	Test.level = int(m.level)
+	lg.rest_done_level = int(m.rest_done)
+	Test.rest = bool(m.rest)
+	Test.final = bool(m.final)
+	Test.boss_rotation_order = Array(m.rot)
+	salvage_seed = int(m.get("salvage", 0))
+	net_status.emit("")
+	if peers.has(my_id):
+		send(_pick_msg(peers[my_id]["char"]))   # everyone shows us as our character again
+	var path := str(m.get("path", "res://Scenes/Level/test3.tscn"))
+	if not ResourceLoader.exists(path):
+		path = "res://Scenes/Level/test3.tscn"
+	get_tree().change_scene_to_file.call_deferred(path)
+
+
 # STARTING A GAME
 
 # Host: start the run for everyone
@@ -700,8 +826,10 @@ func start_game() -> void:
 		return
 	run_seed = randi() % 1000000 + 1
 	var picks := {}
+	_run_picks.clear()
 	for id in peers:
 		picks[str(id)] = peers[id]["char"]
+		_run_picks[int(id)] = peers[id]["char"]
 	send({"t": "start", "seed": run_seed, "picks": picks})
 	_begin(run_seed, picks)
 
@@ -1094,11 +1222,18 @@ func _update_game(delta: float) -> void:
 		_send_timer = 1.0 / SEND_RATE
 		var sp := me.get_node_or_null("Sprite2D") as Sprite2D
 		if sp and sp.texture:
-			send({"t": "st", "l": Test.level, "x": snappedf(me.global_position.x, 0.1), "y": snappedf(me.global_position.y, 0.1),
+			var st := {"t": "st", "l": Test.level, "x": snappedf(me.global_position.x, 0.1), "y": snappedf(me.global_position.y, 0.1),
 					"r": snappedf(me.rotation, 0.01), "tx": sp.texture.resource_path, "h": sp.hframes, "v": sp.vframes,
 					"f": sp.frame, "fh": sp.flip_h, "px": sp.position.x, "py": sp.position.y, "sx": sp.scale.x, "sy": sp.scale.y,
 					"sr": snappedf(sp.rotation, 0.01), "vis": me.visible and (not spectating or bool(me.get("_down_dying"))), "fx": _visible_effects(me),
-					"fl": bool(me.get("flying"))})   # flying or gliding
+					"fl": bool(me.get("flying"))}   # flying or gliding
+			# The death moves the picture by its offset and flashes it red, so those go too (only when used)
+			if sp.offset != Vector2.ZERO:
+				st.ox = snappedf(sp.offset.x, 0.1)
+				st.oy = snappedf(sp.offset.y, 0.1)
+			if sp.modulate != Color.WHITE:
+				st.md = sp.modulate.to_html(false)
+			send(st)
 	watch_sounds(me, delta)
 	_update_goal_countdown(delta)
 	_update_carried_miku()
@@ -1121,6 +1256,12 @@ func _update_game(delta: float) -> void:
 			node.global_position = p.target
 			_show_state(p, a if f < 0.5 else b)
 			node.rotation = lerp_angle(float(a.r), float(b.r), clampf(f, 0.0, 1.0))
+			# The picture's own spin and offset in between too, so a death fall looks smooth
+			var psp := node.get_node_or_null("Sprite2D") as Sprite2D
+			if psp and a.get("tx") == b.get("tx"):
+				var fc := clampf(f, 0.0, 1.0)
+				psp.rotation = lerp_angle(float(a.get("sr", 0.0)), float(b.get("sr", 0.0)), fc)
+				psp.offset = Vector2(float(a.get("ox", 0.0)), float(a.get("oy", 0.0))).lerp(Vector2(float(b.get("ox", 0.0)), float(b.get("oy", 0.0))), fc)
 		else:
 			node.global_position = node.global_position.lerp(p.target, clampf(delta * 15.0, 0.0, 1.0))
 			if node.global_position.distance_to(p.target) > 600.0:
@@ -1205,6 +1346,8 @@ func _show_state(p: Dictionary, m: Dictionary) -> void:
 		sp.position = Vector2(float(m.px), float(m.py))
 		sp.scale = Vector2(float(m.sx), float(m.sy))
 		sp.rotation = float(m.sr)
+		sp.offset = Vector2(float(m.get("ox", 0.0)), float(m.get("oy", 0.0)))
+		sp.modulate = Color.html(str(m.md)) if m.has("md") else Color.WHITE
 	# Effect sprites
 	var shown := {}
 	for e in m.get("fx", []):

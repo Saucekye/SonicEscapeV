@@ -81,7 +81,7 @@ func make_copy() -> Node:
 	if _shown_scene == null:
 		return null
 	var bg = _shown_scene.instantiate()
-	if ResourceLoader.exists(PIXEL_MATCH):
+	if ResourceLoader.exists(PIXEL_MATCH) and not (Test.display and Test.display.low()):
 		load(PIXEL_MATCH).apply(bg)   # on the characters' pixel grid, with the visual pass
 	return bg
 
@@ -97,7 +97,17 @@ func _get_background_id(scene: PackedScene) -> int:
 
 
 func _add_atmosphere(bg: Node, id: int) -> void:
+	add_child(preload("res://Scripts/Effects/boost_magnet.gd").new())   # rings fly to you while boosting
 	# Per-stage haze, colour grade, glow and particles
+	if Test.display and Test.display.low():
+		# Low graphics: the plain background, plus the city's layers without their extras
+		var city = preload("res://Scripts/Level/city_depth.gd")
+		if city.applies_to(id):
+			var cd = city.new()
+			cd.lite = true
+			cd.setup(id)
+			add_child(cd)
+		return
 	preload("res://Scripts/Level/pixel_match.gd").apply(bg)
 	var atmosphere = preload("res://Scripts/Level/atmosphere.gd").new()
 	add_child(atmosphere)

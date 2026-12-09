@@ -2,11 +2,11 @@ extends Node2D
 
 # Chunk Scenes
 @export var chunk_start: PackedScene = preload("res://Scenes/LevelChunks/Chunk_Start.tscn")
-@export var chunk_boss_final: PackedScene = preload("res://Scenes/LevelChunks/Chunk_FinalBoss.tscn")
+@export_file("*.tscn") var chunk_boss_final := "res://Scenes/LevelChunks/Chunk_FinalBoss.tscn"   ## loaded only when it comes up
 @export var chunk_end: PackedScene = preload("res://Scenes/LevelChunks/Chunk_End.tscn")
-@export var chunk_rest: PackedScene = preload("res://Scenes/LevelChunks/Chunk_Rest.tscn")
-@export var chunk_finalrest: PackedScene = preload("res://Scenes/LevelChunks/Chunk_RestFinal.tscn")
-@export var chunk_tutorial: PackedScene = preload("res://Scenes/LevelChunks/Chunk_Tutorial.tscn")   ## Level 1 training stage
+@export_file("*.tscn") var chunk_rest := "res://Scenes/LevelChunks/Chunk_Rest.tscn"   ## loaded only when it comes up
+@export_file("*.tscn") var chunk_finalrest := "res://Scenes/LevelChunks/Chunk_RestFinal.tscn"   ## loaded only when it comes up
+@export_file("*.tscn") var chunk_tutorial := "res://Scenes/LevelChunks/Chunk_Tutorial.tscn"   ## Level 1 training stage, loaded only then
 
 # Level chunks and boss fights come from res://game_content.tres
 var level_chunks: Array[PackedScene] = []
@@ -141,7 +141,7 @@ func _spawn_next_boss_level():
 	# Level 24 is the rest after the final boss; its goal proceeds normally
 	if Test.level == 24:
 		Test.in_rest_area = true
-		_spawn_single_chunk(chunk_rest)
+		_spawn_single_chunk(load(chunk_rest))
 		Test.rest = false
 		return
 
@@ -152,10 +152,10 @@ func _spawn_next_boss_level():
 		Test.in_rest_area = true
 		if Test.level == 20:
 			Test.rest = true
-			_spawn_single_chunk(chunk_finalrest)	
+			_spawn_single_chunk(load(chunk_finalrest))	
 		else:
 			Test.rest = true
-			_spawn_single_chunk(chunk_rest)
+			_spawn_single_chunk(load(chunk_rest))
 		return
 
 	# Second visit (after the rest goal reloaded the level): spawn the boss
@@ -163,7 +163,7 @@ func _spawn_next_boss_level():
 	Pause.current_scene = "Boss"
 
 	if Test.level % 20 == 0:
-		_add_boss_miku(_spawn_single_chunk(chunk_boss_final))
+		_add_boss_miku(_spawn_single_chunk(load(chunk_boss_final)))
 		return
 
 	if Test.playtest_arena:
@@ -274,7 +274,7 @@ func _swap_to_phase2(hp: int, old_chunk: Node, old_boss: Node) -> void:
 
 # The training stage, followed by the normal goal chunk
 func _spawn_tutorial():
-	var chunk := chunk_tutorial.instantiate()
+	var chunk := (load(chunk_tutorial) as PackedScene).instantiate()
 	add_child(chunk)
 	var start = chunk.get_node("Start").global_position
 	chunk.global_position = first_chunk_offset - start
@@ -285,7 +285,7 @@ func _spawn_tutorial():
 # Chunk Spawning Functions
 func _spawn_rest_level():
 	Test.in_rest_area = true
-	_spawn_single_chunk(chunk_rest)
+	_spawn_single_chunk(load(chunk_rest))
 	Test.rest = false
 
 func _spawn_start_chunk():

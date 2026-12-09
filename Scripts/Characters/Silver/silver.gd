@@ -18,3 +18,10 @@ func handle_ground_action() -> void:
 
 func handle_wall_mechanics() -> void:
 	pass
+
+
+# Psychokinesis works on rails too (the other air moves don't)
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if grinding and is_player and not is_player_dead:
+		psycho_component.action()

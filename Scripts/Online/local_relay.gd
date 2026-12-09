@@ -133,6 +133,27 @@ func _join(c: Dictionary, code: String) -> void:
 	_broadcast(room, {"t": "peer_join", "id": id}, id)
 
 
+# Back in after the game closed (crashed) mid-run, as the same player
+func _rejoin(c: Dictionary, code: String, id: int) -> void:
+	if not _rooms.has(code) or id < 2:
+		_send(c, {"t": "error", "msg": "That room has closed"})
+		return
+	var room: Dictionary = _rooms[code]
+	var old = room.players.get(id)
+	if old and not room.started:
+		_send(c, {"t": "error", "msg": "Join with the room code instead"})
+		return
+	if old:
+		old.room = ""
+		old.ws.close()
+	room.players[id] = c
+	c.room = code
+	c.id = id
+	_send(c, {"t": "rejoined", "code": code, "id": id, "ids": room.players.keys(), "name": room.name, "max": room.max, "started": room.started})
+	if not old:
+		_broadcast(room, {"t": "peer_join", "id": id}, id)
+
+
 func _on_message(c: Dictionary, msg: Dictionary) -> void:
 	if c.room == "":
 		if msg.get("t") == "host":
@@ -146,6 +167,8 @@ func _on_message(c: Dictionary, msg: Dictionary) -> void:
 			_send(c, {"t": "rooms", "rooms": list, "online": _clients.size()})
 		elif msg.get("t") == "join":
 			_join(c, str(msg.get("code", "")).to_upper().strip_edges())
+		elif msg.get("t") == "rejoin":
+			_rejoin(c, str(msg.get("code", "")).to_upper().strip_edges(), int(msg.get("id", 0)))
 		elif msg.get("t") == "quick":
 			# The fullest open public room, or a new one
 			var best := ""

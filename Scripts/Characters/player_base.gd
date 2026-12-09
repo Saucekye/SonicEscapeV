@@ -1694,12 +1694,12 @@ func player_death():
 		return
 	trail.visible = false
 	ap.speed_scale = 1
-	_death_fall()
+	is_player_dead = true
+	_death_fall(true)
 	sfx.volume_db = 10
 	sfx.pitch_scale = 1
 	sfx.stream = load("res://Sounds/SonicSFX/sonic-game-over-sfx.wav")
 	sfx.play()
-	is_player_dead = true
 	GlobalSignals.set_teto_animation.emit("hurt_loop")
 	Test.note_run_end()
 	# Reset level back to 0
@@ -2272,6 +2272,9 @@ func _come_back_after_death() -> void:
 		if is_instance_valid(n):
 			n.set(before[key][1], before[key][2])
 	sprite.z_index = _sprite_z_before
+	sprite.offset = _offset_before
+	sprite.rotation = 0.0
+	sprite.modulate = Color.WHITE
 	var buddy := _pit_buddy()
 	if buddy != Vector2.INF:
 		global_position = buddy + Vector2(0, -60)
@@ -2291,17 +2294,32 @@ const DEATH_POP := 900.0        # how hard you're thrown up
 const DEATH_DRIFT := 160.0      # a little sideways, either way
 const DEATH_GRAVITY := 2600.0
 const DEATH_FRONT_Z := 100      # in front of everything, water included
+const DEATH_SPIN := 12.0         # how fast you spin falling away (the bosses' speed)
+const DEATH_FLASH_TIME := 0.5    # how long you flash red
+const DEATH_FLASH_COLOUR := Color(1.0, 0.2, 0.2)
+const DEATH_SCREEN_FLASH := 0.35 # how red the screen goes for a moment (0 = not at all)
+const DEATH_SHAKE := 6.0         # screen shake
 var _sprite_z_before := 0
+var _offset_before := Vector2.ZERO
 
-func _death_fall() -> void:
+# over: on your own, it's a game over once the death's played
+func _death_fall(over := false) -> void:
 	ap.play("death")
 	ap.seek(0.0, true)
 	ap.pause()                  # its frame and switched off hitboxes, but we do the moving
 	_sprite_z_before = sprite.z_index
+	_offset_before = sprite.offset
 	sprite.rotation = 0.0
 	sprite.z_index = DEATH_FRONT_Z
 	var v := Vector2(randf_range(-DEATH_DRIFT, DEATH_DRIFT), -DEATH_POP)
 	var t := 0.0
+	# Moved with the picture's offset, not its position: positions get rounded to whole
+	# units of the (25x scaled) body, which made the fall jump in steps
+	var start: Vector2 = sprite.get_global_transform() * sprite.offset   # the picture's middle
+	var moved := Vector2.ZERO
+	var spin_dir := -1.0 if v.x < 0.0 else 1.0
+	if is_player:
+		_death_hit()
 	while t < DOWN_DEATH_SHOW + 1.0:
 		await get_tree().process_frame
 		if not is_inside_tree() or not is_player_dead:
@@ -2309,7 +2327,36 @@ func _death_fall() -> void:
 		var dt := get_process_delta_time()
 		t += dt
 		v.y += DEATH_GRAVITY * dt
-		sprite.global_position += v * dt
+		moved += v * dt
+		sprite.rotation += DEATH_SPIN * spin_dir * dt   # spins like the bosses do
+		var to_local: Transform2D = sprite.get_global_transform().affine_inverse()
+		sprite.offset = to_local * (start + moved)
+		# Flashes red for a moment
+		var flash := t < DEATH_FLASH_TIME and int(t / 0.07) % 2 == 0
+		sprite.modulate = DEATH_FLASH_COLOUR if flash else Color.WHITE
+		# The animation's paused (we move it), so its end can't send the game over: this does
+		if over and t >= DOWN_DEATH_SHOW and t - dt < DOWN_DEATH_SHOW and not _down_dying:
+			GlobalSignals.emit_signal("game_over")
+
+
+# The hit when you die: a red flash over the screen and a shake
+func _death_hit() -> void:
+	var cam := get_viewport().get_camera_2d()
+	if cam and cam.has_method("shake"):
+		cam.shake(0.4, DEATH_SHAKE)
+	if DEATH_SCREEN_FLASH <= 0.0:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	var red := ColorRect.new()
+	red.color = Color(1.0, 0.0, 0.0, DEATH_SCREEN_FLASH)
+	red.set_anchors_preset(Control.PRESET_FULL_RECT)
+	red.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(red)
+	get_tree().current_scene.add_child(layer)
+	var tw := layer.create_tween()
+	tw.tween_property(red, "color:a", 0.0, 0.35)
+	tw.tween_callback(layer.queue_free)
 
 
 # CO-OP / ONLINE: going down plays the same death as on your own, so everyone sees it

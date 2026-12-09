@@ -9,6 +9,8 @@ static var _turn := 0       # for the one-off askers
 # Everyone a boss can go after, always in the same order
 static func everyone(tree: SceneTree) -> Array:
 	var out: Array = []
+	if tree == null:
+		return out   # the boss has left the scene
 	var puppets := {}
 	for id in Net._puppets:
 		var n = Net._puppets[id].get("node")
@@ -98,6 +100,8 @@ static func pull_everyone(tree: SceneTree, toward: Vector2, strength: float, del
 
 # The next frame the game isn't paused, so a boss waits out the pause menu
 static func frame(tree: SceneTree) -> void:
+	if tree == null:   # boss left the scene, don't spin forever
+		tree = Engine.get_main_loop()
 	await tree.process_frame
 	while tree.paused:
 		await tree.process_frame

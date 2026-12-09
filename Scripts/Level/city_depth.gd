@@ -8,22 +8,18 @@ const STAGES := {
 	1: { # night city: "close - night" set
 		"haze_color": Color8(28, 40, 80),
 		"glow": 0.85,   # how strongly lit windows, lamps and signs shine
-		# Bands of drifting mist between layers
-		"mist": [
-			{"z": -60, "at": 0.50, "height": 0.30, "strength": 0.55, "speed": 0.42, "drift": 14.0, "color": Color8(70, 92, 150)},
-			{"z": -51, "at": 0.62, "height": 0.22, "strength": 0.30, "speed": 0.68, "drift": 24.0, "color": Color8(90, 110, 165)},
-		],
+		"mist": [],   # no fog
 		"layers": [
-			{"z": -70, "speed": 0.18, "vspeed": 0.10, "px": 2, "street": 0.80, "haze": 0.45,
+			{"z": -70, "speed": 0.18, "vspeed": 0.10, "px": 2, "street": 0.80, "haze": 0.0,
 				"parts": [{"img": "Night/3-background.png"}]},
-			{"z": -66, "speed": 0.28, "vspeed": 0.16, "px": 2, "street": 0.84, "haze": 0.30,
+			{"z": -66, "speed": 0.28, "vspeed": 0.16, "px": 2, "street": 0.84, "haze": 0.0,
 				"parts": [{"img": "Night/4-middleground.png"}]},
-			{"z": -62, "speed": 0.38, "vspeed": 0.22, "px": 2, "street": 0.76, "haze": 0.18,
+			{"z": -62, "speed": 0.38, "vspeed": 0.22, "px": 2, "street": 0.76, "haze": 0.0,
 				"parts": [{"img": "Night/5-middleground.png"}],
 				"train": {"img": "Night/5-middleground-train.png", "speed": 150.0, "gap": [5.0, 11.0]}},
-			{"z": -56, "speed": 0.50, "vspeed": 0.30, "px": 3, "anchor": 107, "at": 0.24, "haze": 0.10,
+			{"z": -56, "speed": 0.50, "vspeed": 0.30, "px": 3, "anchor": 107, "at": 0.24, "haze": 0.0,
 				"parts": [{"img": "Night/6-middleground-buildings.png"}]},
-			{"z": -53, "speed": 0.60, "vspeed": 0.36, "px": 3, "anchor": 24, "at": 0.14, "haze": 0.18,
+			{"z": -53, "speed": 0.60, "vspeed": 0.36, "px": 3, "anchor": 24, "at": 0.14, "haze": 0.0,
 				"parts": [{"img": "Night/10-foreground-buildings.png"}]},
 			{"z": -50, "speed": 0.72, "vspeed": 0.44, "px": 3, "anchor": 234, "at": 0.66, "haze": 0.0,
 				"parts": [{"img": "Night/7-foreground-lane.png"},
@@ -42,6 +38,7 @@ const FADE_ALPHA := 0.18  # and fade further to this when one passes over a char
 const TEXEL_WORLD := 1.125  # world units per character art pixel
 
 var stage: Dictionary
+var lite := false         # Low graphics: the plain pictures, no mist, haze, glow or foreground
 var layers := []          # runtime: {canvas, cfg, parts: [{sprites, drift, frames, fps, w}], train}
 var _cam_y0 = null
 var _time := 0.0
@@ -52,7 +49,11 @@ func setup(background_id: int) -> void:
 	stage = STAGES[background_id]
 	_rng.seed = 2000 + background_id
 	for cfg in stage.layers:
+		if lite and cfg.get("front", false):
+			continue
 		_add_layer(cfg)
+	if lite:
+		return
 	for m in stage.get("mist", []):
 		_add_mist(m)
 
@@ -117,7 +118,7 @@ func _add_layer(cfg: Dictionary) -> void:
 	add_child(canvas)
 	var mat: ShaderMaterial = null
 	var haze := float(cfg.get("haze", 0.0))
-	if haze > 0.0:
+	if haze > 0.0 and not lite:
 		mat = ShaderMaterial.new()
 		mat.shader = preload("res://Shaders/atmosphere_haze.gdshader")
 		mat.set_shader_parameter("haze_color", stage.haze_color)
@@ -125,21 +126,22 @@ func _add_layer(cfg: Dictionary) -> void:
 		mat.set_shader_parameter("desaturate", haze * 0.3)
 	var l := {"canvas": canvas, "cfg": cfg, "parts": [], "train": null}
 	var u := int(cfg.get("px", 1))
+	var d := 1 if lite else u   # texture pixels per pack pixel
 	for p in cfg.parts:
-		var tex: Texture2D = _load_px(p.img, u)
+		var tex: Texture2D = _load_px(p.img, d)
 		if tex == null:
 			continue
 		var frames := int(p.get("frames", 1))
-		var h := tex.get_height() / u
+		var h := tex.get_height() / d
 		# Ground everything
 		if frames == 1 and float(p.get("drift", 0.0)) == 0.0 and not String(p.img).contains("lights"):
-			tex = _grounded(tex, GROUND_EXTEND * u)
+			tex = _grounded(tex, GROUND_EXTEND * d)
 		var part := {"sprites": [], "drift": float(p.get("drift", 0.0)), "frames": frames,
-			"fps": float(p.get("fps", 0.0)), "w": tex.get_width() / frames / u, "h": h,
-			"period": tex.get_width() / frames / u + int(p.get("spacing", 0)),
+			"fps": float(p.get("fps", 0.0)), "w": tex.get_width() / frames / d, "h": h,
+			"period": tex.get_width() / frames / d + int(p.get("spacing", 0)),
 			"img": tex.get_image() if p.get("fade", false) else null}
 		# Enough copies to cover the widest screens at the smallest scale
-		var glow_tex := _load_glow(p.img, u)
+		var glow_tex: Texture2D = null if lite else _load_glow(p.img, u)
 		part["glows"] = []
 		for i in 4:
 			var s := _sprite(tex, mat, cfg)
@@ -162,15 +164,16 @@ func _add_layer(cfg: Dictionary) -> void:
 		l.parts.append(part)
 	if cfg.has("train"):
 		var t: Dictionary = cfg.train
-		var ttex: Texture2D = _load_px(t.img, u)
+		var ttex: Texture2D = _load_px(t.img, d)
 		if ttex:
 			var s := _sprite(ttex, mat, cfg)
 			s.visible = false
 			canvas.add_child(s)
 			l.train = {"sprite": s, "speed": float(t.speed), "gap": t.gap,
 				"wait": _rng.randf_range(1.0, 3.0), "x": 0.0, "running": false,
-					"w": ttex.get_width() / u, "h": ttex.get_height() / u}
+					"w": ttex.get_width() / d, "h": ttex.get_height() / d}
 	l["u"] = u
+	l["k"] = u / d   # 1x pictures are drawn that much bigger
 	layers.append(l)
 
 
@@ -262,7 +265,7 @@ func _process(delta: float) -> void:
 				frame = int(_time * part.fps) % part.frames
 			for i in part.sprites.size():
 				var s: Sprite2D = part.sprites[i]
-				s.scale = Vector2(texel, texel)
+				s.scale = Vector2(texel, texel) * l.k
 				s.frame = frame
 				if i < part.glows.size():
 					part.glows[i].frame = frame
@@ -274,7 +277,7 @@ func _process(delta: float) -> void:
 					if i < part.glows.size():
 						part.glows[i].modulate.a = s.self_modulate.a
 		if l.train:
-			_update_train(l.train, scroll, bottom, px, texel, view, stretch, delta)
+			_update_train(l.train, scroll, bottom, px, texel * l.k, view, stretch, delta)
 	_update_mist(center, zoom, view, stretch, texel)
 
 

@@ -12,6 +12,9 @@ const MAX_FILE := 4 * 1024 * 1024
 const MAX_PACK := 8 * 1024 * 1024
 const MAX_PICTURE := 4096
 const ICON_MAX := 1024      # portraits are kept at most this big
+const FIT_SHEETS := true    # fix up sheets that don't match the base's layout (fit = off in character.txt skips it)
+const GUIDE := Color8(255, 0, 255, 90)   # the template's lines between squares
+const BG_TOLERANCE := 30    # how close to the corner colour counts as background
 
 static var _packs := {}     # id -> PackedByteArray
 static var _bases := {}     # id -> base character, for one we're still waiting for
@@ -123,7 +126,7 @@ static func install(id: String, bytes: PackedByteArray) -> CharacterEntry:
 
 
 # A new character from pictures anywhere on the computer
-static func create(char_name: String, base_id: String, sheet_path: String, portrait_path: String, voices: Array = []) -> String:
+static func create(char_name: String, base_id: String, sheet_path: String, portrait_path: String, voices: Array = [], pixel: int = 0) -> String:
 	var clean := _clean(char_name.replace(" ", "_"))
 	if clean == "":
 		return "Type a name first"
@@ -132,6 +135,8 @@ static func create(char_name: String, base_id: String, sheet_path: String, portr
 		return "%s isn't a picture the game can read" % sheet_path.get_file()
 	if sheet.get_width() > MAX_PICTURE or sheet.get_height() > MAX_PICTURE:
 		return "That sheet is too big (%d pixels at most)" % MAX_PICTURE
+	var fitted := check_sheet(sheet, base_id, pixel)   # fixed up to fit, so it plays right
+	sheet = fitted.image
 	var portrait: Image = null
 	if portrait_path != "":
 		portrait = Image.load_from_file(portrait_path)
@@ -159,7 +164,11 @@ static func create(char_name: String, base_id: String, sheet_path: String, portr
 				vf.close()
 	var f := FileAccess.open(folder + INFO, FileAccess.WRITE)
 	if f:
-		f.store_string((EXAMPLE_INFO % base_id).replace("name = My Character", "name = " + char_name.strip_edges().substr(0, 24)))
+		var txt := (EXAMPLE_INFO % base_id).replace("name = My Character", "name = " + char_name.strip_edges().substr(0, 24))
+		var canvas: Vector2i = fitted.canvas
+		if canvas != Vector2i.ZERO:
+			txt += "\n# One square of the sheet, in game pixels (the sheet's already been fitted)\ncanvas = %dx%d\n" % [canvas.x, canvas.y]
+		f.store_string(txt)
 		f.close()
 	return ""
 
@@ -172,11 +181,21 @@ static func template_png(base_id: String) -> PackedByteArray:
 	var node := base.scene.instantiate()
 	var spr := node.get_node_or_null("Sprite2D") as Sprite2D
 	var img: Image = spr.texture.get_image() if spr and spr.texture else null
+	var hf := spr.hframes if spr else 1
+	var vf := spr.vframes if spr else 1
 	node.free()
 	if img == null:
 		return PackedByteArray()
 	if img.is_compressed():
 		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	# Faint lines between the squares, to draw inside (the game takes them back out)
+	var cw := img.get_width() / maxi(1, hf)
+	var ch := img.get_height() / maxi(1, vf)
+	for y in img.get_height():
+		for x in img.get_width():
+			if (x % cw == 0 or y % ch == 0) and img.get_pixel(x, y).a < 0.05:
+				img.set_pixel(x, y, GUIDE)
 	return img.save_png_to_buffer()
 
 
@@ -273,6 +292,12 @@ color = #ff4040
 # How fast and how high, compared with the base character
 speed = 1.0
 jump = 1.0
+
+# The game fixes up a sheet that doesn't match the layout. off to use it as it is
+fit = on
+
+# How many of your pixels make one game pixel (2 = drawn twice as detailed). 0 works it out
+pixel = 0
 """
 
 const README := """CUSTOM CHARACTERS
@@ -286,7 +311,11 @@ voice lines if you like). IMPORT takes a .zip of character folders, SHARE makes
 one of yours. Or make a folder here yourself with:
   sheet.png       the sprite sheet, in the same layout as the character whose moves
                   it has (TEMPLATE in the NEW window saves theirs to draw over). A
-                  bigger sheet with the same grid shows in more detail.
+                  bigger sheet with the same grid shows in more detail. If it
+                  doesn't match, the game fits it on: a solid background is taken
+                  out, a sheet of another size is fitted square by square (bigger
+                  squares are fine, the character just stands bigger), and a
+                  single picture is used for every move.
   character.txt   the name, whose moves you get (based_on), colour, speed and jump
   icon.png        the portrait (made from the sheet if you leave it out)
   highlight.png   the big picture once you've picked it (the portrait if left out)
@@ -336,6 +365,17 @@ static func _build(data: GameContent, id: String, files: Dictionary, dir: String
 		problems.append("%s: sheet.png isn't a picture the game can read" % folder)
 		return null
 	var grid := Vector2i(spr.texture.get_size())
+	var canvas := _canvas_info(info)   # bigger (or smaller) squares than the base's
+	if canvas != Vector2i.ZERO and sheet.get_width() % spr.hframes == 0 and sheet.get_height() % spr.vframes == 0:
+		grid = canvas * Vector2i(spr.hframes, spr.vframes)
+	elif FIT_SHEETS and str(info.get("fit", "on")).to_lower() != "off" and _needs_tidy(sheet, grid):
+		var tpl := spr.texture.get_image()
+		if tpl.is_compressed():
+			tpl.decompress()
+		var px := int(info.get("pixel", "0")) if str(info.get("pixel", "")).is_valid_int() else 0
+		var fitted := tidy(sheet, tpl, spr.hframes, spr.vframes, _stance_frame(node), px)
+		sheet = fitted.image
+		grid = (fitted.canvas as Vector2i) * Vector2i(spr.hframes, spr.vframes)
 	spr.texture = _fit_sheet(sheet, grid)
 	# The portrait: icon.png, or the first pose from the sheet
 	var portrait: Image = _picture(files.get("icon.png", PackedByteArray()))
@@ -431,16 +471,24 @@ static func _picture(bytes: PackedByteArray) -> Image:
 	return img
 
 
-# The sheet at the base's size
+# The sheet at its size in game pixels (the base's, or its own canvas)
 static func _fit_sheet(img: Image, base: Vector2i) -> ImageTexture:
-	var k := maxi(1, roundi(float(img.get_width()) / base.x))
-	k = mini(k, 8)
-	if img.get_size() != base * k:
-		img.resize(base.x * k, base.y * k, Image.INTERPOLATE_NEAREST)
+	var k := float(img.get_width()) / base.x
+	if k < 1.0 or absf(img.get_height() - base.y * k) > k + 0.5:   # not the same shape: stretched on
+		var ki := clampi(roundi(k), 1, 8)
+		img.resize(base.x * ki, base.y * ki, Image.INTERPOLATE_NEAREST)
 	var tex := ImageTexture.create_from_image(img)
-	if k > 1:
+	if img.get_size() != base:
 		tex.set_size_override(base)
 	return tex
+
+
+static func _canvas_info(info: Dictionary) -> Vector2i:
+	var c := str(info.get("canvas", "")).to_lower().replace(" ", "")
+	if not c.contains("x") or not c.get_slice("x", 0).is_valid_int() or not c.get_slice("x", 1).is_valid_int():
+		return Vector2i.ZERO
+	var v := Vector2i(int(c.get_slice("x", 0)), int(c.get_slice("x", 1)))
+	return v if v.x >= 8 and v.y >= 8 and v.x <= 1024 and v.y <= 1024 else Vector2i.ZERO
 
 
 # A picture shown where the built-in one would be
@@ -660,3 +708,298 @@ static func _clean(text: String) -> String:
 		if (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z") or (ch >= "0" and ch <= "9") or ch == "_":
 			out += ch
 	return out.substr(0, 24)
+
+
+# FIXING SHEETS UP
+# So a sheet doesn't have to match the template exactly: takes out the background and the
+# template's lines, fits a sheet of any size onto the grid, and makes one picture into all the poses
+
+# What the game will play, from a picked sheet. {image, notes}
+static func check_sheet(sheet: Image, base_id: String, pixel: int = 0) -> Dictionary:
+	var base := Content.character(base_id)
+	if base == null or base.scene == null:
+		return {"image": sheet, "notes": [], "canvas": Vector2i.ZERO, "pixel": 1}
+	var node := base.scene.instantiate()
+	var spr := node.get_node_or_null("Sprite2D") as Sprite2D
+	if spr == null or spr.texture == null:
+		node.free()
+		return {"image": sheet, "notes": [], "canvas": Vector2i.ZERO, "pixel": 1}
+	var tpl := spr.texture.get_image()
+	if tpl.is_compressed():
+		tpl.decompress()
+	var out := tidy(sheet, tpl, spr.hframes, spr.vframes, _stance_frame(node), pixel)
+	node.free()
+	return out
+
+
+static func _needs_tidy(sheet: Image, grid: Vector2i) -> bool:
+	var k := maxi(1, roundi(float(sheet.get_width()) / grid.x))
+	if sheet.get_size() != grid * k:
+		return true
+	var c := sheet.get_pixel(0, 0)
+	return c.a > 0.98 or (c.a > 0.05 and c.r8 == 255 and c.g8 == 0 and c.b8 == 255)
+
+
+# pixel: how many of the sheet's pixels make one game pixel (0 works it out)
+# Returns {image, notes, canvas (one square, in game pixels), pixel}
+static func tidy(sheet: Image, tpl: Image, hf: int, vf: int, stance: int, pixel: int = 0) -> Dictionary:
+	var img := sheet.duplicate() as Image
+	img.convert(Image.FORMAT_RGBA8)
+	tpl = tpl.duplicate() as Image
+	tpl.convert(Image.FORMAT_RGBA8)
+	var notes: Array[String] = []
+	_strip_guides(img)
+	if _clear_background(img):
+		notes.append("Took out the background")
+	var base := tpl.get_size()
+	var cell := Vector2i(base.x / maxi(1, hf), base.y / maxi(1, vf))
+	var sr := Rect2i((stance % hf) * cell.x, (stance / hf) * cell.y, cell.x, cell.y)
+	var tall := _used(tpl, sr).size.y
+	if tall <= 0:
+		tall = cell.y * 3 / 4
+	if _blobs(img) <= 3:
+		var pose := img.get_region(img.get_used_rect())
+		var p := pixel
+		if p <= 0:
+			p = _blown_up(pose, Rect2i(Vector2i.ZERO, pose.get_size()))
+		if p <= 0:
+			p = maxi(1, floori(float(pose.get_height()) / tall + 0.3))
+		notes.append("One picture, used for every move")
+		return _one_pose(pose, tpl, hf, vf, cell, p, notes)
+	var uc := Vector2i(img.get_width() / hf, img.get_height() / vf)
+	var p := pixel
+	if p <= 0:
+		# Worked out from how tall they stand, compared with the base character
+		var sq := Rect2i((stance % hf) * uc.x, (stance / hf) * uc.y, uc.x, uc.y)
+		p = _blown_up(img, sq)
+		if p == 0:
+			var mine := _used(img, sq).size.y
+			p = maxi(1, floori(float(mine) / tall + 0.3)) if mine > 0 else maxi(1, roundi(float(uc.y) / cell.y))
+	p = clampi(p, 1, 8)
+	if img.get_size() == base * p:
+		return {"image": img, "notes": notes, "canvas": cell, "pixel": p}
+	return _fit_grid(img, tpl, hf, vf, cell, uc, p, notes)
+
+
+static func _strip_guides(img: Image) -> void:
+	var d := img.get_data()
+	var hit := false
+	for i in range(0, d.size(), 4):
+		if d[i] == 255 and d[i + 1] == 0 and d[i + 2] == 255 and d[i + 3] < 200:
+			d[i + 3] = 0
+			hit = true
+	if hit:
+		img.set_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, d)
+
+
+# A solid background (the same colour in all four corners) made see-through, from the edges in
+static func _clear_background(img: Image) -> bool:
+	var w := img.get_width()
+	var h := img.get_height()
+	var d := img.get_data()
+	var c0 := PackedInt32Array([d[0], d[1], d[2], d[3]])
+	for p in [w - 1, (h - 1) * w, h * w - 1]:
+		var j: int = p * 4
+		if d[j + 3] < 250 or absi(d[j] - c0[0]) + absi(d[j + 1] - c0[1]) + absi(d[j + 2] - c0[2]) > BG_TOLERANCE:
+			return false
+	if c0[3] < 250:
+		return false
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	var queue := PackedInt32Array()
+	for x in w:
+		queue.append(x)
+		queue.append((h - 1) * w + x)
+	for y in h:
+		queue.append(y * w)
+		queue.append(y * w + w - 1)
+	var qi := 0
+	while qi < queue.size():
+		var p := queue[qi]
+		qi += 1
+		if seen[p] == 1:
+			continue
+		seen[p] = 1
+		var j := p * 4
+		if d[j + 3] < 250 or absi(d[j] - c0[0]) + absi(d[j + 1] - c0[1]) + absi(d[j + 2] - c0[2]) > BG_TOLERANCE:
+			continue
+		d[j + 3] = 0
+		var x := p % w
+		if x > 0: queue.append(p - 1)
+		if x < w - 1: queue.append(p + 1)
+		if p >= w: queue.append(p - w)
+		if p < (h - 1) * w: queue.append(p + w)
+	img.set_data(w, h, false, Image.FORMAT_RGBA8, d)
+	return true
+
+
+# How many separate drawings are on it (roughly)
+static func _blobs(img: Image) -> int:
+	var small := img.duplicate() as Image
+	var f := minf(1.0, 160.0 / maxi(img.get_width(), img.get_height()))
+	small.resize(maxi(1, roundi(img.get_width() * f)), maxi(1, roundi(img.get_height() * f)), Image.INTERPOLATE_NEAREST)
+	var w := small.get_width()
+	var h := small.get_height()
+	var d := small.get_data()
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	var count := 0
+	for start in w * h:
+		if seen[start] == 1 or d[start * 4 + 3] < 80:
+			continue
+		var size := 0
+		var queue := PackedInt32Array([start])
+		seen[start] = 1
+		var qi := 0
+		while qi < queue.size():
+			var p := queue[qi]
+			qi += 1
+			size += 1
+			var px := p % w
+			var py := p / w
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var nx := px + dx
+					var ny := py + dy
+					if nx < 0 or ny < 0 or nx >= w or ny >= h:
+						continue
+					var n := ny * w + nx
+					if seen[n] == 0 and d[n * 4 + 3] >= 80:
+						seen[n] = 1
+						queue.append(n)
+		if size >= 3:
+			count += 1
+	return count
+
+
+# Pixel art made bigger: every pixel a solid k x k block. Returns k, or 0 if it isn't
+static func _blown_up(img: Image, r: Rect2i) -> int:
+	var u := _used(img, r)
+	if u.size.x < 8 or u.size.y < 8:
+		return 0
+	for k in [4, 3, 2]:
+		var ok := true
+		# Blocks line up with the used area's edge
+		var y := u.position.y
+		while ok and y + k <= u.end.y:
+			var x := u.position.x
+			while x + k <= u.end.x:
+				var c := img.get_pixel(x, y)
+				for dy in k:
+					for dx in k:
+						if not img.get_pixel(x + dx, y + dy).is_equal_approx(c):
+							ok = false
+							break
+					if not ok:
+						break
+				if not ok:
+					break
+				x += k
+			y += k
+		if ok:
+			return k
+	return 0
+
+
+static func _used(img: Image, r: Rect2i) -> Rect2i:
+	var u := img.get_region(r).get_used_rect()
+	return Rect2i(u.position + r.position, u.size)
+
+
+# Where the template's pose stands in a square: bottom middle (or nothing there)
+static func _feet(tpl: Image, r: Rect2i) -> Vector2:
+	var u := _used(tpl, r)
+	if u.size.x <= 0:
+		return Vector2(-1, -1)
+	return Vector2(u.position.x + u.size.x * 0.5, u.end.y) - Vector2(r.position)
+
+
+# A pose put in a square, its feet where the template's are
+static func _place(out: Image, pose: Image, scale: float, cell_rect: Rect2i, feet: Vector2) -> void:
+	var p := pose.duplicate() as Image
+	var sz := Vector2i(maxi(1, roundi(p.get_width() * scale)), maxi(1, roundi(p.get_height() * scale)))
+	if sz != p.get_size():
+		p.resize(sz.x, sz.y, Image.INTERPOLATE_NEAREST)
+	var square := Image.create_empty(cell_rect.size.x, cell_rect.size.y, false, Image.FORMAT_RGBA8)
+	var at := Vector2i(roundi(feet.x - sz.x * 0.5), roundi(feet.y) - sz.y)
+	square.blend_rect(p, Rect2i(Vector2i.ZERO, sz), at)
+	out.blit_rect(square, Rect2i(Vector2i.ZERO, cell_rect.size), cell_rect.position)
+
+
+# How big the squares need to be (game pixels) for poses this size to stand where the template's do.
+# The base's square sits in the middle of the bigger one, so the character stays put
+static func _canvas_for(tpl: Image, hf: int, vf: int, cell: Vector2i, sizes: Array) -> Vector2i:
+	var need := cell
+	for cy in vf:
+		for cx in hf:
+			var g: Vector2 = sizes[cy * hf + cx]
+			if g.x <= 0.0:
+				continue
+			var f := _feet(tpl, Rect2i(cx * cell.x, cy * cell.y, cell.x, cell.y))
+			if f.x < 0.0:
+				need.x = maxi(need.x, ceili(g.x))
+				need.y = maxi(need.y, ceili(g.y))
+				continue
+			need.x = maxi(need.x, cell.x + 2 * ceili(maxf(g.x * 0.5 - f.x, f.x + g.x * 0.5 - cell.x)))
+			need.y = maxi(need.y, cell.y + 2 * ceili(g.y - f.y))
+	need += Vector2i(need.x - cell.x, need.y - cell.y) % 2   # even, so the base's square sits dead centre
+	return Vector2i(mini(need.x, cell.x * 4), mini(need.y, cell.y * 4))
+
+
+# Where a square's feet go in the bigger square, in game pixels
+static func _feet_in(tpl: Image, cx: int, cy: int, cell: Vector2i, canvas: Vector2i) -> Vector2:
+	var f := _feet(tpl, Rect2i(cx * cell.x, cy * cell.y, cell.x, cell.y))
+	if f.x < 0.0:
+		return f
+	return f + Vector2(canvas - cell) * 0.5
+
+
+static func _finish(out: Image, canvas: Vector2i, p: int, notes: Array[String]) -> Dictionary:
+	if out.get_width() > MAX_PICTURE or out.get_height() > MAX_PICTURE:
+		var f := minf(float(MAX_PICTURE) / out.get_width(), float(MAX_PICTURE) / out.get_height())
+		out.resize(floori(out.get_width() * f), floori(out.get_height() * f), Image.INTERPOLATE_NEAREST)
+	return {"image": out, "notes": notes, "canvas": canvas, "pixel": p}
+
+
+# Same grid, any size: each pose kept pixel for pixel, its feet where the template's are
+static func _fit_grid(img: Image, tpl: Image, hf: int, vf: int, cell: Vector2i, uc: Vector2i, p: int, notes: Array[String]) -> Dictionary:
+	var used := []
+	var sizes := []
+	for cy in vf:
+		for cx in hf:
+			var u := _used(img, Rect2i(cx * uc.x, cy * uc.y, uc.x, uc.y))
+			used.append(u)
+			sizes.append(Vector2(u.size) / p if u.size.x > 0 else Vector2.ZERO)
+	var canvas := _canvas_for(tpl, hf, vf, cell, sizes)
+	var out := Image.create_empty(canvas.x * hf * p, canvas.y * vf * p, false, Image.FORMAT_RGBA8)
+	for cy in vf:
+		for cx in hf:
+			var u: Rect2i = used[cy * hf + cx]
+			if u.size.x <= 0:
+				continue
+			var dst := Rect2i(cx * canvas.x * p, cy * canvas.y * p, canvas.x * p, canvas.y * p)
+			var feet := _feet_in(tpl, cx, cy, cell, canvas) * p
+			if feet.x < 0.0:   # nothing there in the template: keep it where it was drawn, centred
+				feet = Vector2(dst.size) * 0.5 + (Vector2(u.position.x + u.size.x * 0.5, u.end.y) - Vector2(cx * uc.x, cy * uc.y) - Vector2(uc) * 0.5)
+			_place(out, img.get_region(u), 1.0, dst, feet)
+	if canvas != cell:
+		notes.append("Squares %d x %d" % [canvas.x, canvas.y])
+	notes.append("Fitted to the %d x %d grid, %dx detail" % [hf, vf, p])
+	return _finish(out, canvas, p, notes)
+
+
+# One picture: stood in every pose's spot
+static func _one_pose(pose: Image, tpl: Image, hf: int, vf: int, cell: Vector2i, p: int, notes: Array[String]) -> Dictionary:
+	var sizes := []
+	var g := Vector2(pose.get_size()) / p
+	for i in hf * vf:
+		sizes.append(g)
+	var canvas := _canvas_for(tpl, hf, vf, cell, sizes)
+	var out := Image.create_empty(canvas.x * hf * p, canvas.y * vf * p, false, Image.FORMAT_RGBA8)
+	for cy in vf:
+		for cx in hf:
+			var feet := _feet_in(tpl, cx, cy, cell, canvas)
+			if feet.x < 0.0:
+				continue
+			_place(out, pose, 1.0, Rect2i(cx * canvas.x * p, cy * canvas.y * p, canvas.x * p, canvas.y * p), feet * p)
+	return _finish(out, canvas, p, notes)

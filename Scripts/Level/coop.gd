@@ -100,6 +100,7 @@ func _build_split() -> void:
 	_sub.add_child(_cam2)
 	_cam2.make_current()
 	_cam2.global_position = p2.global_position
+	var low: bool = Test.display != null and Test.display.low()   # Low graphics: no extras
 	# The stage background is a CanvasLayer of the main view
 	var bg_node := get_tree().current_scene.find_child("Background", true, false)
 	if bg_node and bg_node.has_method("make_copy"):
@@ -108,14 +109,16 @@ func _build_split() -> void:
 			_sub.add_child(bg)
 			_bg2 = bg
 			# Its own rain, haze, colour grade and particles
-			var fx = preload("res://Scripts/Level/atmosphere.gd").new()
-			_sub.add_child(fx)
-			fx.setup_view(bg, Test.current_background)
+			if not low:
+				var fx = preload("res://Scripts/Level/atmosphere.gd").new()
+				_sub.add_child(fx)
+				fx.setup_view(bg, Test.current_background)
 	# ...and its own city layers, when the visual pass is in
 	if ResourceLoader.exists(CITY_DEPTH):
 		var city = load(CITY_DEPTH)
 		if city.applies_to(Test.current_background):
 			var cd = city.new()
+			cd.lite = low
 			cd.setup(Test.current_background)
 			_sub.add_child(cd)
 	# A dark line between the halves
