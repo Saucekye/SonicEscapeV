@@ -23,6 +23,8 @@ uniform float deep_depth = 140.0;     // art pixels down to the darkest
 uniform float deep_dark = 0.5;        // how dark the deep ground gets
 uniform float fill_contrast = 0.7;    // the fill blocks, toned down so the surface stands out
 uniform float rim_light = 0.55;       // the sky's light along the very top
+uniform float surface_tone = 1.0;     // the surface strip's brightness
+uniform float surface_sat = 1.0;      // ...and colour
 
 varying vec2 world_pos;
 
@@ -66,9 +68,11 @@ void fragment() {
 		float depth_art = depth * art_per_px;
 		vec2 texel = floor(world_pos / texel_world);
 		vec3 col;
+		float shade = 1.0;   // the darkening under the surface (put on after the background's colours, so bright skies don't lift it)
 		if (depth_art < strip_size.y) {
 			vec2 uv = vec2((mod(texel.x, strip_size.x) + 0.5) / strip_size.x, (floor(depth_art) + 0.5) / strip_size.y);
 			col = texture(strip_tex, uv).rgb;
+			col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, surface_sat) * surface_tone;
 		} else {
 			// Fill blocks, one variant per block
 			vec2 cell = floor(texel / fill_size);
@@ -86,8 +90,7 @@ void fragment() {
 			// Darker just under the surface, and darker still the deeper it goes
 			float below = depth_art - strip_size.y;
 			float s = clamp(1.0 - below / shade_depth, 0.0, 1.0);
-			col *= 1.0 - shade_strength * s * s;
-			col *= mix(0.9, deep_dark, smoothstep(0.0, deep_depth, below));
+			shade = (1.0 - shade_strength * s * s) * mix(0.9, deep_dark, smoothstep(0.0, deep_depth, below));
 		}
 		// A dark rim where the ground meets open air at the sides and underneath
 		if (!solid(p + ivec2(1, 0)) || !solid(p - ivec2(1, 0)) || !solid(p + ivec2(0, 1))) {
@@ -97,6 +100,7 @@ void fragment() {
 		float lum = dot(col, vec3(0.299, 0.587, 0.114));
 		vec3 graded = mix(env_shadow.rgb, env_light.rgb, smoothstep(0.0, 1.0, lum));
 		col = mix(col, graded, env_blend);
+		col *= shade;
 		// The sky's light catching the top edge
 		if (depth_art < 2.0) {
 			col = mix(col, env_light.rgb, rim_light);

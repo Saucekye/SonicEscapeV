@@ -44,6 +44,8 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 40)
 	page.add_child(title)
 
+	# Low runs much better on phones
+	_choice(page, "Graphics", DS.GRAPHICS, d.level(), func(i: int) -> void: d.save("graphics", i))
 	if DS.has_window():
 		_choice(page, "Window", DS.MODES, d.window_mode, func(i: int) -> void:
 			d.save("window_mode", i)

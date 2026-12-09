@@ -68,7 +68,7 @@ static func character_scene(id: String) -> PackedScene:
 static func bosses() -> Array[BossEntry]:
 	var out: Array[BossEntry] = []
 	for entry in data().bosses:
-		if entry.enabled and entry.arena:
+		if entry.enabled and entry.arena_file != "":   # not loaded until its fight
 			out.append(entry)
 	return out
 

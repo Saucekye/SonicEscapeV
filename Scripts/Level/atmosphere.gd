@@ -26,7 +26,7 @@ const POST_SHADER := preload("res://Shaders/atmosphere_post.gdshader")
 const PRESETS := {
 	# Night with the big moon
 	1: {
-		"haze": Color(0.12, 0.2, 0.4), "haze_far": 0.3, "haze_near": 0.05, "desat": 0.15,
+		"haze": Color(0.12, 0.2, 0.4), "haze_far": 0.0, "haze_near": 0.0, "desat": 0.15,   # no fog
 		"shadow": Color(0.85, 0.9, 1.12), "highlight": Color(1.0, 1.0, 1.04),
 		"saturation": 1.04, "contrast": 1.05,
 		"glow": 0.16, "glow_threshold": 0.8, "glow_color": Color(0.8, 0.92, 1.0), "vignette": 0.15,
@@ -185,7 +185,7 @@ func _apply_haze(background: Node) -> void:
 		var t := 0.5 if n == 1 else float(i) / float(n - 1)   # 0 = farthest, 1 = nearest
 		var amount: float = lerp(float(preset.haze_far), float(preset.haze_near), t)
 		var desat: float = float(preset.desat) * (1.0 - t)
-		var blur: float = 0.0 if Test.mobile else float(preset.blur_far) * (1.0 - t)
+		var blur: float = 0.0 if _lighter() else float(preset.blur_far) * (1.0 - t)
 		for item in _canvas_items(layers[i]):
 			if item.material != null:
 				continue  # never replace a material you already set up
@@ -225,12 +225,12 @@ func _build_post() -> void:
 	post_material.set_shader_parameter("saturation", preset.saturation)
 	post_material.set_shader_parameter("contrast", preset.contrast)
 	# Glow is the expensive part
-	post_material.set_shader_parameter("glow_strength", 0.0 if Test.mobile else float(preset.glow))
+	post_material.set_shader_parameter("glow_strength", 0.0 if _lighter() else float(preset.glow))
 	post_material.set_shader_parameter("glow_threshold", preset.glow_threshold)
 	post_material.set_shader_parameter("glow_color", preset.glow_color)
 	post_material.set_shader_parameter("glow_radius_px", GLOW_RADIUS_PX)
 	post_material.set_shader_parameter("vignette_strength", preset.vignette)
-	post_material.set_shader_parameter("rays_strength", 0.0 if Test.mobile else float(preset.rays))
+	post_material.set_shader_parameter("rays_strength", 0.0 if _lighter() else float(preset.rays))
 	post_material.set_shader_parameter("rays_source", preset.rays_source)
 	post_material.set_shader_parameter("rays_threshold", preset.rays_threshold)
 	post_material.set_shader_parameter("rays_color", preset.rays_color)
@@ -246,7 +246,7 @@ func _build_particles() -> void:
 		return   # this stage has none
 	particles = CPUParticles2D.new()
 	particles.local_coords = false          # particles stay in the world
-	particles.amount = int(preset.particle_amount) / 5   # sparse, so they read as accents
+	particles.amount = int(preset.particle_amount) / (10 if _lighter() else 5)   # sparse, so they read as accents
 	particles.lifetime = 5.0
 	particles.preprocess = 5.0              # start the stage already full of particles
 	particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
@@ -303,6 +303,11 @@ func _particle_texture(kind: String) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
+# Phones and Medium graphics: no bloom, rays, blur or floor reflections, half the particles
+func _lighter() -> bool:
+	return bool(Test.mobile) or (Test.display != null and Test.display.medium())
+
+
 # ── On/off ──────────────────────────────────────────────────────────────────
 func _set_effects(on: bool) -> void:
 	_effects_on = on
@@ -328,7 +333,7 @@ func _set_effects(on: bool) -> void:
 	if weather:
 		weather.set_enabled(on)
 	if city_depth:
-		city_depth.set_enabled(on)
+		city_depth.set_enabled(on or (Test.display != null and Test.display.low()))   # the city stays when it goes Low mid-floor
 	if view_only:
 		return
 	for g in get_tree().get_nodes_in_group("fx_glow"):
@@ -528,7 +533,7 @@ func _fill_circle(img: Image, cx: int, cy: int, r: int, color: Color) -> void:
 
 # ── 8. Floor reflections ────────────────────────────────────────────────────
 func _update_reflections() -> void:
-	if not FLOOR_REFLECTIONS:
+	if not FLOOR_REFLECTIONS or _lighter():
 		return
 	if not _effects_on:
 		return
@@ -557,7 +562,8 @@ func _update_reflections() -> void:
 		var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0, 320), character.collision_mask, [character.get_rid()])
 		var hit := space.intersect_ray(query)
 		# Only mirror on fairly flat ground
-		if hit.is_empty() or abs(hit.normal.x) > 0.35 or not sprite.is_visible_in_tree():
+		# (not when dead: the body stays put while the picture falls away)
+		if hit.is_empty() or abs(hit.normal.x) > 0.35 or not sprite.is_visible_in_tree() or character.get("is_player_dead") == true:
 			mirror.visible = false
 			continue
 		var floor_y: float = hit.position.y

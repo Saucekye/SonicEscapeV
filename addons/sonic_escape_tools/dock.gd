@@ -179,7 +179,7 @@ func _selected_path(key: String) -> String:
 			return entry.scene.resource_path if entry and entry.scene else ""
 		"bosses":
 			var entry: BossEntry = Content.data().bosses[pick.selected]
-			return entry.arena.resource_path if entry.arena else ""
+			return entry.arena_file
 		"rescues":
 			return str(pick.get_item_metadata(pick.selected)[0])
 		_:

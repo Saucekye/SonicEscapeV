@@ -65,6 +65,91 @@ func setup(game_node: Node3D, tex: Texture2D) -> void:
 	alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	shaded = false
 	visible = false
+	if bool(game.get("hunter_eyes")):
+		eye_texture(tex)   # worked out before it first turns up
+
+
+# Eyes that stay lit in the dark (Salvage node: Hunter Eyes)
+var _eyes: Sprite3D
+var _eyes_for: Texture2D
+static var _eye_pics := {}       # picture -> just its eyes, or null
+
+func _process(_delta: float) -> void:
+	var on: bool = game != null and bool(game.get("hunter_eyes")) and visible and texture != null \
+			and hframes * vframes == 1 and model == null
+	if on and _eyes_for != texture:
+		_eyes_for = texture
+		var pic = eye_texture(texture)
+		if pic == null:
+			if _eyes: _eyes.visible = false
+			return
+		if _eyes == null:
+			_eyes = Sprite3D.new()
+			_eyes.shaded = false
+			_eyes.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			_eyes.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			add_child(_eyes)
+		_eyes.texture = pic
+	if _eyes == null:
+		return
+	_eyes.visible = on and _eyes.texture != null and eye_texture(texture) != null
+	if not _eyes.visible:
+		return
+	_eyes.modulate = game.get("hunter_eye_color")
+	_eyes.pixel_size = pixel_size
+	_eyes.offset = offset
+	_eyes.centered = centered
+	_eyes.flip_h = flip_h
+	_eyes.billboard = billboard
+	_eyes.transparency = transparency
+	_eyes.layers = layers
+	# A hair in front of the picture, toward whoever's looking
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		_eyes.global_position = global_position + (cam.global_position - global_position).normalized() * 0.02
+
+
+static func eye_texture(tex: Texture2D) -> Texture2D:
+	if not _eye_pics.has(tex):
+		var img := tex.get_image()
+		if img:
+			img = img.duplicate()
+			if img.is_compressed(): img.decompress()
+			img.convert(Image.FORMAT_RGBA8)
+		_eye_pics[tex] = _find_eyes(img) if img else null
+	return _eye_pics[tex]
+
+
+# The light bits up top on a dark hunter; null if it isn't dark or has none
+static func _find_eyes(img: Image) -> Texture2D:
+	var w := img.get_width()
+	var h := img.get_height()
+	var d := img.get_data()
+	var lum := PackedFloat32Array()
+	lum.resize(w * h)
+	var total := 0.0
+	var count := 0
+	for i in w * h:
+		if d[i * 4 + 3] > 127:
+			lum[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255.0
+			total += lum[i]
+			count += 1
+		else:
+			lum[i] = -1.0
+	if count == 0 or total / count > 0.3:
+		return null   # bright enough already (Freddy, Tails Doll...)
+	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var found := 0
+	for y in int(h * 0.4):
+		for x in w:
+			var l := lum[y * w + x]
+			if l < 0.6:
+				continue
+			out.set_pixel(x, y, Color(l, l, l, 1.0))
+			found += 1
+	if found == 0 or found > count * 0.04:
+		return null   # nothing that reads as eyes
+	return ImageTexture.create_from_image(out)
 
 
 # Appear somewhere far from everyone

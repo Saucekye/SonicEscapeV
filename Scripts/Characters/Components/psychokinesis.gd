@@ -2,6 +2,9 @@ extends Components_Action
 # Silver's psychokinesis (the airspin button)
 # First press grabs the nearest enemy, like the homing attack picks its target. It's stunned and floats
 # round him. Next press throws it at the nearest other enemy (or boss), homing in. Nothing to grab: a swipe.
+# Enemies he defeats are caught too, so he can hold a few and throw them one after another
+# (not the ones a thrown enemy knocks out, those blow up).
+# Bosses' energy balls (Goku Black's, Super Silver's) can be grabbed and thrown back too.
 
 @export var grab_range := 500.0        ## how far he can grab, like the homing attack's reach
 @export var throw_range := 900.0       ## how far a thrown enemy looks for something to hit
@@ -13,14 +16,20 @@ extends Components_Action
 @export var throw_time := 1.2          ## seconds before a thrown enemy that hit nothing blows up
 @export var glow := Color(0.55, 1.0, 0.95)   ## the psychic tint on whatever he's holding
 @export var line_colour := Color(0.55, 1.0, 0.95, 0.6)
+@export var catch_defeated := true     ## enemies he defeats get caught instead of blowing up
+@export var max_held := 5              ## how many he can hold at once
+@export var catch_range := 750.0       ## how far away a defeated enemy can be caught from
 
-var held: CharacterBody2D              # the enemy floating round him
+const SWIPE_TIME := 0.3   # how long the swipe shows for
+
+var held: Array[Node2D] = []  # the enemies floating round him (first one is thrown first)
 var _orbit := 0.0
 var _line: Line2D
 
 
 func _ready() -> void:
 	super._ready()
+	add_to_group("psychic_catcher")
 	_line = Line2D.new()
 	_line.width = 2.0
 	_line.default_color = line_colour
@@ -52,15 +61,21 @@ func action() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
-	# Hit, dead or gone: let go (it blows up)
+	held = held.filter(func(e): return is_instance_valid(e) and e.is_inside_tree())
+	# Hit, dead or gone: let go (they blow up)
 	if _holding() and (player.is_player_dead or player.get("hurt_anim") == true):
-		THROWN.pop(held)
-		held = null
+		for e in held:
+			THROWN.pop(e)
+		held.clear()
 	if _holding():
 		_orbit += orbit_speed * delta
-		var at: Vector2 = player.global_position + Vector2(cos(_orbit), sin(_orbit) * 0.55) * orbit_radius + Vector2(0, -20)
-		held.global_position = held.global_position.lerp(at, clampf(pull_speed * delta, 0.0, 1.0))
-		THROWN.hurt_anim(held)
+		# Spread evenly round him, a little further out the more he holds
+		var r := orbit_radius + 8.0 * (held.size() - 1)
+		for i in held.size():
+			var a := _orbit + TAU * i / held.size()
+			var at: Vector2 = player.global_position + Vector2(cos(a), sin(a) * 0.55) * r + Vector2(0, -20)
+			held[i].global_position = held[i].global_position.lerp(at, clampf(pull_speed * delta, 0.0, 1.0))
+			THROWN.hurt_anim(held[i])
 	_show_line()
 
 
@@ -71,39 +86,75 @@ func _show_line() -> void:
 	_line.visible = false
 	if not player.is_player or not player.visible:
 		return
-	var from: Vector2 = held.global_position if _holding() else player.global_position
-	var t := _closest(from, throw_range if _holding() else grab_range, held, not _holding())
+	var next: Node = held[0] if _holding() else null
+	var from: Vector2 = next.global_position if next else player.global_position
+	var t := _closest(from, throw_range if next else grab_range, next, not next)
 	if t:
 		_line.visible = true
 		_line.points = [from, _aim(t)]
 
 
 func _holding() -> bool:
-	return held != null and is_instance_valid(held) and held.is_inside_tree()
+	return not held.is_empty() and is_instance_valid(held[0]) and held[0].is_inside_tree()
+
+
+# An enemy's about to blow up: is it one of Silver's to catch? (enemies ask from their death())
+static func catch(e) -> bool:
+	if e == null or not is_instance_valid(e) or e.has_meta("psychic_pop") or Net.applying_remote:
+		return false
+	for c in e.get_tree().get_nodes_in_group("psychic_catcher"):
+		if c.has_method("_catch") and c._catch(e):
+			return true
+	return false
+
+
+func _catch(e) -> bool:
+	if e in held:
+		return true   # still floating round him
+	if not catch_defeated or player == null or not player.is_player or player.is_player_dead:
+		return false
+	if held.size() >= max_held or not _grabbable(e) or e.has_meta("psychic"):
+		return false
+	if e.get_meta("hit_by", null) != player:
+		return false
+	if player.global_position.distance_to(e.global_position) > catch_range:
+		return false
+	Net.obj_gone(e, "enemy")   # online: gone for the others now (only he sees it floating)
+	_grab(e, false)
+	return true
 
 
 # GRAB: stunned, harmless, floating
-func _grab(e: CharacterBody2D) -> void:
-	held = e
-	_orbit = (e.global_position - player.global_position).angle()
+func _grab(e: Node2D, pose := true) -> void:
+	if held.is_empty():
+		_orbit = (e.global_position - player.global_position).angle()
+	held.append(e)
 	e.set_physics_process(false)          # no moving or hurting anyone
-	e.collision_layer = 0
-	e.collision_mask = 0
+	if _is_ball(e):
+		e.set_process(false)              # balls move in _process
+		var timer := e.get_node_or_null("Timer") as Timer
+		if timer:
+			timer.stop()                  # doesn't fade away while he holds it
+		e.remove_from_group("EnemyProjectile")   # the boss clearing its balls doesn't take this one
+	else:
+		e.collision_layer = 0
+		e.collision_mask = 0
 	for a in e.find_children("*", "Area2D", true, false):
 		a.set_deferred("monitoring", false)
 		a.set_deferred("monitorable", false)
 	e.modulate = glow
 	e.z_index = 6
 	e.set_meta("psychic", true)
+	e.rotation = 0.0
 	THROWN.hurt_anim(e)
-	_pose()
+	if pose:
+		_pose()
 
 
 # THROW: homes in on the nearest other enemy or boss
 func _throw() -> void:
-	var e := held
-	held = null
-	var target := _closest(e.global_position, throw_range, e, false)
+	var e: Node2D = held.pop_front()
+	var target := _closest(e.global_position, throw_range, e, false, _aimed_at())
 	var dir := Vector2(-1 if player.sprite.flip_h else 1, 0)
 	if target:
 		dir = (_aim(target) - e.global_position).normalized()
@@ -136,41 +187,70 @@ func _swipe() -> void:
 	player.fall_gravity = player.default
 
 
-# His psychic pose, and a little hang in the air
+# His psychic pose (the swipe, held so nothing else takes over), and a little hang in the air
 func _pose() -> void:
+	var on_rail: bool = player.grinding
+	player.swipe = true
 	player.dashed = true
 	player.flying = false
 	player.ball = false
 	player.crouch = false
+	player.ap.stop()
 	player.ap.play("swipe")
-	if not player.is_on_floor():
+	if not player.is_on_floor() and not on_rail:
 		player.motion.y = minf(player.motion.y, -250.0)
 	player.spinaudio()
-	await get_tree().create_timer(0.25).timeout
+	await get_tree().create_timer(SWIPE_TIME).timeout
+	player.swipe = false
 	player.dashed = false
 	player.fall_gravity = player.default
+	if player.grinding:
+		player.ap.play("skid")   # back to grinding
 
 
 # The nearest enemy (or boss, when throwing) from here: on screen, in reach,
 # and for grabbing nothing solid in the way, the same as the homing attack
-func _closest(from: Vector2, reach: float, skip: Node, need_clear: bool) -> Node2D:
+func _closest(from: Vector2, reach: float, skip: Node, need_clear: bool, taken: Array = []) -> Node2D:
 	var best: Node2D = null
-	var best_d := reach
+	var best_rank := INF
 	for e in get_tree().get_nodes_in_group("Enemy"):
 		if e == skip or not _grabbable(e) or not _alive(e) or e.has_meta("psychic"):
 			continue
 		var d := from.distance_to(e.global_position)
-		if d < best_d and _on_screen(e.global_position) and (not need_clear or _clear_path(e)):
-			best_d = d
+		var rank := d + (10000.0 if e in taken else 0.0)   # one already on its way: something else first
+		if d < reach and rank < best_rank and _on_screen(e.global_position) and (not need_clear or _clear_path(e)):
+			best_rank = rank
 			best = e
+	if need_clear:   # grabbing: a boss's ball, if it's nearer
+		for b in get_tree().get_nodes_in_group("EnemyProjectile"):
+			if _is_ball(b) and not b.has_meta("psychic") and _alive(b):
+				var d := from.distance_to(b.global_position)
+				if d < reach and d < best_rank and _on_screen(b.global_position):
+					best_rank = d
+					best = b
 	if not need_clear:   # a thrown enemy can hit bosses too
 		for b in _bosses():
 			if _alive(b):
 				var d := from.distance_to(_aim(b))
-				if d < best_d:
-					best_d = d
+				if d < reach and d < best_rank:
+					best_rank = d
 					best = b
 	return best
+
+
+# What his thrown enemies are already flying at
+func _aimed_at() -> Array:
+	var out := []
+	for t in player.get_parent().get_children():
+		if t is THROWN and not t._done and is_instance_valid(t.target):
+			out.append(t.target)
+	return out
+
+
+# A boss's energy ball (Goku Black's, Super Silver's): moves itself, hurts with its Attackbox
+func _is_ball(n) -> bool:
+	return n is Node2D and not (n is CharacterBody2D) and n.is_in_group("EnemyProjectile") \
+			and n.get_node_or_null("Attackbox") is Area2D and "heading" in n
 
 
 # Only regular enemies: never a boss, or any part of one
@@ -242,7 +322,7 @@ func _aim(n: Node2D) -> Vector2:
 
 # A THROWN ENEMY: flies at its target like a homing attack, and takes it out
 class THROWN extends Node2D:
-	var enemy: CharacterBody2D
+	var enemy: Node2D
 	var target: Node2D
 	var heading := Vector2.RIGHT
 	var speed := 1700.0
@@ -313,6 +393,7 @@ class THROWN extends Node2D:
 		if e == null or not is_instance_valid(e):
 			return
 		e.modulate = Color.WHITE
+		e.set_meta("psychic_pop", true)   # not caught again
 		if e.has_method("death"):
 			e.death()
 		else:

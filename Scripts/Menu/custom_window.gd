@@ -14,6 +14,8 @@ var _base_pick: OptionButton
 var _sheet_label: Label
 var _portrait_label: Label
 var _preview: TextureRect
+var _size_check: TextureRect   # yours next to the base character, as big as they'll stand
+var _scale_pick: OptionButton
 var _status: Label
 var _sheet_path := ""
 var _portrait_path := ""
@@ -186,6 +188,7 @@ func _build_form(parent: Control) -> void:
 	for e in Content.characters():
 		if e.custom_dir == "":
 			_base_pick.add_item(e.id)
+	_base_pick.item_selected.connect(func(_i): _check_sheet())
 	left.add_child(_base_pick)
 	var r1 := _row(left)
 	r1.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -202,7 +205,17 @@ func _build_form(parent: Control) -> void:
 	_button(r3, "VOICES", func(): _pick("voices"))
 	_voices_label = _label("optional", 18)
 	r3.add_child(_voices_label)
-	var tip := _label("Your sheet uses the same layout as the MOVES OF character's.\nTEMPLATE saves theirs to draw over.", 16)
+	var r4 := _row(left)
+	r4.alignment = BoxContainer.ALIGNMENT_BEGIN
+	r4.add_child(_label("DETAIL", 18))
+	_scale_pick = OptionButton.new()
+	_scale_pick.add_theme_font_size_override("font_size", 18)
+	for t in ["Auto", "1x", "2x", "3x", "4x"]:
+		_scale_pick.add_item(t)
+	_scale_pick.tooltip_text = "How many of your pixels make one game pixel"
+	_scale_pick.item_selected.connect(func(_i): _check_sheet())
+	r4.add_child(_scale_pick)
+	var tip := _label("Best: draw over TEMPLATE (the MOVES OF character's sheet).\nOther sheets and single pictures get fitted on, see the preview.", 16)
 	tip.modulate = Color(0.7, 0.7, 0.75)
 	left.add_child(tip)
 	_preview = TextureRect.new()
@@ -210,7 +223,15 @@ func _build_form(parent: Control) -> void:
 	_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	top.add_child(_preview)
+	var right := VBoxContainer.new()
+	top.add_child(right)
+	right.add_child(_preview)
+	_size_check = TextureRect.new()
+	_size_check.custom_minimum_size = Vector2(300, 120)
+	_size_check.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_size_check.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_size_check.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	right.add_child(_size_check)
 	_status = _label("", 18, HORIZONTAL_ALIGNMENT_CENTER)
 	_status.modulate = Color(1, 0.45, 0.45)
 	_form.add_child(_status)
@@ -317,10 +338,59 @@ func _set_sheet(path: String) -> void:
 		return
 	_sheet_path = path
 	_sheet_label.text = path.get_file()
-	_preview.texture = ImageTexture.create_from_image(img)
 	if _name_edit.text.strip_edges() == "":
 		_name_edit.text = path.get_file().get_basename().replace("_", " ").replace("-", " ").substr(0, 24)
 	_status.text = ""
+	_check_sheet()
+
+
+# The preview shows the sheet the way it'll play, with the grid on it, and what got fixed
+func _check_sheet() -> void:
+	if _sheet_path == "":
+		return
+	var img := Image.load_from_file(_sheet_path)
+	if img == null or img.is_empty():
+		return
+	var base := _base_pick.get_item_text(_base_pick.selected)
+	var out := CustomCharacters.check_sheet(img, base, _scale_pick.selected)
+	var shown: Image = (out.image as Image).duplicate()
+	var e := Content.character(base)
+	var node := e.scene.instantiate() if e and e.scene else null
+	var spr := node.get_node_or_null("Sprite2D") as Sprite2D if node else null
+	if spr and spr.texture:
+		_size_check.texture = ImageTexture.create_from_image(_side_by_side(spr, out))
+	if spr:
+		var cw := shown.get_width() / maxi(1, spr.hframes)
+		var ch := shown.get_height() / maxi(1, spr.vframes)
+		for i in range(1, spr.hframes):
+			shown.fill_rect(Rect2i(i * cw, 0, 1, shown.get_height()), Color(1, 1, 1, 0.25))
+		for i in range(1, spr.vframes):
+			shown.fill_rect(Rect2i(0, i * ch, shown.get_width(), 1), Color(1, 1, 1, 0.25))
+	if node:
+		node.free()
+	_preview.texture = ImageTexture.create_from_image(shown)
+	var notes: Array = out.notes
+	_say(_status, "Fits %s's layout" % base if notes.is_empty() else ". ".join(notes), true)
+
+
+# The base character standing, then yours, both in game pixels on the same floor
+func _side_by_side(spr: Sprite2D, out: Dictionary) -> Image:
+	var stance := CustomCharacters._stance_frame(spr.get_parent())
+	var tpl := spr.texture.get_image()
+	if tpl.is_compressed():
+		tpl.decompress()
+	var a := CustomCharacters._pose(tpl, spr.hframes, spr.vframes, stance)
+	var b := CustomCharacters._pose(out.image, spr.hframes, spr.vframes, stance)
+	var px: int = maxi(1, int(out.pixel))
+	if px > 1:
+		b.resize(maxi(1, b.get_width() / px), maxi(1, b.get_height() / px), Image.INTERPOLATE_NEAREST)
+	var h := maxi(a.get_height(), b.get_height()) + 4
+	var canvas := Image.create_empty(a.get_width() + b.get_width() + 16, h, false, Image.FORMAT_RGBA8)
+	canvas.blend_rect(a, Rect2i(Vector2i.ZERO, a.get_size()), Vector2i(4, h - 2 - a.get_height()))
+	canvas.blend_rect(b, Rect2i(Vector2i.ZERO, b.get_size()), Vector2i(a.get_width() + 12, h - 2 - b.get_height()))
+	canvas.fill_rect(Rect2i(0, h - 2, canvas.get_width(), 1), Color(1, 1, 1, 0.35))
+	canvas.resize(canvas.get_width() * 3, canvas.get_height() * 3, Image.INTERPOLATE_NEAREST)
+	return canvas
 
 
 func _set_portrait(path: String) -> void:
@@ -354,7 +424,7 @@ func _create() -> void:
 	if _sheet_path == "":
 		_status.text = "Pick your sprite sheet first"
 		return
-	var err := CustomCharacters.create(_name_edit.text, _base_pick.get_item_text(_base_pick.selected), _sheet_path, _portrait_path, _voices)
+	var err := CustomCharacters.create(_name_edit.text, _base_pick.get_item_text(_base_pick.selected), _sheet_path, _portrait_path, _voices, _scale_pick.selected)
 	if err != "":
 		_status.text = err
 		return

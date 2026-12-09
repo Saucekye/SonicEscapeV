@@ -1,11 +1,6 @@
 [gd_resource type="Resource" script_class="GameContent" format=3 uid="uid://b70u2ex6o74rb"]
 
 [ext_resource type="Script" uid="uid://dkgh1wiwjvc2y" path="res://Scripts/Content/boss_entry.gd" id="1_30n0f"]
-[ext_resource type="PackedScene" uid="uid://cmdy43nkuhsn1" path="res://Scenes/LevelChunks/Chunk_Boss.tscn" id="2_5oi8q"]
-[ext_resource type="PackedScene" uid="uid://4fx1ywk7nj3i" path="res://Scenes/LevelChunks/Chunk_Boss1.tscn" id="3_5yrea"]
-[ext_resource type="PackedScene" uid="uid://uiyuto4q4d5l" path="res://Scenes/LevelChunks/Chunk_Boss2.tscn" id="4_7y0m2"]
-[ext_resource type="PackedScene" uid="uid://d1bdxrt0n5bd1" path="res://Scenes/LevelChunks/Chunk_Boss3.tscn" id="5_qt1ux"]
-[ext_resource type="PackedScene" uid="uid://dg3rei4xjiot2" path="res://Scenes/LevelChunks/Chunk_Boss_DeltaRune.tscn" id="6_htit1"]
 [ext_resource type="Script" uid="uid://bh6465iruvumd" path="res://Scripts/Content/character_entry.gd" id="7_585eq"]
 [ext_resource type="PackedScene" uid="uid://cnc5piy6378ni" path="res://Scenes/Characters/Sonic/Sonic.tscn" id="8_3vjwm"]
 [ext_resource type="Texture2D" uid="uid://d16xowsxib0ud" path="res://Scenes/Characters/Sonic/Sonichighlight.png" id="9_qm7hp"]
@@ -129,7 +124,6 @@
 [ext_resource type="Texture2D" uid="uid://wml2oh37gndy" path="res://Sprites/Obstacles/Ocs/jacket.png" id="115_rbeqi"]
 [ext_resource type="Texture2D" uid="uid://nk8y7vwc4ls2" path="res://Sprites/Obstacles/Ocs/mnky.png" id="116_uqkmv"]
 [ext_resource type="Texture2D" uid="uid://cxys10olvc0fl" path="res://Sprites/Obstacles/Ocs/Sprite-0019.png" id="117_n1wys"]
-[ext_resource type="PackedScene" uid="uid://cngvrob6agmrt" path="res://Scenes/LevelChunks/Chunk_Boss4.tscn" id="118_flwry"]
 [ext_resource type="PackedScene" uid="uid://yr1x38xjcknv" path="res://Scenes/Characters/Silver/Silver.tscn" id="200_silver"]
 [ext_resource type="Texture2D" uid="uid://45n2f7fjqhao" path="res://Sprites/Characters/Silver/highlight.png" id="201_silver"]
 [ext_resource type="Texture2D" uid="uid://ct1k0atkrirav" path="res://Sprites/Characters/Silver/icon.png" id="202_silver"]
@@ -146,32 +140,32 @@
 [sub_resource type="Resource" id="Resource_6pdr5"]
 script = ExtResource("1_30n0f")
 display_name = "Neo Metal Sonic"
-arena = ExtResource("2_5oi8q")
+arena_file = "res://Scenes/LevelChunks/Chunk_Boss.tscn"
 
 [sub_resource type="Resource" id="Resource_1kuxo"]
 script = ExtResource("1_30n0f")
 display_name = "Thragg"
-arena = ExtResource("3_5yrea")
+arena_file = "res://Scenes/LevelChunks/Chunk_Boss1.tscn"
 
 [sub_resource type="Resource" id="Resource_q0fnm"]
 script = ExtResource("1_30n0f")
 display_name = "Kolossos & Fleetway"
-arena = ExtResource("4_7y0m2")
+arena_file = "res://Scenes/LevelChunks/Chunk_Boss2.tscn"
 
 [sub_resource type="Resource" id="Resource_m76rq"]
 script = ExtResource("1_30n0f")
 display_name = "Caine & Goku Black"
-arena = ExtResource("5_qt1ux")
+arena_file = "res://Scenes/LevelChunks/Chunk_Boss3.tscn"
 
 [sub_resource type="Resource" id="Resource_mrtoq"]
 script = ExtResource("1_30n0f")
 display_name = "Fun Gang & Makima"
-arena = ExtResource("6_htit1")
+arena_file = "res://Scenes/LevelChunks/Chunk_Boss_DeltaRune.tscn"
 
 [sub_resource type="Resource" id="Resource_flwry"]
 script = ExtResource("1_30n0f")
 display_name = "Flowery"
-arena = ExtResource("118_flwry")
+arena_file = "res://Scenes/LevelChunks/Chunk_Boss4.tscn"
 
 [sub_resource type="Resource" id="Resource_slo60"]
 script = ExtResource("7_585eq")

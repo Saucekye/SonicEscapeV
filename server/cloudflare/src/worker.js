@@ -7,7 +7,7 @@
 //   client -> server  {t:"join", code}       join a room;   reply {t:"joined", code, id, ids:[...], name, max}
 //                                            or {t:"error", msg}
 //   client -> server  {t:"rejoin", code, id} back in after the connection dropped;
-//                                            reply {t:"rejoined", code, id, ids:[...], name, max}
+//                                            reply {t:"rejoined", code, id, ids:[...], name, max, started}
 //                                            or {t:"error", msg}
 //   client -> server  {t:"bye"}              leaving on purpose (no seat kept)
 //   client -> server  {t:"list"}             public rooms not yet started;
@@ -182,13 +182,15 @@ export class Relay {
         if (!room || !(id >= 1)) return this.send(ws, { t: "error", msg: "That room has closed" });
         const key = code + ":" + id;
         const kept = this.away.has(key);
-        if (kept) { clearTimeout(this.away.get(key)); this.away.delete(key); }
         const old = room.players.get(id);
+        // In the room between runs someone new may have that number now
+        if (!kept && old && !room.started) return this.send(ws, { t: "error", msg: "Join with the room code instead" });
+        if (kept) { clearTimeout(this.away.get(key)); this.away.delete(key); }
         if (old && old !== ws) { try { old.close(1000, "replaced"); } catch (e) {} }
         const known = kept || !!old;
         room.players.set(id, ws);
         this.seat(ws, code, id);
-        this.send(ws, { t: "rejoined", code, id, ids: [...room.players.keys()], name: room.name, max: room.max });
+        this.send(ws, { t: "rejoined", code, id, ids: [...room.players.keys()], name: room.name, max: room.max, started: room.started });
         if (!known) this.broadcast(room, { t: "peer_join", id }, id);
       }
       return;

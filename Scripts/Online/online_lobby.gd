@@ -26,6 +26,7 @@ var _online_label: Label    # "12 ONLINE"
 var _voice_btn: Button
 const VOICE_NAMES := ["VOICE: OFF", "VOICE: OPEN MIC", "VOICE: PUSH TO TALK (V)"]
 var _asked_at := -100.0     # when we last asked to host / join / matchmaking
+var _rejoin_btn: Button     # REJOIN, after the game closed in a room
 
 
 func _ready() -> void:
@@ -107,6 +108,12 @@ func _ready() -> void:
 	code_row.add_child(_code_edit)
 	code_row.add_child(_button("JOIN", _on_join))
 	find.add_child(code_row)
+	# Back into the room you were in when the game closed
+	var seat := Net.saved_seat()
+	if not seat.is_empty():
+		_rejoin_btn = _button("REJOIN %s" % str(seat.code), _on_rejoin)
+		_rejoin_btn.add_theme_color_override("font_color", Color(0.45, 0.95, 0.55))
+		find.add_child(_rejoin_btn)
 
 	var bottom := VBoxContainer.new()
 	bottom.position = Vector2(560, 610)
@@ -462,9 +469,23 @@ func _on_join() -> void:
 	if _code_edit.text.strip_edges().length() != 4:
 		_status.text = "Type the 4-letter room code"
 		return
+	# The room we dropped out of: back in as the same player
+	if str(Net.saved_seat().get("code", "")) == _code_edit.text.strip_edges().to_upper():
+		_on_rejoin()
+		return
 	_status.text = "Joining..."
 	_asked_at = _now()
 	Net.join_room(_code_edit.text)
+
+
+func _on_rejoin() -> void:
+	_status.text = "Rejoining..."
+	_asked_at = _now()
+	if not Net.rejoin_saved():
+		_status.text = "That game has closed"
+		if _rejoin_btn:
+			_rejoin_btn.queue_free()
+			_rejoin_btn = null
 
 
 func _on_start() -> void:

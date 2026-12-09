@@ -11,10 +11,10 @@ const ENV_BLEND := 0.6       # how far the colours move to the background's
 
 # Background id
 const STAGES := {
-	1: {"zone": "neon_tech", "env_blend": 0.1, "fill_contrast": 1.0, "deep_dark": 0.9},   # the city keeps its colour
-	2: {"zone": "brick_ruins", "env_blend": 0.1, "fill_contrast": 1.0, "deep_dark": 0.9},   # keeps its colour too
-	4: {"zone": "roof_town"},
-	5: {"zone": "industrial"},
+	1: {"zone": "neon_tech", "env_blend": 0.3, "fill_contrast": 0.6, "deep_dark": 0.55, "deep_depth": 180.0, "shade_strength": 0.6, "shade_depth": 56.0, "surface_tone": 0.9, "surface_sat": 0.8},   # the city: dark band under the top, slowly darker the deeper it goes
+	2: {"zone": "brick_ruins", "env_blend": 0.3, "fill_contrast": 0.5, "deep_dark": 0.3, "deep_depth": 180.0, "shade_strength": 0.8, "shade_depth": 56.0, "surface_tone": 0.85, "surface_sat": 0.8},   # same look as the city
+	4: {"zone": "roof_town", "env_blend": 0.3, "fill_contrast": 0.5, "deep_dark": 0.3, "deep_depth": 180.0, "shade_strength": 0.8, "shade_depth": 56.0, "surface_tone": 0.85, "surface_sat": 0.8},
+	5: {"zone": "industrial", "env_blend": 0.3, "fill_contrast": 0.5, "deep_dark": 0.3, "deep_depth": 180.0, "shade_strength": 0.8, "shade_depth": 56.0, "surface_tone": 0.85, "surface_sat": 0.8},
 }
 
 # The palm tree and flower in the tileset, left as they are

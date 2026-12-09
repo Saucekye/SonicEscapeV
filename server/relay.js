@@ -10,7 +10,9 @@
 //   client -> server  {t:"join", code}       join a room;   reply {t:"joined", code, id, ids:[...], name, max}
 //                                            or {t:"error", msg}
 //   client -> server  {t:"rejoin", code, id} back in after the connection dropped;
-//                                            reply {t:"rejoined", code, id, ids:[...], name, max}
+//                                            reply {t:"rejoined", code, id, ids:[...], name, max, started}
+//                                            (also works after the game crashed and the seat was let go,
+//                                            as long as the room is still open)
 //                                            or {t:"error", msg}
 //   client -> server  {t:"bye"}              leaving on purpose (no seat kept)
 //   client -> server  {t:"list"}             public rooms not yet started;
@@ -137,12 +139,14 @@ wss.on("connection", (ws) => {
         if (!room || !(id >= 1)) return send(ws, { t: "error", msg: "That room has closed" });
         const key = code + ":" + id;
         const kept = away.has(key);
-        if (kept) { clearTimeout(away.get(key)); away.delete(key); }
         const old = room.players.get(id);
+        // In the room between runs someone new may have that number now
+        if (!kept && old && !room.started) return send(ws, { t: "error", msg: "Join with the room code instead" });
+        if (kept) { clearTimeout(away.get(key)); away.delete(key); }
         if (old && old !== ws) { old.room = null; old.close(); }
         room.players.set(id, ws);
         ws.room = code; ws.id = id;
-        send(ws, { t: "rejoined", code, id, ids: [...room.players.keys()], name: room.name, max: room.max });
+        send(ws, { t: "rejoined", code, id, ids: [...room.players.keys()], name: room.name, max: room.max, started: room.started });
         if (!kept && !old) broadcast(room, { t: "peer_join", id }, id);
       }
       return;

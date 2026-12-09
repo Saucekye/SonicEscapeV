@@ -52,22 +52,21 @@ func _ready():
 		online_btn.offset_bottom += 70
 		add_child(online_btn)
 		online_btn.connect("tutorial", func(): get_tree().change_scene_to_file("res://Scenes/Menu/online_lobby.tscn"))
-		# CUSTOM: opens the characters folder
-		if not OS.has_feature("web"):
-			var custom_btn := $Tutorial.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Label
-			custom_btn.name = "Custom"
-			custom_btn.text = "CUSTOM"
-			custom_btn.offset_top += 140
-			custom_btn.offset_bottom += 140
-			add_child(custom_btn)
-			custom_btn.connect("tutorial", _open_custom)
-			var layer := CanvasLayer.new()   # on top of everything, in screen space
-			layer.name = "CustomLayer"
-			layer.layer = 20
-			add_child(layer)
-			var window := CUSTOM_WINDOW.new()
-			layer.add_child(window)
-			window.setup(self)
+		# CUSTOM: your custom characters (the web version picks files with the browser)
+		var custom_btn := $Tutorial.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Label
+		custom_btn.name = "Custom"
+		custom_btn.text = "CUSTOM"
+		custom_btn.offset_top += 140
+		custom_btn.offset_bottom += 140
+		add_child(custom_btn)
+		custom_btn.connect("tutorial", _open_custom)
+		var layer := CanvasLayer.new()   # on top of everything, in screen space
+		layer.name = "CustomLayer"
+		layer.layer = 20
+		add_child(layer)
+		var window := CUSTOM_WINDOW.new()
+		layer.add_child(window)
+		window.setup(self)
 	var nav = preload("res://Scripts/Menu/controller_select.gd").new()
 	nav.name = "ControllerSelect"
 	add_child(nav)
