@@ -441,7 +441,8 @@ func save_keybinds() -> void:
 	cfg.save(SETTINGS_PATH)
 
 # Salvage's keys
-const SALVAGE_KEY_ACTIONS := ["forward", "back", "left", "right", "jump", "sprint", "crouch", "interact", "map", "trick", "stun"]
+const SALVAGE_KEY_ACTIONS := ["forward", "back", "left", "right", "jump", "sprint", "crouch", "interact", "map", "trick", "stun",
+	"note_left", "note_down", "note_up", "note_right"]   # the last four: the rhythm game's arrows
 
 func save_salvage_key(action: String, e: InputEvent) -> void:
 	var cfg := ConfigFile.new()

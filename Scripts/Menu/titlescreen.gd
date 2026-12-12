@@ -18,15 +18,32 @@ func _ready() -> void:
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fade_rect)  # Add on top
 	
+	# SETTINGS, bottom left (also Esc / the controller's Select button)
+	_settings_btn = Button.new()
+	_settings_btn.text = "SETTINGS"
+	_settings_btn.theme = preload("res://Scripts/UI/rush_theme.gd").build()
+	_settings_btn.focus_mode = Control.FOCUS_NONE
+	_settings_btn.add_theme_font_size_override("font_size", 28)
+	_settings_btn.position = Vector2(30, get_viewport_rect().size.y - 90)
+	_settings_btn.pressed.connect(func(): Pause.open_from_menu())
+	add_child(_settings_btn)
+
 	if Test.complete == true:
 		await get_tree().create_timer(2.25).timeout
 		$AudioStreamPlayer2D.play()
 
 var has_started := false
+var _settings_btn: Button
 
 func _input(event):
-	if has_started:
+	if has_started or Pause.visible:
 		return
+	if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_BACK):
+		get_viewport().set_input_as_handled()
+		Pause.open_from_menu()
+		return
+	if event is InputEventMouseButton and _settings_btn and _settings_btn.get_global_rect().has_point(event.position):
+		return   # the button, not "press to start"
 
 	if (event is InputEventMouseButton and event.pressed) \
 		or (event is InputEventKey and event.pressed and event.keycode == KEY_ENTER) \

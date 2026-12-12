@@ -9,11 +9,24 @@ var _box: VBoxContainer
 var _over: HBoxContainer        # "Down + Trick" over your head when the trick finisher's ready
 var _over_key := ""
 var _over_in := 1.0             # 0 -> 1 as it fades in
+# Stuck on a wall or slope: a quiet "Spin Dash  hold Down  tap Jump" over your head, so new players find out
+var _stuck: HBoxContainer
+var _stuck_key := ""
+var _stuck_t := 0.0
+var _stuck_left := 0.0
+const STUCK_AFTER := 1.2        # pushing against something this long without getting anywhere
+const STUCK_SHOW := 2.5         # stays up at least this long once it shows
+const STUCK_SPEED := 80.0       # slower than this while holding a direction counts as stuck
+# Loops and steep slopes: not fast enough to get round, so it shows straight away
+const STEEP := 0.9              # how steep (radians from flat) counts
+const STEEP_SPEED := 300.0      # slower than this up there and you're not making it
+var _was_steep := false
 
 const ROW_HEIGHT := 38
 const SEE_THROUGH := 0.45       # how solid the prompts are
 const FONT_SIZE := 20
 const FROM_TOP := 0.30          # where the list starts, as a share of the screen height
+const ON_LEFT := true           # down the left side (buttons first), or the right
 const TOUCH_ART := {"ui_accept": "res://misc/JumpButton.png", "airspin": "res://misc/DashButton.png",
 	"airup": "res://misc/DashButtonUp.png", "trick": "res://Sprites/UI/TouchScreen/trick.png"}
 # Controller buttons by number, Xbox names
@@ -36,6 +49,11 @@ func _ready() -> void:
 	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_over.visible = false
 	add_child(_over)
+	_stuck = HBoxContainer.new()
+	_stuck.add_theme_constant_override("separation", 6)
+	_stuck.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stuck.visible = false
+	add_child(_stuck)
 	if Test.mobile:
 		_device = "touch"
 
@@ -57,7 +75,10 @@ func _process(_delta: float) -> void:
 	var on: bool = Test.display == null or Test.display.move_prompts
 	visible = on and p != null and is_instance_valid(p) and not Pause.visible and not p.get("is_player_dead")
 	if not visible:
+		_stuck_t = 0.0
+		_stuck_left = 0.0
 		return
+	_stuck_hint(p, _delta)
 	var rows := _moves(p)
 	var key := str(rows) + _device
 	if key != _key:
@@ -65,7 +86,7 @@ func _process(_delta: float) -> void:
 		_rows = rows
 		_rebuild()
 	var vp := get_viewport_rect().size
-	_box.position = Vector2(vp.x - _box.size.x - 18, vp.y * FROM_TOP)
+	_box.position = Vector2(18 if ON_LEFT else vp.x - _box.size.x - 18, vp.y * FROM_TOP)
 	_finisher_over(p)
 
 
@@ -100,6 +121,63 @@ func _finisher_over(p: Node) -> void:
 	_over.pivot_offset = Vector2(_over.size.x * 0.5, _over.size.y)
 	_over.position = at - Vector2(_over.size.x * 0.5, OVER_HEAD + _over.size.y)
 	_over.modulate.a = _over_in * SEE_THROUGH
+
+
+func _stuck_hint(p: Node, delta: float) -> void:
+	var speed := minf(absf(p.motion.x), p.get_real_velocity().length())   # what you're really moving at
+	var pushing: bool = p.is_physics_processing() and p.is_on_floor() and int(p.get("direction")) != 0 and speed < STUCK_SPEED \
+			and not p.get("is_spinningdash") and not p.get("ball") and not p.get("grinding")
+	_stuck_t = _stuck_t + delta if pushing else 0.0
+	if _stuck_t >= STUCK_AFTER:
+		_stuck_left = STUCK_SHOW
+	# Running up a loop or steep slope too slowly, or falling off one
+	var angle := absf(wrapf(float(p.get("slopeangle") if p.get("slopeangle") != null else 0.0), -PI, PI))
+	var going := signf(p.motion.x) if p.motion.x != 0.0 else float(int(p.get("direction")))
+	var uphill: bool = going * wrapf(float(p.get("slopeangle")), -PI, PI) < 0.0 or angle > 2.0   # or upside down
+	var steep: bool = p.is_on_floor() and angle > STEEP and uphill
+	var spinning: bool = p.get("is_spinningdash") or p.get("ball")
+	if not spinning and p.is_physics_processing():
+		if steep and speed < STEEP_SPEED:
+			_stuck_left = STUCK_SHOW
+		elif _was_steep and not p.is_on_floor() and not p.get("is_jumping") and speed < STEEP_SPEED * 1.5:
+			_stuck_left = STUCK_SHOW   # slid off
+	_was_steep = steep
+	_stuck_left -= delta
+	if p.get("is_spinningdash") or p.get("ball"):
+		_stuck_left = 0.0   # got it
+	var show := _stuck_left > 0.0
+	_stuck.visible = show
+	if not show:
+		return
+	if _stuck_key != _device:
+		_stuck_key = _device
+		for c in _stuck.get_children():
+			c.queue_free()
+		var name := Label.new()
+		name.text = "Spin Dash"
+		name.add_theme_font_size_override("font_size", FONT_SIZE)
+		name.add_theme_color_override("font_outline_color", Color.BLACK)
+		name.add_theme_constant_override("outline_size", 4)
+		_stuck.add_child(name)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(12, 0)
+		_stuck.add_child(gap)
+		# hold Down, tap Jump (let go of Down to go)
+		for part in ["hold", "ui_down", "tap", "ui_accept"]:
+			if part.begins_with("ui_"):
+				_stuck.add_child(_glyph(part))
+				continue
+			var word := Label.new()
+			word.text = part
+			word.add_theme_font_size_override("font_size", FONT_SIZE)
+			word.add_theme_color_override("font_outline_color", Color.BLACK)
+			word.add_theme_constant_override("outline_size", 4)
+			_stuck.add_child(word)
+		_stuck.reset_size()
+	var at: Vector2 = (p as CanvasItem).get_global_transform_with_canvas().origin
+	_stuck.pivot_offset = Vector2(_stuck.size.x * 0.5, _stuck.size.y)
+	_stuck.position = at - Vector2(_stuck.size.x * 0.5, OVER_HEAD + _stuck.size.y)
+	_stuck.modulate.a = clampf(_stuck_left / 0.3, 0.0, 1.0) * SEE_THROUGH   # as see-through as the other prompts
 
 
 # What this character can do right now, without crowding the screen
@@ -226,13 +304,13 @@ func _row(text: String, actions: Array, hold: bool) -> Control:
 	st.border_color = RushTheme.GREY
 	st.set_border_width_all(1)
 	st.anti_aliasing = false
-	st.content_margin_left = 14
-	st.content_margin_right = 6
+	st.content_margin_left = 6 if ON_LEFT else 14
+	st.content_margin_right = 14 if ON_LEFT else 6
 	st.content_margin_top = 2
 	st.content_margin_bottom = 2
 	bar.add_theme_stylebox_override("panel", st)
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN if ON_LEFT else BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(row)
@@ -252,6 +330,8 @@ func _row(text: String, actions: Array, hold: bool) -> Control:
 			plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(plus)
 		row.add_child(_glyph(str(actions[i])))
+	if ON_LEFT:
+		row.move_child(l, -1)
 	return bar
 
 

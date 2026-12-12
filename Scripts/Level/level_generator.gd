@@ -173,13 +173,20 @@ func _spawn_next_boss_level():
 	var bosses := Content.bosses()
 	if Test.boss_rotation_order.is_empty():
 		Test.build_boss_rotation()
-	var index: int = Test.boss_rotation_order.pop_front()
+	# The next boss in the order that's allowed this early (some only come after level 8)
+	var pick := 0
+	for i in Test.boss_rotation_order.size():
+		var e: BossEntry = bosses[Test.boss_rotation_order[i] % bosses.size()]
+		if Test.level > e.after_level:
+			pick = i
+			break
+	var index: int = Test.boss_rotation_order.pop_at(pick)
 	var boss_chunk := _spawn_single_chunk(bosses[index % bosses.size()].arena)
 	_add_boss_miku(boss_chunk)
 
 # After level 8, a Miku drops into boss arenas
 func _add_boss_miku(chunk: Node) -> void:
-	if Test.level <= 8 or chunk == null:
+	if Test.level <= 8 or chunk == null or chunk.has_meta("no_miku"):
 		return
 	var watcher = preload("res://Scripts/Level/boss_miku.gd").new()
 	watcher.name = "BossMiku"
@@ -203,10 +210,13 @@ func _spawn_single_chunk(scene: PackedScene) -> Node:
 
 # Replaces the phase 1 arena with the phase 2 one
 func _swap_to_phase2(hp: int, old_chunk: Node, old_boss: Node) -> void:
-	if chunk_flowery_p2 == null:
+	# The boss can say which chunk comes next (Fun Gang: Chainsaw Man); Flowery's is set here
+	var next: PackedScene = old_boss.get("phase2_chunk") if old_boss.get("phase2_chunk") is PackedScene else chunk_flowery_p2
+	if next == null:
 		push_error("chunk_flowery_p2 is not set on the level generator")
 		# Don't hang on phase 1's white screen: bring everyone back and end the fight
-		old_boss._unfreeze_players()
+		if old_boss.has_method("_unfreeze_players"):
+			old_boss._unfreeze_players()
 		Net.revive_all()
 		old_boss.end.emit()
 		return
@@ -220,7 +230,8 @@ func _swap_to_phase2(hp: int, old_chunk: Node, old_boss: Node) -> void:
 	layer.add_child(white)
 	white.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	old_boss._unfreeze_players()
+	if old_boss.has_method("_unfreeze_players"):
+		old_boss._unfreeze_players()
 
 	var watcher := get_node_or_null("BossMiku")
 	if watcher:
@@ -233,7 +244,7 @@ func _swap_to_phase2(hp: int, old_chunk: Node, old_boss: Node) -> void:
 	remove_child(old_chunk)
 	old_chunk.queue_free()
 
-	var chunk := _spawn_single_chunk(chunk_flowery_p2)
+	var chunk := _spawn_single_chunk(next)
 	chunks.erase(chunk)
 	chunks.insert(maxi(index, 0), chunk)
 

@@ -789,6 +789,8 @@ func _setup_input() -> Array:
 		"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT],
 		"right": [KEY_D, KEY_RIGHT], "interact": [KEY_E], "sprint": [KEY_SHIFT], "jump": [KEY_SPACE],
 		"crouch": [KEY_CTRL, KEY_C], "map": [KEY_M, KEY_TAB], "trick": [KEY_F], "stun": [KEY_Q],
+		# The rhythm game's four arrows (the arrow keys always work too)
+		"note_left": [KEY_A], "note_down": [KEY_S], "note_up": [KEY_W], "note_right": [KEY_D],
 	}
 	# Controller: sprint is the left trigger
 	var buttons := {"interact": [JOY_BUTTON_X], "jump": [JOY_BUTTON_A], "trick": [JOY_BUTTON_B], "stun": [JOY_BUTTON_Y],
@@ -5046,8 +5048,8 @@ func _return_to_rest() -> void:
 	lg.rest_done_level = -1
 	if skip_floors > 0:
 		Test.level = SalvageItem.skipped_to(Test.level, skip_floors)
-	# Once per rest area, even the one a floor skip lands you in
-	Test.salvage_done_level = Test.level
+	# Once per rest area, even the one a floor skip lands you in. Everyone caught: you can try again
+	Test.salvage_done_level = -1 if _all_out else Test.level
 	Test.back_from_salvage = true
 	get_tree().change_scene_to_file(RETURN_SCENE)
 

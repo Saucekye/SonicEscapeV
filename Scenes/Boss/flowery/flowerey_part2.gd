@@ -65,6 +65,8 @@ enum State { INACTIVE, INTRO, IDLE, ATTACKING, DYING }
 
 @export_group("Audio")
 @export var sfx_bus: StringName = &"SFX"
+## Flowery's sound effects, this much quieter than the files (dB)
+@export var sfx_trim_db := -7.0
 
 @export_group("Attack: Bouncing Sprites")
 # Sprites fly in from the right, off screen, and bounce along the floor and ceiling until they leave on the left.
@@ -184,6 +186,7 @@ func _ready() -> void:
 	timer.one_shot = true
 	for s in hit_sfx:
 		s.bus = sfx_bus
+	_trim_sfx_setup.call_deferred()
 	if not timer.timeout.is_connected(_on_timer_timeout):
 		timer.timeout.connect(_on_timer_timeout)
 	if not hit_box.area_entered.is_connected(_on_hit_box_area_entered):
@@ -1159,6 +1162,11 @@ func _play_and_wait(anim_name: StringName) -> void:
 	await get_tree().create_timer(anim.current_animation_length).timeout
 
 
+## The end: the last hit sends him flying off into the distance, then a cut to white
+@export var fly_away_time := 2.4
+@export var fly_away_offset := Vector2(1700, -1100)   # away from whoever hit him (flipped if they're on his right)
+@export var white_hold := 0.6                          # how long the screen stays white before the fight's over
+
 func _die() -> void:
 	state = State.DYING
 	_attack_token += 1
@@ -1170,21 +1178,39 @@ func _die() -> void:
 		lyrics.stop(0.8)
 	timer.stop()
 	voice_player.stop()
-	attack_box.set_deferred("monitoring", false)
 	_play_anim(&"death")
-	var overlay := get_node_or_null("TextureRect/AnimationPlayer") as AnimationPlayer
-	if overlay and overlay.has_animation(&"end"):
-		overlay.play(&"end")
+	# A moment of slow motion on the hit
 	Engine.time_scale = 0.25
-	var fall := create_tween().set_parallel(true)
-	fall.tween_property(sprite, "global_position:y", sprite.global_position.y + 1500, 1.2) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	fall.tween_property(sprite, "rotation", sprite.rotation + TAU * 2, 1.2)
 	await get_tree().create_timer(0.35, true, false, true).timeout
 	Engine.time_scale = 1.0
-	await fall.finished
+	# Off he flies, away from the players, spinning and getting smaller
+	var dir := 1.0
+	if active_player and is_instance_valid(active_player) and active_player.global_position.x > sprite.global_position.x:
+		dir = -1.0
+	var off := Vector2(fly_away_offset.x * dir, fly_away_offset.y)
+	var fly := create_tween().set_parallel(true)
+	fly.tween_property(sprite, "global_position", sprite.global_position + off, fly_away_time) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	fly.tween_property(sprite, "rotation", sprite.rotation + TAU * 3.0 * dir, fly_away_time)
+	fly.tween_property(sprite, "scale", sprite.scale * 0.15, fly_away_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await fly.finished
+	# Cut to white, and the fight's over
+	var layer := CanvasLayer.new()
+	layer.layer = 110
+	var white := ColorRect.new()
+	white.color = Color.WHITE
+	white.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(white)
+	white.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	get_tree().root.add_child(layer)   # outlives him and the arena
+	sprite.visible = false
+	await get_tree().create_timer(white_hold, true, false, true).timeout
 	defeated.emit()
 	end.emit()
+	var fade := white.create_tween()
+	fade.tween_interval(0.3)
+	fade.tween_property(white, "color:a", 0.0, 0.8)
+	fade.tween_callback(layer.queue_free)
 	queue_free()
 
 
@@ -1284,3 +1310,20 @@ func net_set_health(value: int) -> void:
 	_emit_health()
 	if health <= 0 and state != State.DYING:
 		_die()
+
+
+# Flowery's sound effects sit this much under everything else (they were drowning out the song)
+func _trim_sfx_setup() -> void:
+	for n in find_children("*", "", true, false):
+		_trim_sfx(n)
+	get_tree().node_added.connect(func(n: Node):
+		if is_ancestor_of(n):
+			_trim_sfx.call_deferred(n))
+
+
+func _trim_sfx(n: Node) -> void:
+	if not is_instance_valid(n) or n.has_meta("sfx_trimmed"):
+		return
+	if (n is AudioStreamPlayer or n is AudioStreamPlayer2D) and n.bus == sfx_bus:
+		n.set_meta("sfx_trimmed", true)
+		n.volume_db += sfx_trim_db

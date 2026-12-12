@@ -19,19 +19,32 @@ const STAGES := {
 
 # The palm tree and flower in the tileset, left as they are
 const DECOR_ROWS := Vector2i(69, 80)
+# The grid / lattice tiles keep their own art too (still solid where they were)
+# (each stage swaps in its own colour of the same sheet, see map.gd)
+const PLAIN_SHEETS := ["NewTilesetPlatform2-export.png", "Tileset White.png", "Dark Blue.png", "Blue.png", "Dark.png", "Red.png", "TilesetPlatform.png"]
+const PLAIN_TILES := [
+	Vector2i(6, 5), Vector2i(7, 5),
+	Vector2i(0, 6), Vector2i(1, 6), Vector2i(2, 6), Vector2i(3, 6), Vector2i(4, 6), Vector2i(5, 6), Vector2i(6, 6), Vector2i(7, 6),
+	Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7),
+	Vector2i(8, 3), Vector2i(9, 3), Vector2i(10, 3), Vector2i(11, 3), Vector2i(8, 4),
+	Vector2i(12, 2), Vector2i(13, 2), Vector2i(12, 3), Vector2i(13, 3), Vector2i(12, 4), Vector2i(13, 4), Vector2i(12, 5), Vector2i(13, 5),
+	Vector2i(14, 0), Vector2i(15, 0), Vector2i(14, 1), Vector2i(15, 1), Vector2i(14, 2), Vector2i(15, 2), Vector2i(14, 3), Vector2i(15, 3),
+]
 
 static var _env := {}        # background id -> [shadow, light]
 static var _shapes := {}     # tile source texture + tile -> its picture
 
 
-static func apply(layer: TileMapLayer, background_id: int, with_surfaces: bool = true) -> void:
+# also: other layers drawn as one piece with this one (a loop is split into front and back
+# layers); their tiles count as ground too, so where they meet isn't treated as open air
+static func apply(layer: TileMapLayer, background_id: int, with_surfaces: bool = true, also: Array = []) -> void:
 	if not Test.rush_terrain or not STAGES.has(background_id) or not is_instance_valid(layer):
 		return
 	var stage: Dictionary = STAGES[background_id]
 	var fill: Texture2D = load(ART + stage.zone + "_fill.png")
 	var strip: Texture2D = load(ART + stage.zone + "_surface.png")
 	_lift_decor(layer)
-	var mask := _mask(layer)
+	var mask := _mask(layer, also)
 	if fill == null or strip == null or mask.is_empty():
 		return
 	var env: Array = _env_colours(layer, background_id)
@@ -64,6 +77,7 @@ static func apply(layer: TileMapLayer, background_id: int, with_surfaces: bool =
 
 # Trees go on their own layer so the ground isn't painted over them
 static func _lift_decor(layer: TileMapLayer) -> void:
+	_lift_plain(layer)
 	var decor: TileMapLayer = null
 	for cell in layer.get_used_cells():
 		var at := layer.get_cell_atlas_coords(cell)
@@ -82,19 +96,50 @@ static func _lift_decor(layer: TileMapLayer) -> void:
 		layer.erase_cell(cell)
 
 
+# Grid tiles move to a layer of their own (collision and all) so the skin isn't painted over them
+static func _lift_plain(layer: TileMapLayer) -> void:
+	var plain: TileMapLayer = null
+	for cell in layer.get_used_cells():
+		if not PLAIN_TILES.has(layer.get_cell_atlas_coords(cell)):
+			continue
+		var src := layer.tile_set.get_source(layer.get_cell_source_id(cell)) as TileSetAtlasSource
+		if src == null or src.texture == null or not PLAIN_SHEETS.has(src.texture.resource_path.get_file()):
+			continue
+		if plain == null:
+			plain = TileMapLayer.new()
+			plain.name = "Plain"
+			plain.tile_set = layer.tile_set
+			plain.collision_enabled = layer.collision_enabled
+			plain.use_parent_material = false
+			layer.add_child(plain)
+		plain.set_cell(cell, layer.get_cell_source_id(cell), layer.get_cell_atlas_coords(cell), layer.get_cell_alternative_tile(cell))
+		layer.erase_cell(cell)
+
+
 # Where the layer is solid, one pixel per tile pixel, with clear tiles above and below
-static func _mask(layer: TileMapLayer) -> Dictionary:
-	var used := layer.get_used_rect()
-	if used.size == Vector2i.ZERO or layer.tile_set == null:
+static func _mask(layer: TileMapLayer, also: Array = []) -> Dictionary:
+	if layer.get_used_rect().size == Vector2i.ZERO or layer.tile_set == null:
 		return {}
 	var ts: Vector2i = layer.tile_set.tile_size
+	# Only layers lined up with this one (same place, same tile size)
+	var layers: Array = [layer]
+	for l in also:
+		if l != layer and l is TileMapLayer and l.tile_set and l.tile_set.tile_size == ts \
+				and l.get_global_transform().is_equal_approx(layer.get_global_transform()):
+			layers.append(l)
+	var used := Rect2i()
+	for l in layers:
+		var u: Rect2i = l.get_used_rect()
+		if u.size != Vector2i.ZERO:
+			used = u if used.size == Vector2i.ZERO else used.merge(u)
 	var pad := Vector2i(0, 2)
 	var cells := used.size + pad * 2
 	var img := Image.create(cells.x * ts.x, cells.y * ts.y, false, Image.FORMAT_RGBA8)
-	for cell in layer.get_used_cells():
-		var pic := _tile_picture(layer, cell)
-		if pic:
-			img.blit_rect(pic, Rect2i(Vector2i.ZERO, ts), (cell - used.position + pad) * ts)
+	for l in layers:
+		for cell in l.get_used_cells():
+			var pic := _tile_picture(l, cell)
+			if pic:
+				img.blend_rect(pic, Rect2i(Vector2i.ZERO, ts), (cell - used.position + pad) * ts)
 	# In the layer's own pixels (cell (0, 0) starts at its origin)
 	return {"image": img, "origin": Vector2((used.position - pad) * ts)}
 

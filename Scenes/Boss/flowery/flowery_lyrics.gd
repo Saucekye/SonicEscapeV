@@ -113,6 +113,11 @@ var _last_sung_line := -1
 func _ready() -> void:
 	if music:
 		music.set("bus", music_bus) # works with AudioStreamPlayer and AudioStreamPlayer2D
+		if music is AudioStreamPlayer2D:
+			# The song's for everyone, wherever the camera is: no fading with distance or panning
+			music.attenuation = 0.0
+			music.max_distance = 100000.0
+			music.panning_strength = 0.0
 		_music_base_db = float(music.get("volume_db")) # keep whatever volume is set on the player
 
 	if music and music.has_signal("finished") and not music.is_connected("finished", _on_music_finished):

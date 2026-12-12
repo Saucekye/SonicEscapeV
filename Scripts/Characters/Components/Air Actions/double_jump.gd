@@ -3,6 +3,7 @@ extends Components_Action
 
 @export var strength := 0.9   ## how high the second jump goes, compared to a normal jump
 @export var sparkle := true    ## little stars while you use it
+@export var sparkle_time := 0.7 ## how long they keep coming
 const SPARKLES := preload("res://Scripts/Effects/ability_sparkles.gd")
 
 func action() -> void:
@@ -25,4 +26,4 @@ func action() -> void:
 	player.sfx.play()
 	player.smokeemit()
 	if sparkle:
-		SPARKLES.start(player, true)
+		SPARKLES.start(player, true, sparkle_time)

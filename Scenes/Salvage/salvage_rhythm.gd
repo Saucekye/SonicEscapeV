@@ -321,7 +321,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	for l in 4:
-		if event.is_action([acts + "left", acts + "back", acts + "forward", acts + "right"][l]):
+		if event.is_action([acts + "note_left", acts + "note_down", acts + "note_up", acts + "note_right"][l]):
 			_press(l, event.pressed)
 			get_viewport().set_input_as_handled()
 			return

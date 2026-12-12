@@ -57,6 +57,20 @@ offset_right = 268.0
 offset_bottom = 528.0
 alignment = 1
 
+[node name="HBoxContainer0" type="HBoxContainer" parent="Panel/Settings" unique_id=733568299]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Panel/Settings/HBoxContainer0" unique_id=268391799]
+layout_mode = 2
+text = "Volume"
+
+[node name="Volume" type="HSlider" parent="Panel/Settings/HBoxContainer0" unique_id=1379994199]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.01000000000931322
+value = 1.0
+
 [node name="HBoxContainer" type="HBoxContainer" parent="Panel/Settings" unique_id=733568224]
 layout_mode = 2
 

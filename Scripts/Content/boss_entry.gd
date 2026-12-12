@@ -6,6 +6,8 @@ extends Resource
 @export var display_name := "New Boss"
 ## The arena scene (loaded only when its fight comes up)
 @export_file("*.tscn") var arena_file := ""
+## Only comes up on boss floors after this level (0 = any boss floor)
+@export var after_level := 0
 ## Turn off to keep the boss out of the run while it's being made
 @export var enabled := true
 

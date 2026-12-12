@@ -161,11 +161,13 @@ arena_file = "res://Scenes/LevelChunks/Chunk_Boss3.tscn"
 script = ExtResource("1_30n0f")
 display_name = "Fun Gang & Makima"
 arena_file = "res://Scenes/LevelChunks/Chunk_Boss_DeltaRune.tscn"
+after_level = 8
 
 [sub_resource type="Resource" id="Resource_flwry"]
 script = ExtResource("1_30n0f")
 display_name = "Flowery"
 arena_file = "res://Scenes/LevelChunks/Chunk_Boss4.tscn"
+after_level = 8
 
 [sub_resource type="Resource" id="Resource_slo60"]
 script = ExtResource("7_585eq")

@@ -1,5 +1,5 @@
 extends Node2D
-# A thin trail of tiny white sparkles left along your path while you fly, glide, hover or double jump
+# A thin trail of tiny white sparkles left along your path while you fly, glide, hover, double jump or flick
 
 const PX := 3.0                       # world units per sparkle pixel
 
@@ -8,7 +8,6 @@ const PX := 3.0                       # world units per sparkle pixel
 @export var life_min := 0.8
 @export var life_max := 1.4
 @export var star_chance := 0.4        ## some are little crosses, the rest dots
-@export var after := 0.35             ## seconds it keeps going after a double jump
 
 var player: Node2D
 var _stars := []                      # {pos, life, max, star}
@@ -18,7 +17,8 @@ var _rng := RandomNumberGenerator.new()
 
 
 # Start the trail for this player (one per player, made the first time)
-static func start(p: Node2D, one_off := false) -> void:
+# one_off: a quick move (double jump, flick), keeps going for `for_time` seconds
+static func start(p: Node2D, one_off := false, for_time := 0.6) -> void:
 	if p == null or not p.is_inside_tree() or not Test.effects_enabled:
 		return
 	var fx: Node2D = p.get_meta("ability_sparkles") if p.has_meta("ability_sparkles") else null
@@ -27,7 +27,7 @@ static func start(p: Node2D, one_off := false) -> void:
 		fx.player = p
 		p.get_parent().add_child(fx)
 		p.set_meta("ability_sparkles", fx)
-	fx._start(one_off)
+	fx._start(one_off, for_time)
 
 
 func _ready() -> void:
@@ -36,11 +36,11 @@ func _ready() -> void:
 	_rng.randomize()
 
 
-func _start(one_off: bool) -> void:
+func _start(one_off: bool, for_time: float) -> void:
 	_last = player.global_position
 	_add(_last)
 	if one_off:
-		_extra = after
+		_extra = maxf(_extra, for_time)
 
 
 func _process(delta: float) -> void:

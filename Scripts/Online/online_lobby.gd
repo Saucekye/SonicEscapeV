@@ -147,6 +147,9 @@ func _ready() -> void:
 		direct.add_theme_font_size_override("font_size", 20)
 		direct.toggled.connect(func(on: bool) -> void: Net.p2p.set_enabled(on))
 		last_row.add_child(direct)
+	var set_btn := _button("SETTINGS", func(): pass)
+	set_btn.pressed.connect(func(): Pause.open_from_menu(set_btn))
+	last_row.add_child(set_btn)
 	last_row.add_child(_button("BACK", _on_back))
 	bottom.add_child(last_row)
 
@@ -209,6 +212,9 @@ func _ready() -> void:
 	_start_btn = _button("START", _on_start)
 	buttons.add_child(_start_btn)
 	buttons.add_child(next)
+	var room_set := _button("SETTINGS", func(): pass)
+	room_set.pressed.connect(func(): Pause.open_from_menu(room_set))
+	buttons.add_child(room_set)
 	buttons.add_child(_button("LEAVE", _on_leave))
 	# Talking: text chat and voice chat, here in the room as in the game
 	var talk := HBoxContainer.new()
@@ -394,7 +400,7 @@ func _cycle(dir: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _room.visible:
+	if not _room.visible or Pause.visible:
 		return
 	if event.is_action_pressed("ui_left"):
 		_cycle(-1)

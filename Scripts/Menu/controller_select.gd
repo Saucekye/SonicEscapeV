@@ -25,6 +25,8 @@ func setup(select_screen: Control) -> void:
 		items.append(screen.get_node("Online"))
 	if screen.has_node("Custom"):
 		items.append(screen.get_node("Custom"))
+	if screen.has_node("Settings"):
+		items.append(screen.get_node("Settings"))
 	if screen.has_node("Start"):
 		items.append(screen.get_node("Start"))
 	z_index = 200

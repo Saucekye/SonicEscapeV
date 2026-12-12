@@ -91,10 +91,13 @@ enum State { INACTIVE, INTRO, IDLE, ATTACKING, TRANSITION, DYING }
 # =====================================================================
 @export_subgroup("Audio Buses")
 @export var sfx_bus: StringName = &"SFX"
+## Flowery's sound effects, this much quieter than the files (dB)
+@export var sfx_trim_db := -7.0
 
 @export_subgroup("Intro")
 @export var intro_enabled: bool = true
 @export var intro_delay: float = 1.0 # seconds before the intro starts
+@export var intro_players_fly_in: bool = true # off when the players walk in themselves (the dark room intro)
 @export var intro_anim: StringName = &"Floweridle" # Flowery's phase 1 intro animation
 @export var intro_voice: AudioStream
 @export var phase2_intro_anim: StringName = &"Floweridle"
@@ -1095,6 +1098,7 @@ func _ready() -> void:
 	timer.one_shot = true
 	for s in hit_sfx:
 		s.bus = sfx_bus
+	_trim_sfx_setup.call_deferred()
 	# Guarded so it also works when the scene already has these connected in the editor
 	if not timer.timeout.is_connected(_on_timer_timeout):
 		timer.timeout.connect(_on_timer_timeout)
@@ -1707,7 +1711,7 @@ func play_intro(boss_anim: StringName, voice: AudioStream) -> void:
 	state = State.INTRO
 	timer.stop()
 	for p in _my_players():
-		if p is Node2D and is_instance_valid(p):
+		if p is Node2D and is_instance_valid(p) and intro_players_fly_in:
 			_player_entrance(p) # runs on its own: waits off screen, then flies in
 	if intro_delay > 0.0:
 		await get_tree().create_timer(intro_delay).timeout
@@ -4998,3 +5002,20 @@ func _die() -> void:
 	defeated.emit()
 	end.emit()
 	queue_free()
+
+
+# Flowery's sound effects sit this much under everything else (they were drowning out the song)
+func _trim_sfx_setup() -> void:
+	for n in find_children("*", "", true, false):
+		_trim_sfx(n)
+	get_tree().node_added.connect(func(n: Node):
+		if is_ancestor_of(n):
+			_trim_sfx.call_deferred(n))
+
+
+func _trim_sfx(n: Node) -> void:
+	if not is_instance_valid(n) or n.has_meta("sfx_trimmed"):
+		return
+	if (n is AudioStreamPlayer or n is AudioStreamPlayer2D) and n.bus == sfx_bus:
+		n.set_meta("sfx_trimmed", true)
+		n.volume_db += sfx_trim_db

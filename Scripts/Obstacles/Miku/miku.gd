@@ -53,6 +53,7 @@ func _ready():
 	$Arrow.visible = false
 	$Attackbox.monitorable = false
 	$Attackbox.monitoring = false
+	_add_help()
 
 # --------------------------------------------------
 # GROUP CONTROL (ITEM ONLY WHEN THROWN)
@@ -252,6 +253,37 @@ func start_spinning(throw_direction: Vector2):
 	velocity = throw_direction * 900 * speed_multiplier
 
 # PICKUP
+
+# "HELP!" over her head till someone first picks her up, so new players know to carry her to the goal
+var _help: Label
+const HELP_BLINK := 0.8   # seconds per blink
+
+func _add_help() -> void:
+	_help = Label.new()
+	_help.text = "HELP!"
+	_help.top_level = true   # stays upright and the same size whatever she's doing
+	_help.z_index = 5
+	_help.add_theme_font_size_override("font_size", 26)
+	_help.add_theme_color_override("font_color", Color.WHITE)
+	_help.add_theme_color_override("font_outline_color", Color.BLACK)
+	_help.add_theme_constant_override("outline_size", 6)
+	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_help)
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_help):
+		return
+	if is_being_held or knocked_off:
+		_help.queue_free()   # they've got it
+		return
+	var spr: Sprite2D = $Sprite2D
+	var h: float = spr.texture.get_height() * absf(spr.global_scale.y) * 0.5 if spr.texture else 40.0
+	_help.visible = fmod(Time.get_ticks_msec() / 1000.0, HELP_BLINK) < HELP_BLINK * 0.6   # on, off, on...
+	_help.reset_size()
+	_help.global_position = spr.global_position - Vector2(_help.size.x * 0.5, h + _help.size.y + 6.0)
+
 
 func disable_physics(by = null):
 	if by != null:

@@ -16,6 +16,15 @@ func _ready():
 	_add_song_picker()
 	_apply_rush_style()
 	_load_saved_settings.call_deferred()
+	# The moves of whoever you're playing as, beside the pause menu
+	_moves_card = preload("res://Scripts/Menu/ability_card.gd").new()
+	_moves_card.name = "MovesCard"
+	add_child(_moves_card)
+	_moves_card.setup_pause()
+	# Every sound follows the Music / SFX sliders
+	get_tree().node_added.connect(_route_audio)
+	for n in get_tree().root.find_children("*", "", true, false):
+		_route_audio(n)
 	_add_character_picker.call_deferred()
 
 func _apply_rush_style():
@@ -255,15 +264,47 @@ func _setup_button_focus():
 	if has_node("Panel/Settings/Music"):
 		$Panel/Settings/Music.focus_mode = Control.FOCUS_ALL
 	
-	for path in ["Panel/Settings/HBoxContainer/Music", "Panel/Settings/HBoxContainer2/SFX", "Panel/Settings/TetoBox/CheckButton", "Panel/Settings/Keybind", "Panel/Menu/Restart", "Panel/Keybind/Button2"]:
+	for path in ["Panel/Settings/HBoxContainer0/Volume", "Panel/Settings/HBoxContainer/Music", "Panel/Settings/HBoxContainer2/SFX", "Panel/Settings/TetoBox/CheckButton", "Panel/Settings/Keybind", "Panel/Menu/Restart", "Panel/Keybind/Button2"]:
 		if has_node(path):
 			get_node(path).focus_mode = Control.FOCUS_ALL
 	# Keybind buttons
 	if has_node("Panel/Keybind/Button"):
 		$Panel/Keybind/Button.focus_mode = Control.FOCUS_ALL
 
-func _process(_delta):
+var _moves_card: CanvasLayer
+var _moves_for: Node = null
+
+const MOVES_ROOM := 0.42   # share of the screen the move list gets, left of the menu
+
+func _moves_wanted() -> bool:
+	return visible and not from_menu and $Panel/Menu.visible and current_scene in ["Node2D", "Boss"]
+
+
+func _show_moves() -> void:
+	var p: Node = null
+	if _moves_wanted():
+		p = get_tree().get_first_node_in_group("active_player")
+	if p == _moves_for:
+		return
+	_moves_for = p
+	if p == null:
+		_moves_card.hide_card()
+	else:
+		# Left of the menu (under the HUD) or under it, whichever lets it be bigger
+		var vp := get_viewport().get_visible_rect().size
+		var m := ($Panel/Menu as Control).get_global_rect()
+		var pad := vp.y * 0.02
+		_moves_card.show_player(p, [
+			Rect2(pad, vp.y * 0.2, maxf(m.position.x - pad * 2, 1.0), vp.y * 0.78),
+			Rect2(m.position.x, m.end.y + pad, m.size.x, maxf(vp.y - m.end.y - pad * 2, 1.0))])
+
+
+func _process(delta):
 	_fit_settings()
+	_sort_wait -= delta
+	if _sort_wait <= 0.0 and not _unsorted.is_empty():
+		_sort_wait = 0.25
+		_sort_audio()
 	var camera = get_viewport().get_camera_2d()
 
 	if current_scene == "Salvage":
@@ -275,6 +316,13 @@ func _process(_delta):
 		follow_viewport_enabled = false
 		$Panel.position = get_viewport().get_visible_rect().size * 0.5
 		$Panel.scale = camera.zoom if camera else Vector2.ONE
+		# Room on the left for the move list: the menu slides over to the right
+		if _moves_wanted():
+			var vp := get_viewport().get_visible_rect().size
+			var w: float = ($Panel/Menu as Control).size.x * $Panel.scale.x
+			var shift := minf(maxf(vp.x * MOVES_ROOM - (vp.x - w) * 0.5, 0.0), maxf(vp.x * 0.98 - (vp.x + w) * 0.5, 0.0))
+			$Panel.position.x += shift
+	_show_moves()
 	# Salvage: no Restart
 	if has_node("Panel/Menu/Restart"):
 		$Panel/Menu/Restart.visible = current_scene != "Salvage" and not Net.online   # online it would restart only your copy of the floor
@@ -304,6 +352,15 @@ func _on_quit_pressed():
 func _unhandled_input(event):
 	if has_node("MusicScreen") or has_node("SaveScreen") or has_node("VoiceScreen") or has_node("DisplayScreen"):
 		return   # those screens handle going back themselves
+	if from_menu and visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		var kb = get_node_or_null("Panel/Keybind")
+		if kb and kb.visible:
+			if not kb.get("waiting_for_rebind"):
+				_on_button_pressed()
+		else:
+			close_from_menu()
+		return
 	if event.is_action_pressed("ui_cancel") and (current_scene == "Node2D" or current_scene == "Salvage"):
 		if visible:
 			_on_resume_pressed()
@@ -321,11 +378,37 @@ func _unhandled_input(event):
 			if has_node("Panel/Menu/Resume"):
 				$Panel/Menu/Resume.grab_focus()
 
+# Settings from a menu (title, character select, online): just the settings, nothing paused
+var from_menu := false
+var _menu_focus: Control
+
+func open_from_menu(back_to: Control = null) -> void:
+	if visible:
+		return
+	from_menu = true
+	_menu_focus = back_to
+	visible = true
+	$Panel/Keybind.visible = false
+	_on_settings_pressed()
+
+
+func close_from_menu() -> void:
+	from_menu = false
+	visible = false
+	$Panel/Settings.visible = false
+	$Panel/Keybind.visible = false
+	$Panel/Menu.visible = true
+	if is_instance_valid(_menu_focus) and _menu_focus.focus_mode != Control.FOCUS_NONE:
+		_menu_focus.grab_focus()
+
+
 func _on_settings_pressed() -> void:
 	$Panel/Settings.visible = true
 	$Panel/Menu.visible = false
 	# Grab focus on first settings element
-	if has_node("Panel/Settings/HBoxContainer/Music"):
+	if has_node("Panel/Settings/HBoxContainer0/Volume"):
+		$Panel/Settings/HBoxContainer0/Volume.grab_focus()
+	elif has_node("Panel/Settings/HBoxContainer/Music"):
 		$Panel/Settings/HBoxContainer/Music.grab_focus()
 	elif has_node("Panel/Settings/Back"):
 		$Panel/Settings/Back.grab_focus()
@@ -343,21 +426,45 @@ func _on_button_3_pressed() -> void:
 		if has_node("Panel/Menu/Resume"):
 			$Panel/Menu/Resume.grab_focus()
 
+# Sliders: twice as far = about twice as loud (a squared curve), and the usual spot is as loud as before.
+# Anything else that changes these buses (2011X's fade, Salvage) goes from these.
+const SFX_USUAL := 0.8333
+const MUSIC_USUAL := 0.8125
+var music_db := 0.0
+var sfx_db := 0.0
+
+static func _slider_db(value: float, usual: float) -> float:
+	return linear_to_db(maxf(value * value, 0.000001)) - linear_to_db(usual * usual)
+
+
+# Everything at once (the Master bus), on top of Music and SFX
+func _on_volume_value_changed(value: float) -> void:
+	AudioServer.set_bus_volume_db(0, _slider_db(value, 1.0))
+	AudioServer.set_bus_mute(0, value <= 0.01)
+	if not _loading_settings:
+		Test.save_setting("master_volume", value)
+
+
 func _on_sfx_value_changed(value: float) -> void:
-	var db = lerp(-50.0, 10.0, value) # if value is 0–1
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), db)
+	sfx_db = _slider_db(value, SFX_USUAL)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), sfx_db)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("SFX"), value <= 0.01)
 	if not _loading_settings:
 		Test.save_setting("sfx_volume", value)
 	
 func _on_music_value_changed(value: float) -> void:
-	var min_db = -80
-	var max_db = 0
-	MusicManager.volume_db = lerp(min_db, max_db, value)
-	MusicManager.volume = lerp(min_db, max_db, value)
+	# The slider turns the whole Music bus (the level music, bosses, rest areas, cutscenes...)
+	# up or down from where the level music normally sits
+	music_db = _slider_db(value, MUSIC_USUAL)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), music_db)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), value <= 0.01)
 	if not _loading_settings:
 		Test.save_setting("music_volume", value)
 
 func _on_back_pressed() -> void:
+	if from_menu:
+		close_from_menu()
+		return
 	$Panel/Menu.visible = true
 	$Panel/Settings.visible = false
 	# Return focus to Settings button in main menu
@@ -398,11 +505,52 @@ func _on_check_button_toggled(toggled_on: bool) -> void:
 		Test.save_setting("teto_display", toggled_on)
 
 
+# Sounds on the Master bus go on Music or SFX, so the sliders work on everything.
+# Long tracks (or anything in Music/) are music, the rest sound effects. Voice chat's left alone.
+const MUSIC_MIN_LENGTH := 25.0
+var _unsorted: Array = []
+var _sort_wait := 0.0
+
+func _route_audio(n: Node) -> void:
+	if n is AudioStreamPlayer or n is AudioStreamPlayer2D or n is AudioStreamPlayer3D or n is VideoStreamPlayer:
+		if n != MusicManager:
+			_unsorted.append(n)
+			_sort_audio.call_deferred()   # once its stream's set
+
+
+func _sort_audio() -> void:
+	for n in _unsorted.duplicate():
+		if not is_instance_valid(n) or n.bus != &"Master":
+			_unsorted.erase(n)   # gone, or already on a bus of its own
+			continue
+		if n is VideoStreamPlayer:
+			n.bus = &"Music"
+			_unsorted.erase(n)
+			continue
+		var s: AudioStream = n.stream
+		if s == null:
+			continue   # nothing to play yet: looked at again in a moment
+		_unsorted.erase(n)
+		if s is AudioStreamGenerator or s is AudioStreamMicrophone:
+			continue   # voice chat
+		var loops: bool = (s is AudioStreamMP3 or s is AudioStreamOggVorbis) and s.loop \
+				or s is AudioStreamWAV and s.loop_mode != AudioStreamWAV.LOOP_DISABLED
+		var music: bool = s.resource_path.contains("/Music/") or s.get_length() >= MUSIC_MIN_LENGTH \
+				or (loops and s.get_length() >= 10.0)   # a looping track is music even if it's short
+		n.bus = &"Music" if music else &"SFX"
+
+
 # Volumes and the Teto display, as they were last time
 var _loading_settings := false
 
 func _load_saved_settings() -> void:
 	_loading_settings = true
+	var vol = get_node_or_null("Panel/Settings/HBoxContainer0/Volume")
+	if vol:
+		if not vol.value_changed.is_connected(_on_volume_value_changed):
+			vol.value_changed.connect(_on_volume_value_changed)
+		vol.value = float(Test.load_setting("master_volume", vol.value))
+		_on_volume_value_changed(vol.value)
 	var music = get_node_or_null("Panel/Settings/HBoxContainer/Music")
 	if music:
 		music.value = float(Test.load_setting("music_volume", music.value))
@@ -580,7 +728,11 @@ func _on_song_chosen(i: int) -> void:
 const SETTINGS_SCREEN_USE := 0.94   # how much of the screen's height it may use
 
 func _fit_settings() -> void:
-	var st := get_node_or_null("Panel/Settings") as Control
+	for box in ["Panel/Settings", "Panel/Keybind"]:   # the key list is long in Salvage
+		_fit_box(get_node_or_null(box) as Control)
+
+
+func _fit_box(st: Control) -> void:
 	if st == null or not st.is_visible_in_tree():
 		return
 	var need: Vector2 = st.get_combined_minimum_size()

@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://bg42bc20ofxy0" path="res://Scripts/UI/map.gd" id="5_84qnp"]
 [ext_resource type="Shader" uid="uid://b40k2d7160egf" path="res://Sprites/Boss/Fun Gang & Makima/deltarune_bg.gdshader" id="7_54iou"]
 [ext_resource type="Script" uid="uid://bvydjtt20w14b" path="res://Scripts/Boss/fun_gang.gd" id="7_stas5"]
-[ext_resource type="AudioStream" uid="uid://c2h0ebb4whap6" path="res://Music/Boss/Makima & Fun Gang/rudebuster.MP3" id="8_54iou"]
+[ext_resource type="AudioStream" uid="uid://c7secqa88ocdl" path="res://Music/Boss/Makima & Fun Gang/makimakris.MP3" id="8_54iou"]
 [ext_resource type="Shader" uid="uid://cccaamr31e552" path="res://misc/flashwhite.gdshader" id="8_an0bg"]
 [ext_resource type="Texture2D" uid="uid://rpw746pfsf3v" path="res://Sprites/Boss/Fun Gang & Makima/FunGang - organized.png" id="8_gfqfn"]
 [ext_resource type="Script" uid="uid://c5yd4h7jbbvv7" path="res://Scenes/LevelChunks/makima.gd" id="9_an0bg"]
@@ -15,6 +15,7 @@
 [ext_resource type="AudioStream" uid="uid://bsf1jjg0gjt1n" path="res://Sounds/BossSFX/Fun Gang & Makima/snd_damage.wav" id="12_a1ybl"]
 [ext_resource type="AudioStream" uid="uid://b0cr7h38oyng" path="res://Sounds/BossSFX/Fun Gang & Makima/Fire.MP3" id="12_dn5xv"]
 [ext_resource type="PackedScene" uid="uid://b6pwlvi67j877" path="res://Scenes/Obstacles/Rings/ring_strand.tscn" id="16_28pvu"]
+[ext_resource type="PackedScene" path="res://Scenes/LevelChunks/Chunk_Boss_Chainsaw.tscn" id="20_csm"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_7fj74"]
 shader = ExtResource("7_54iou")
@@ -386,7 +387,7 @@ tracks/6/keys = {
 
 [sub_resource type="Animation" id="Animation_84qnp"]
 resource_name = "Atatck2part1"
-length = 0.9299999999999999
+length = 0.93
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -510,7 +511,7 @@ tracks/9/keys = {
 
 [sub_resource type="Animation" id="Animation_3l2sk"]
 resource_name = "Atatck2part2"
-length = 0.39999999999999997
+length = 0.4
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -1205,7 +1206,7 @@ tracks/0/path = NodePath("Label:modulate")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(2, 3.0333333, 11, 12),
+"times": PackedFloat32Array(7, 8.033333, 16, 17),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 0,
 "values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
@@ -1217,7 +1218,7 @@ tracks/1/path = NodePath("Label2:modulate")
 tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
-"times": PackedFloat32Array(6.0333333, 6.4333334, 10.966666, 11.966666),
+"times": PackedFloat32Array(11.033333, 11.433333, 15.966666, 16.966667),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 0,
 "values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
@@ -1229,7 +1230,7 @@ tracks/2/path = NodePath("Label3:modulate")
 tracks/2/interp = 1
 tracks/2/loop_wrap = true
 tracks/2/keys = {
-"times": PackedFloat32Array(9, 9.4, 10.966666, 11.966666),
+"times": PackedFloat32Array(14, 14.4, 15.966666, 16.966667),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 0,
 "values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
@@ -1298,6 +1299,7 @@ grow_vertical = 2
 [node name="FunGang" type="Node2D" parent="." unique_id=1736210779 node_paths=PackedStringArray("position_1", "position_2", "axe_launch_marker") groups=["Enemy"]]
 position = Vector2(752, 578)
 script = ExtResource("7_stas5")
+phase2_chunk = ExtResource("20_csm")
 position_1 = NodePath("../Markers/PositionMarker")
 position_2 = NodePath("../Markers/PositionMarker2")
 axe_launch_marker = NodePath("../Markers/AxeThrowHeightMarker")

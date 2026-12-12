@@ -186,6 +186,7 @@ void fragment() {
 
 [node name="Node2D" type="Node2D" unique_id=139127787]
 script = ExtResource("1_kknbe")
+dark_room_intro = true
 intro_dialogue = ExtResource("2_wlc76")
 portraits = {
 "Flowery": ExtResource("10_oqs0q"),
@@ -235,6 +236,7 @@ zoom = Vector2(1.1, 1.1)
 [node name="Flowery" parent="." unique_id=14096194 node_paths=PackedStringArray("lyrics") instance=ExtResource("4_2gt5l")]
 position = Vector2(19, 507.00003)
 lyrics = NodePath("../CanvasLayer/FloweryLyrics")
+intro_players_fly_in = false
 intro_voice = ExtResource("7_od4oe")
 jarona1Count = 6
 jarona1StartSpeed = 1500.0

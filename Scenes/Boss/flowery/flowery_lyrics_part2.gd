@@ -50,6 +50,10 @@ func _apply_song() -> void:
 		return
 	music.set("stream", song)
 	music.set("volume_db", song_volume_db)
+	if music is AudioStreamPlayer2D:
+		music.attenuation = 0.0   # same loudness wherever the camera is
+		music.max_distance = 100000.0
+		music.panning_strength = 0.0
 	set("_music_base_db", song_volume_db) # the newer flowery_lyrics.gd keeps this volume every time the song starts or loops
 
 

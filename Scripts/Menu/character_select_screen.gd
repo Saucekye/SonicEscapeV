@@ -60,6 +60,14 @@ func _ready():
 		custom_btn.offset_bottom += 140
 		add_child(custom_btn)
 		custom_btn.connect("tutorial", _open_custom)
+		# SETTINGS: volume, window size and the rest, same as the pause menu
+		var settings_btn := $Tutorial.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Label
+		settings_btn.name = "Settings"
+		settings_btn.text = "SETTINGS"
+		settings_btn.offset_top += 210
+		settings_btn.offset_bottom += 210
+		add_child(settings_btn)
+		settings_btn.connect("tutorial", func(): Pause.open_from_menu())
 		var layer := CanvasLayer.new()   # on top of everything, in screen space
 		layer.name = "CustomLayer"
 		layer.layer = 20
@@ -67,6 +75,11 @@ func _ready():
 		var window := CUSTOM_WINDOW.new()
 		layer.add_child(window)
 		window.setup(self)
+	# What the character you're on can do
+	var card = preload("res://Scripts/Menu/ability_card.gd").new()
+	card.name = "AbilityCard"
+	add_child(card)
+	card.setup(self)
 	var nav = preload("res://Scripts/Menu/controller_select.gd").new()
 	nav.name = "ControllerSelect"
 	add_child(nav)

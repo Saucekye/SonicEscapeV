@@ -98,7 +98,8 @@ func _duplicate_event(event: InputEvent) -> InputEvent:
 
 # Salvage: its own controls replace the level ones on this screen
 const SALVAGE_ROWS := [["Forward", "forward"], ["Back", "back"], ["Left", "left"], ["Right", "right"],
-	["Jump", "jump"], ["Sprint", "sprint"], ["Crouch", "crouch"], ["Interact", "interact"], ["Map", "map"], ["Trick", "trick"], ["Stun", "stun"]]
+	["Jump", "jump"], ["Sprint", "sprint"], ["Crouch", "crouch"], ["Interact", "interact"], ["Map", "map"], ["Trick", "trick"], ["Stun", "stun"],
+	["Rhythm Left", "note_left"], ["Rhythm Down", "note_down"], ["Rhythm Up", "note_up"], ["Rhythm Right", "note_right"]]
 var _salvage_rows: Array[HBoxContainer] = []
 var salvage := false
 

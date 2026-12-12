@@ -8,8 +8,10 @@ func _ready() -> void:
 	_measure.call_deferred()
 	# Dress the loop like the ground
 	var skin = preload("res://Scripts/Level/rush_skin.gd")
-	for layer in find_children("*", "TileMapLayer", true, false):
-		skin.apply.call_deferred(layer, Test.current_background)
+	var layers := find_children("*", "TileMapLayer", true, false)
+	for layer in layers:
+		# The loop's layers count as one piece, so where they meet isn't open air (or it'd be all surface)
+		skin.apply.call_deferred(layer, Test.current_background, true, layers)
 
 func _on_bl_body_entered(body: Node2D) -> void:
 	if not body.is_in_group("Player"):
