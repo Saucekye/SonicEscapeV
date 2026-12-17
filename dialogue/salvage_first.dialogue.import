@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://uq2f1wo02g57"
+path="res://.godot/imported/salvage_first.dialogue-cbaba53f3a0cc9aa71051f21f248030c.tres"
+
+[deps]
+
+source_file="res://dialogue/salvage_first.dialogue"
+dest_files=["res://.godot/imported/salvage_first.dialogue-cbaba53f3a0cc9aa71051f21f248030c.tres"]
+
+[params]
+
+defaults=true

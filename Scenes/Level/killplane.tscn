@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://rubqmb3lpa5r"]
+
+[ext_resource type="Script" uid="uid://bfyvvn0ks4qno" path="res://Scripts/Level/killplane.gd" id="1_6h3wx"]
+
+[node name="Killplane" type="Area2D" unique_id=1004025719 groups=["enemyattack"]]
+collision_mask = 2
+script = ExtResource("1_6h3wx")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1654097460]
+
+[connection signal="body_entered" from="." to="." method="_on_body_entered"]

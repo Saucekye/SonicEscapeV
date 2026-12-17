@@ -3,10 +3,13 @@ extends Node2D
 enum BossState {INTRO, IDLE, FLY, ATTACK, DEAD}
 
 var state = BossState.INTRO
-var health = 30
+var max_health: int 
+var health: int
 
 var dying = false
 var attacking = false
+
+var active_player
 
 # Phase 2
 var phase2 = false
@@ -16,52 +19,49 @@ var can_fly = true
 
 signal end
 
+# Signal to change the boss for the HP bar
+signal set_new_boss(boss : Node2D, name : String)
+
+# Signal to emit to the boss hp bar UI element
+signal update_health_bar(boss_health : int, boss_max_health : int)
+
 @onready var anim = $Sprite2D/AnimationPlayer
 @onready var sprite = $Sprite2D
 @onready var sprite_mat = $Sprite2D.material as ShaderMaterial
+@onready var hitbox: Area2D = $Sprite2D/Hitbox
 
 @onready var marker: Node2D = get_parent().get_node("Marker2D3")
 
-# --------------------------------------------------
 # DEATH PHYSICS
-# --------------------------------------------------
 
 var death_velocity := Vector2.ZERO
 var gravity := 900
 
-# --------------------------------------------------
 # FLY VARIABLES
-# --------------------------------------------------
 
 var hover_offset = 0.0
 
-# --------------------------------------------------
 # READY
-# --------------------------------------------------
 
 func _ready():
 	randomize()
-
-# --------------------------------------------------
-# GET CURRENT PLAYER (IMPORTANT)
-# --------------------------------------------------
+	max_health = Test.boss_health(min(75, max(15, Test.level * 2))/2)
+	health = max_health # Update the boss HP bar immediately update_health_bar.emit
+# GET CURRENT PLAYER
 
 func _get_current_player() -> Node2D:
+	# With more than one player it takes turns going after each
+	active_player = BossTargets.pick(self)
+	return active_player
 
-	var players = get_tree().get_nodes_in_group("Player")
-
-	for p in players:
-
-		if is_instance_valid(p) and p.get("is_player") == true:
-			return p
-
-	return null
-
-# --------------------------------------------------
 # PROCESS
-# --------------------------------------------------
 
 func _process(delta):
+	
+	# Disable hurtbox, ergo being damaged, while not in phase 1
+	if !phase2:
+		hitbox.monitorable = false
+		hitbox.monitoring = false
 
 	# PHASE 2 FLIGHT (ALWAYS FOLLOWS CURRENT PLAYER)
 	if phase2 and can_fly and state != BossState.DEAD:
@@ -77,10 +77,10 @@ func _process(delta):
 		if global_position.y > 1500:
 			emit_signal("end")
 			queue_free()
+	elif (state == BossState.IDLE or state == BossState.FLY) and _get_current_player() != null:
+		face_player()
 
-# --------------------------------------------------
 # PLAYER DETECTION
-# --------------------------------------------------
 
 func _on_area_2d_area_entered(area: Area2D):
 
@@ -88,9 +88,7 @@ func _on_area_2d_area_entered(area: Area2D):
 
 		start_intro()
 
-# --------------------------------------------------
 # INTRO
-# --------------------------------------------------
 
 func start_intro():
 
@@ -107,30 +105,33 @@ func start_intro():
 	anim.play("idle")
 
 	start_attack_loop()
+	
+# FACE PLAYER
 
-# --------------------------------------------------
+func face_player():
+	sprite.flip_h = active_player.global_position.x < global_position.x
+
 # ATTACK LOOP
-# --------------------------------------------------
 
 func start_attack_loop():
 
 	while state != BossState.DEAD:
 
 		if state != BossState.IDLE and state != BossState.FLY:
-			await get_tree().process_frame
+			await BossTargets.frame(get_tree())
 			continue
 			
 		if phase2:
-			await get_tree().create_timer(randf_range(1.0, 2.0)).timeout
+			await get_tree().create_timer(randf_range(1.0, 2.0), false).timeout
 		else:
-			await get_tree().create_timer(randf_range(3.0, 5.0)).timeout
+			await get_tree().create_timer(randf_range(3.0, 5.0), false).timeout
 
 		if state == BossState.DEAD:
 			break
 
 		if phase2:
 			state = BossState.FLY
-			await get_tree().create_timer(2.0).timeout
+			await get_tree().create_timer(2.0, false).timeout
 			
 		if state == BossState.IDLE or state == BossState.FLY:
 			
@@ -145,9 +146,7 @@ func start_attack_loop():
 			else:
 				await do_beam_attack()
 
-# --------------------------------------------------
 # FLY BEHAVIOR
-# --------------------------------------------------
 
 func fly_behavior(delta):
 
@@ -179,9 +178,7 @@ func fly_behavior(delta):
 		delta * 2.5
 	)
 
-# --------------------------------------------------
 # BEAM ATTACK
-# --------------------------------------------------
 
 func do_beam_attack():
 	if dying or state == BossState.DEAD:
@@ -222,7 +219,7 @@ func do_beam_attack():
 			)
 
 		timer += get_process_delta_time()
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
 
 	can_fly = false
 
@@ -270,8 +267,6 @@ func do_chase_attack():
 
 	while anim.current_animation == "attack2" and anim.is_playing():
 
-		if state == BossState.DEAD:
-			return
 
 		var current_player = _get_current_player()
 
@@ -294,7 +289,11 @@ func do_chase_attack():
 				0.25
 			)
 
-		await get_tree().process_frame
+		await BossTargets.frame(get_tree())
+		
+		if state == BossState.DEAD:
+			attacking = false
+			return
 
 	rotation = 0
 
@@ -311,24 +310,26 @@ func _on_node_2d_phase_2() -> void:
 		return
 
 	phase2 = true
+	
 	$AudioStreamPlayer2.play()
 	state = BossState.FLY
 	
-	# --------------------------------------------------
+	# Set the Boss HP bar to now reflect Fleetway
+	set_new_boss.emit(self, "Fleetway")
+	
 # FLASH / HIT
-# --------------------------------------------------
 
 func flash_sprite(duration: float = 0.1):
 
 	sprite_mat.set_shader_parameter("flash_amount", 1.0)
 
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 
 	sprite_mat.set_shader_parameter("flash_amount", 0.0)
 
 	$hitsfx.play()
 
-	health -= 1
+	health -= Test.boss_damage
 
 	if health <= 0 and not dying:
 		start_death()
@@ -338,24 +339,26 @@ func _on_hitbox_area_entered(area: Area2D):
 	if dying or state == BossState.DEAD:
 		return
 
-	if area.is_in_group("item"):
+	if area.is_in_group("item") and preload("res://Scripts/Effects/item_hit.gd").counts(area, self):   # only a thrown Miku/OC hurts the boss
 
+		update_health_bar.emit(health - Test.boss_damage, max_health)
 		await flash_sprite()
 
-		if area.get_parent():
-			area.get_parent().queue_free()
+		if is_instance_valid(area) and is_instance_valid(area.get_parent()):
+			preload("res://Scripts/Effects/item_hit.gd").consume(area.get_parent(), self)   # she bounces away off screen
 
+	if not is_instance_valid(area):
+		return   # freed during an earlier hit flash
 	if area.is_in_group("Playerattack"):
 
+		update_health_bar.emit(health - Test.boss_damage, max_health)
 		await flash_sprite()
 
-		if area.get_parent():
+		if is_instance_valid(area) and is_instance_valid(area.get_parent()):
 			area.get_parent().can_stomp = true
 			area.get_parent().bounce = 0
 
-# --------------------------------------------------
 # DEATH
-# --------------------------------------------------
 func start_death():
 
 	if dying:

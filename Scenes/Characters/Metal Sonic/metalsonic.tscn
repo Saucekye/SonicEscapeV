@@ -1,19 +1,27 @@
-[gd_scene load_steps=58 format=3 uid="uid://bf2bqamx68rb2"]
+[gd_scene format=3 uid="uid://bf2bqamx68rb2"]
 
 [ext_resource type="Script" uid="uid://cn8fdth1pf7um" path="res://Scripts/Characters/MetalSonic/metalsonic.gd" id="1_xon7e"]
 [ext_resource type="AudioStream" uid="uid://caglcbtpgx114" path="res://Sounds/CharacterVoiceLines/Metal/035.Synth_MLT_se_ch_sn_Metal Sonic - Jump.wav" id="2_hopts"]
 [ext_resource type="Script" uid="uid://847tj84js4yt" path="res://addons/trail_2d/trail_2d.gd" id="2_ya1xr"]
 [ext_resource type="PackedScene" uid="uid://c2ipguhs5a8nb" path="res://Scenes/Characters/Components/Air Actions/fly.tscn" id="2_yk428"]
 [ext_resource type="PackedScene" uid="uid://cgwf2325rtxoc" path="res://Scenes/Characters/Components/Air Actions/airspin.tscn" id="3_hopts"]
+[ext_resource type="Texture2D" uid="uid://corr0p7i6mkwo" path="res://Scenes/Characters/Metal Sonic/metalicon.png" id="3_lhsoh"]
 [ext_resource type="Texture2D" uid="uid://bm3a5bk4unx1p" path="res://Sprites/Characters/MetalSonic/metalsonic.png" id="3_m1qu7"]
-[ext_resource type="Texture2D" uid="uid://bg7vdvcah63y5" path="res://trailer/goatku.png" id="4_cht55"]
+[ext_resource type="Texture2D" uid="uid://2wk484nscrmx" path="res://trailer/goatku.png" id="4_cht55"]
+[ext_resource type="PackedScene" uid="uid://yg38kkqyqbea" path="res://Scenes/Characters/Components/Air Actions/homing_attack.tscn" id="4_kct2v"]
 [ext_resource type="PackedScene" uid="uid://dnggrubhy13x8" path="res://Scenes/Characters/Components/Air Actions/stomp.tscn" id="4_lhsoh"]
 [ext_resource type="PackedScene" uid="uid://cigx0ij4736vq" path="res://Scenes/Characters/Components/Air Actions/trick.tscn" id="5_hvbcv"]
 [ext_resource type="AudioStream" uid="uid://bxr05thd4shmn" path="res://Sounds/SonicSFX/step2.MP3" id="5_t7fmt"]
+[ext_resource type="PackedScene" uid="uid://eu3w12wsdd3j" path="res://Scenes/Characters/Components/Air Actions/airspinup.tscn" id="6_lhsoh"]
 [ext_resource type="Texture2D" uid="uid://c3foou3v567qe" path="res://misc/BAM.png" id="9_2tq67"]
+[ext_resource type="PackedScene" uid="uid://ccc1pg0upayca" path="res://Scenes/Characters/Components/Ground Actions/ground_boost.tscn" id="9_hvbcv"]
 [ext_resource type="Texture2D" uid="uid://c1bsxhdnnvbwc" path="res://misc/Meter/border.png" id="9_x4wmt"]
 [ext_resource type="Texture2D" uid="uid://bsb8nqaysswpr" path="res://misc/Meter/progress.png" id="10_li3im"]
+[ext_resource type="PackedScene" uid="uid://cbeunrav4iw1h" path="res://Scenes/Characters/Components/Wall Mechanics/wall_jump.tscn" id="11_ejixm"]
 [ext_resource type="Texture2D" uid="uid://boo0x73oplsu5" path="res://misc/pickup.png" id="11_pos35"]
+[ext_resource type="Texture2D" uid="uid://0qm713jijmkc" path="res://Sprites/Effects/boosteffect.png" id="18_1onta"]
+[ext_resource type="Texture2D" uid="uid://podp0gtr07oi" path="res://Sprites/Effects/boostshockwave.png" id="19_66byo"]
+[ext_resource type="PackedScene" uid="uid://dbsocjeageuyq" path="res://Scenes/Characters/Components/Ground Actions/drop_dash.tscn" id="20_dropd"]
 
 [sub_resource type="Curve" id="Curve_7xxox"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.528571, 0.505263), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
@@ -2172,7 +2180,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_0rx4k")
 }],
-"loop": true,
+"loop": 1,
 "name": &"default",
 "speed": 5.0
 }]
@@ -2214,7 +2222,76 @@ _data = {
 &"play": SubResource("Animation_hp6x6")
 }
 
-[node name="CharacterBody2D" type="CharacterBody2D" groups=["Player"]]
+[sub_resource type="AtlasTexture" id="AtlasTexture_pr16m"]
+atlas = ExtResource("18_1onta")
+region = Rect2(0, 0, 96, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lrgak"]
+atlas = ExtResource("18_1onta")
+region = Rect2(96, 0, 96, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1sc7p"]
+atlas = ExtResource("18_1onta")
+region = Rect2(192, 0, 96, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8s85t"]
+atlas = ExtResource("18_1onta")
+region = Rect2(288, 0, 96, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gfjyc"]
+atlas = ExtResource("19_66byo")
+region = Rect2(0, 0, 96, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ut1lw"]
+atlas = ExtResource("19_66byo")
+region = Rect2(96, 0, 96, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tr0v3"]
+atlas = ExtResource("19_66byo")
+region = Rect2(192, 0, 96, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v3scs"]
+atlas = ExtResource("19_66byo")
+region = Rect2(288, 0, 96, 144)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_66byo"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pr16m")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lrgak")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1sc7p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8s85t")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 15.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gfjyc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ut1lw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tr0v3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v3scs")
+}],
+"loop": 0,
+"name": &"shockwave",
+"speed": 25.0
+}]
+
+[node name="CharacterBody2D" type="CharacterBody2D" unique_id=809778583 groups=["Player"]]
 scale = Vector2(25, 25)
 collision_layer = 2
 collision_mask = 2
@@ -2222,19 +2299,41 @@ floor_block_on_wall = false
 floor_max_angle = 1.55334
 script = ExtResource("1_xon7e")
 audio_files = [ExtResource("2_hopts")]
+music_color = Color(0, 0, 0.44313726, 1)
+icon_character = ExtResource("3_lhsoh")
 trail_ball_position = Vector2(0, 5)
 
-[node name="Fly" parent="." node_paths=PackedStringArray("flymeter") instance=ExtResource("2_yk428")]
+[node name="Homing Attack" parent="." unique_id=937111614 instance=ExtResource("4_kct2v")]
+
+[node name="Fly" parent="." unique_id=1081368087 node_paths=PackedStringArray("flymeter") instance=ExtResource("2_yk428")]
 flymeter = NodePath("../Flymeter")
+fly_meter_drain = 1.5
+keep_airspin = true
 
-[node name="Airspin" parent="." instance=ExtResource("3_hopts")]
+[node name="Airspin" parent="." unique_id=1041590892 instance=ExtResource("3_hopts")]
 can_when_flying = true
+max_speed_startup = 1800
+max_speed_after_action = 1200
+y_sped = 400
+x_speed = 1600
 
-[node name="Stomp" parent="." instance=ExtResource("4_lhsoh")]
+[node name="Airspinup" parent="." unique_id=1897473306 instance=ExtResource("6_lhsoh")]
+can_when_flying = true
+max_speed_after_action = 600
+y_sped = 1000
+x_speed = 1000
 
-[node name="Trick" parent="." instance=ExtResource("5_hvbcv")]
+[node name="Stomp" parent="." unique_id=764063026 instance=ExtResource("4_lhsoh")]
 
-[node name="Flymeter" type="TextureProgressBar" parent="."]
+[node name="Trick" parent="." unique_id=209616621 instance=ExtResource("5_hvbcv")]
+
+[node name="GroundBoost" parent="." unique_id=861378271 instance=ExtResource("9_hvbcv")]
+
+[node name="DropDash" parent="." unique_id=1483920577 instance=ExtResource("20_dropd")]
+
+[node name="WallJump" parent="." unique_id=964703182 instance=ExtResource("11_ejixm")]
+
+[node name="Flymeter" type="TextureProgressBar" parent="." unique_id=541754800]
 offset_left = -0.393367
 offset_top = 0.33132696
 offset_right = 63.606632
@@ -2245,7 +2344,7 @@ max_value = 85.0
 texture_under = ExtResource("9_x4wmt")
 texture_progress = ExtResource("10_li3im")
 
-[node name="Trail2D" type="Line2D" parent="."]
+[node name="Trail2D" type="Line2D" parent="." unique_id=448908369]
 z_index = 1
 width = 30.0
 width_curve = SubResource("Curve_7xxox")
@@ -2253,7 +2352,7 @@ default_color = Color(1, 0, 0.5499997, 0.36078432)
 script = ExtResource("2_ya1xr")
 length = 20
 
-[node name="Sprite2D" type="Sprite2D" parent="."]
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=863087763]
 z_index = 1
 position = Vector2(0, 0.02)
 scale = Vector2(0.009, 0.009)
@@ -2262,33 +2361,31 @@ hframes = 10
 vframes = 9
 frame = 13
 
-[node name="Sprite2D" type="Sprite2D" parent="Sprite2D"]
+[node name="Sprite2D" type="Sprite2D" parent="Sprite2D" unique_id=1207618836]
 visible = false
 texture = ExtResource("4_cht55")
 hframes = 3
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-libraries = {
-&"": SubResource("AnimationLibrary_1831k")
-}
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=748009019]
+libraries/ = SubResource("AnimationLibrary_1831k")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." groups=["Player"]]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2126654326 groups=["Player"]]
 position = Vector2(0, 0.0799999)
 shape = SubResource("RectangleShape2D_hls4d")
 
-[node name="Raycast" type="RayCast2D" parent="CollisionShape2D"]
+[node name="Raycast" type="RayCast2D" parent="CollisionShape2D" unique_id=1632024952]
 scale = Vector2(0.0163969, 0.01)
 target_position = Vector2(0, 24)
 collision_mask = 4
 
-[node name="WallCast" type="RayCast2D" parent="CollisionShape2D"]
+[node name="WallCast" type="RayCast2D" parent="CollisionShape2D" unique_id=255151857]
 position = Vector2(7.45058e-09, 0)
 scale = Vector2(0.0163969, 0.01)
 target_position = Vector2(-7.31848, 0)
 collision_mask = 4
 hit_from_inside = true
 
-[node name="WallCast2" type="RayCast2D" parent="CollisionShape2D"]
+[node name="WallCast2" type="RayCast2D" parent="CollisionShape2D" unique_id=73054962]
 position = Vector2(-7.45058e-09, 0)
 rotation = 3.14159
 scale = Vector2(0.0163969, 0.01)
@@ -2296,86 +2393,94 @@ target_position = Vector2(-7.31848, 0)
 collision_mask = 4
 hit_from_inside = true
 
-[node name="Sprite2D2" type="Sprite2D" parent="."]
+[node name="Sprite2D2" type="Sprite2D" parent="." unique_id=2146406768]
 visible = false
 position = Vector2(0, 0.0400391)
 scale = Vector2(0.01, 0.01)
 texture = SubResource("CompressedTexture2D_5ncpa")
 
-[node name="Timer" type="Timer" parent="."]
+[node name="Timer" type="Timer" parent="." unique_id=1908575033]
 wait_time = 2.0
 
-[node name="Voice" type="AudioStreamPlayer2D" parent="."]
+[node name="Voice" type="AudioStreamPlayer2D" parent="." unique_id=1703861408]
 volume_db = -15.0
 bus = &"SFX"
 
-[node name="Sfx" type="AudioStreamPlayer2D" parent="."]
+[node name="Sfx" type="AudioStreamPlayer2D" parent="." unique_id=1338005460]
 volume_db = -15.0
 bus = &"SFX"
 
-[node name="Step" type="AudioStreamPlayer2D" parent="."]
+[node name="Step" type="AudioStreamPlayer2D" parent="." unique_id=989543769]
 stream = ExtResource("5_t7fmt")
 volume_db = -10.0
 bus = &"SFX"
 
-[node name="SpinTimer" type="Timer" parent="."]
+[node name="SpinTimer" type="Timer" parent="." unique_id=2072949068]
 
-[node name="WaitTimer" type="Timer" parent="."]
+[node name="WaitTimer" type="Timer" parent="." unique_id=1480743256]
 wait_time = 6.0
 
-[node name="CoyoteTimer" type="Timer" parent="."]
+[node name="CoyoteTimer" type="Timer" parent="." unique_id=1038535740]
 one_shot = true
 
-[node name="ControlLockTimer" type="Timer" parent="."]
+[node name="ControlLockTimer" type="Timer" parent="." unique_id=1491239534]
 wait_time = 0.5
 one_shot = true
 
-[node name="invincibity" type="Timer" parent="."]
+[node name="invincibity" type="Timer" parent="." unique_id=576289090]
 
-[node name="Hitbox" type="Area2D" parent="." groups=["Player"]]
+[node name="Hitbox" type="Area2D" parent="." unique_id=241454606 groups=["Player"]]
 position = Vector2(-2.98023e-08, 0.08)
 scale = Vector2(0.00799688, 0.0159968)
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox" unique_id=1093714258]
 position = Vector2(0.00195313, 0)
 shape = SubResource("RectangleShape2D_ajy0d")
 debug_color = Color(0.847059, 0.423529, 0, 0.419608)
 
-[node name="Attackbox" type="Area2D" parent="." groups=["Playerattack"]]
+[node name="Attackbox" type="Area2D" parent="." unique_id=1573232279 groups=["Playerattack"]]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Attackbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Attackbox" unique_id=1003254384]
 position = Vector2(0, 0.04)
 shape = SubResource("RectangleShape2D_0qscb")
 debug_color = Color(1, 0.00689957, 0.0521525, 0.42)
 
-[node name="VisibleOnScreenNotifier2D" type="VisibleOnScreenNotifier2D" parent="."]
+[node name="VisibleOnScreenNotifier2D" type="VisibleOnScreenNotifier2D" parent="." unique_id=1675312084]
 position = Vector2(8.68, 8.84)
 rect = Rect2(-10, -10, 2.5, 2.5)
 
-[node name="onscreentimer" type="Timer" parent="."]
+[node name="onscreentimer" type="Timer" parent="." unique_id=1990877279]
 
-[node name="Marker2D" type="Marker2D" parent="."]
+[node name="Marker2D" type="Marker2D" parent="." unique_id=1966969030]
 position = Vector2(0.0799999, 0.280001)
 
-[node name="Arrow" type="AnimatedSprite2D" parent="."]
+[node name="Arrow" type="AnimatedSprite2D" parent="." unique_id=1234275953]
 visible = false
 z_index = 1
-position = Vector2(-0.0005471043, -0.30784926)
 scale = Vector2(0.009, 0.009)
+offset = Vector2(0, -34)
 sprite_frames = SubResource("SpriteFrames_crhyl")
 autoplay = "default"
 speed_scale = 0.8
 
-[node name="Parry" type="Sprite2D" parent="."]
+[node name="Parry" type="Sprite2D" parent="." unique_id=1931822235]
 modulate = Color(1, 1, 1, 0)
 position = Vector2(0, 0.039999995)
 scale = Vector2(0.009, 0.009)
 texture = ExtResource("9_2tq67")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Parry"]
-libraries = {
-&"": SubResource("AnimationLibrary_l6ohk")
-}
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Parry" unique_id=1582272907]
+libraries/ = SubResource("AnimationLibrary_l6ohk")
+
+[node name="Boost" type="AnimatedSprite2D" parent="." unique_id=849588190]
+modulate = Color(1, 1, 1, 0.64705884)
+self_modulate = Color(0.4499998, 0, 1, 1)
+z_index = 1
+position = Vector2(-0.040000007, -7.450581e-09)
+scale = Vector2(0.017250001, 0.018625)
+sprite_frames = SubResource("SpriteFrames_66byo")
+animation = &"shockwave"
+autoplay = "shockwave"
 
 [connection signal="animation_finished" from="AnimationPlayer" to="." method="_on_animation_player_animation_finished"]
 [connection signal="current_animation_changed" from="AnimationPlayer" to="." method="_on_animation_player_current_animation_changed"]
@@ -2390,3 +2495,4 @@ libraries = {
 [connection signal="screen_entered" from="VisibleOnScreenNotifier2D" to="." method="_on_visible_on_screen_notifier_2d_screen_entered"]
 [connection signal="screen_exited" from="VisibleOnScreenNotifier2D" to="." method="_on_visible_on_screen_notifier_2d_screen_exited"]
 [connection signal="timeout" from="onscreentimer" to="." method="_on_onscreentimer_timeout"]
+[connection signal="animation_finished" from="Boost" to="." method="_on_boost_animation_finished"]

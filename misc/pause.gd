@@ -6,11 +6,244 @@ var camera = null
 var current_scene = ""
 
 func _ready():
+	Test.add_version_label(self)   # shows with the pause menu
 	# Initially hidden
 	visible = false
 	
 	# Set up focus mode for all buttons
 	_setup_button_focus()
+	_add_zoom_setting()
+	_add_song_picker()
+	_apply_rush_style()
+	_load_saved_settings.call_deferred()
+	# The moves of whoever you're playing as, beside the pause menu
+	_moves_card = preload("res://Scripts/Menu/ability_card.gd").new()
+	_moves_card.name = "MovesCard"
+	add_child(_moves_card)
+	_moves_card.setup_pause()
+	# Every sound follows the Music / SFX sliders
+	get_tree().node_added.connect(_route_audio)
+	for n in get_tree().root.find_children("*", "", true, false):
+		_route_audio(n)
+	_add_character_picker.call_deferred()
+
+func _apply_rush_style():
+	# Bold slanted Rush/XG-style buttons, sliders and labels
+	var rush_theme = preload("res://Scripts/UI/rush_theme.gd")
+	$Panel.theme = rush_theme.build()
+	# Dim the game behind the menus
+	if not $Panel.has_node("Backdrop"):
+		var backdrop := ColorRect.new()
+		backdrop.name = "Backdrop"
+		backdrop.color = Color(rush_theme.BLACK, 0.6)
+		backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		backdrop.position = Vector2(-4000, -4000)
+		backdrop.size = Vector2(8000, 8000)
+		$Panel.add_child(backdrop)
+		$Panel.move_child(backdrop, 0)
+	# A little more room between buttons so the slanted shapes don't touch
+	for box in ["Menu", "Settings", "Keybind"]:
+		if $Panel.has_node(box):
+			$Panel.get_node(box).add_theme_constant_override("separation", 6)
+
+func _add_zoom_setting():
+	# Zoom option, built here so the scene file doesn't need editing
+	var settings = get_node_or_null("Panel/Settings")
+	if settings == null or settings.has_node("ZoomBox"):
+		return
+	var row := HBoxContainer.new()
+	row.name = "ZoomBox"
+	var label := Label.new()
+	label.text = "Zoom"
+	row.add_child(label)
+	var picker := OptionButton.new()
+	picker.name = "Zoom"
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picker.focus_mode = Control.FOCUS_ALL
+	for option in ["Wide", "Close", "Closest"]:
+		picker.add_item(option)
+	picker.select(Test.zoom_level)
+	picker.item_selected.connect(func(index):
+		Test.zoom_level = index
+		Test.zoom_chosen = true)
+	settings.visibility_changed.connect(func(): picker.select(Test.zoom_level))
+	row.add_child(picker)
+	settings.add_child(row)
+	# Music widget always on screen, or only as a brief card
+	var mw_row := HBoxContainer.new()
+	mw_row.name = "MusicWidgetBox"
+	var mw_label := Label.new()
+	mw_label.text = "Music Box"
+	mw_row.add_child(mw_label)
+	var mw_toggle := CheckButton.new()
+	mw_toggle.focus_mode = Control.FOCUS_ALL
+	mw_toggle.button_pressed = Test.music_widget_always
+	mw_toggle.toggled.connect(func(on): Test.music_widget_always = on)
+	mw_row.add_child(mw_toggle)
+	settings.add_child(mw_row)
+	# CRT on/off
+	var crt_row := HBoxContainer.new()
+	crt_row.name = "CRTBox"
+	var crt_label := Label.new()
+	crt_label.text = "CRT"
+	crt_row.add_child(crt_label)
+	var crt_toggle := CheckButton.new()
+	crt_toggle.focus_mode = Control.FOCUS_ALL
+	crt_toggle.button_pressed = Test.crt_enabled
+	crt_toggle.toggled.connect(func(on): Test.crt_enabled = on)
+	crt_row.add_child(crt_toggle)
+	settings.add_child(crt_row)
+	# Sonic.exe on/off
+	var js_row := HBoxContainer.new()
+	js_row.name = "JumpscareBox"
+	var js_label := Label.new()
+	js_label.text = "Jumpscares"
+	js_row.add_child(js_label)
+	var js_toggle := CheckButton.new()
+	js_toggle.focus_mode = Control.FOCUS_ALL
+	js_toggle.button_pressed = Test.jumpscares
+	js_toggle.toggled.connect(func(on):
+		Test.jumpscares = on
+		Test.save_setting("jumpscares", on))
+	js_row.add_child(js_toggle)
+	settings.add_child(js_row)
+	# Touch controls
+	var tc_row := HBoxContainer.new()
+	tc_row.name = "TouchBox"
+	var tc_label := Label.new()
+	tc_label.text = "Touch"
+	tc_row.add_child(tc_label)
+	var tc_picker := OptionButton.new()
+	tc_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tc_picker.focus_mode = Control.FOCUS_ALL
+	for option in ["Thumbstick", "D-Pad"]:
+		tc_picker.add_item(option)
+	tc_picker.select(Test.touch_style)
+	tc_picker.item_selected.connect(func(index): Test.save_touch_style(index))
+	tc_row.add_child(tc_picker)
+	tc_row.visible = Test.mobile
+	settings.add_child(tc_row)
+	settings.visibility_changed.connect(func(): tc_row.visible = Test.mobile)
+	# Local co-op: the second character picked is Player 2
+	var co_row := HBoxContainer.new()
+	co_row.name = "CoopBox"
+	var co_label := Label.new()
+	co_label.text = "Co-op"
+	co_row.add_child(co_label)
+	var co_toggle := CheckButton.new()
+	co_toggle.focus_mode = Control.FOCUS_ALL
+	co_toggle.button_pressed = Test.coop_enabled
+	co_toggle.toggled.connect(func(on): Test.save_coop(on))
+	co_row.add_child(co_toggle)
+	settings.add_child(co_row)
+	# Salvage from above instead of first person
+	var td_row := HBoxContainer.new()
+	td_row.name = "TopDownBox"
+	var td_label := Label.new()
+	td_label.text = "Salvage Top-Down"
+	td_row.add_child(td_label)
+	var td_toggle := CheckButton.new()
+	td_toggle.focus_mode = Control.FOCUS_ALL
+	td_toggle.button_pressed = Test.salvage_top_down
+	td_toggle.toggled.connect(func(on):
+		Test.save_top_down(on)
+		var here := get_tree().current_scene
+		if here and here.has_method("set_top_down"):
+			here.set_top_down(on))   # straight away, not next visit
+	td_row.add_child(td_toggle)
+	settings.add_child(td_row)
+	# Window, resolution, brightness, look sensitivity
+	var ls_row := Button.new()
+	ls_row.name = "DisplayControls"
+	ls_row.text = "Display & Controls"
+	ls_row.focus_mode = Control.FOCUS_ALL
+	ls_row.pressed.connect(_open_display_screen)
+	settings.add_child(ls_row)
+	# Proximity voice chat
+	var vc_row := HBoxContainer.new()
+	vc_row.name = "VoiceBox"
+	var vc_label := Label.new()
+	vc_label.text = "Voice Chat"
+	vc_row.add_child(vc_label)
+	var vc_pick := OptionButton.new()
+	vc_pick.focus_mode = Control.FOCUS_ALL
+	for item in ["Off", "Open Mic", "Push to Talk (V)"]:
+		vc_pick.add_item(item)
+	vc_pick.select(clampi(Test.voice_mode, 0, 2))
+	vc_pick.item_selected.connect(func(i): Test.save_voice_mode(i))
+	vc_row.add_child(vc_pick)
+	settings.add_child(vc_row)
+	# Which mic and speakers, and how loud
+	var mic_btn := Button.new()
+	mic_btn.name = "MicSpeakers"
+	mic_btn.text = "Mic & Speakers"
+	mic_btn.focus_mode = Control.FOCUS_ALL
+	mic_btn.pressed.connect(_open_voice_screen)
+	settings.add_child(mic_btn)
+	# Your own music and playlists
+	var music_btn := Button.new()
+	music_btn.name = "MusicPlaylists"
+	music_btn.text = "Music Playlists"
+	music_btn.focus_mode = Control.FOCUS_ALL
+	music_btn.pressed.connect(_open_music_screen)
+	settings.add_child(music_btn)
+	# Download your save / load one
+	var save_btn := Button.new()
+	save_btn.name = "SaveFile"
+	save_btn.text = "Save File"
+	save_btn.focus_mode = Control.FOCUS_ALL
+	save_btn.pressed.connect(_open_save_screen)
+	settings.add_child(save_btn)
+	# Sit just above the Keybind button, under the other settings rows
+	var keybind = settings.get_node_or_null("Keybind")
+	if keybind:
+		settings.move_child(row, keybind.get_index())
+		settings.move_child(mw_row, keybind.get_index())
+		settings.move_child(crt_row, keybind.get_index())
+		settings.move_child(tc_row, keybind.get_index())
+		settings.move_child(co_row, keybind.get_index())
+		settings.move_child(td_row, keybind.get_index())
+		settings.move_child(ls_row, keybind.get_index())
+		settings.move_child(vc_row, keybind.get_index())
+		settings.move_child(mic_btn, keybind.get_index())
+		settings.move_child(music_btn, keybind.get_index())
+		settings.move_child(save_btn, keybind.get_index())
+
+func _open_voice_screen() -> void:
+	if has_node("VoiceScreen"):
+		return
+	var screen = load("res://Scripts/Online/voice_screen.gd").open(self)
+	screen.name = "VoiceScreen"
+	$Panel.visible = false
+	screen.closed.connect(func() -> void:
+		$Panel.visible = true
+		if has_node("Panel/Settings/MicSpeakers"):
+			$Panel/Settings/MicSpeakers.grab_focus())
+
+
+func _open_display_screen() -> void:
+	if has_node("DisplayScreen"):
+		return
+	var screen = load("res://Scripts/UI/display_screen.gd").open(self)
+	screen.name = "DisplayScreen"
+	$Panel.visible = false
+	screen.closed.connect(func() -> void:
+		$Panel.visible = true
+		if has_node("Panel/Settings/DisplayControls"):
+			$Panel/Settings/DisplayControls.grab_focus())
+
+
+func _open_music_screen() -> void:
+	if has_node("MusicScreen"):
+		return
+	var screen = load("res://Scripts/Music/music_screen.gd").open(self)
+	screen.name = "MusicScreen"
+	$Panel.visible = false
+	screen.closed.connect(func() -> void:
+		$Panel.visible = true
+		if has_node("Panel/Settings/MusicPlaylists"):
+			$Panel/Settings/MusicPlaylists.grab_focus())
+
 
 func _setup_button_focus():
 	# Main menu buttons
@@ -31,53 +264,152 @@ func _setup_button_focus():
 	if has_node("Panel/Settings/Music"):
 		$Panel/Settings/Music.focus_mode = Control.FOCUS_ALL
 	
+	for path in ["Panel/Settings/HBoxContainer0/Volume", "Panel/Settings/HBoxContainer/Music", "Panel/Settings/HBoxContainer2/SFX", "Panel/Settings/TetoBox/CheckButton", "Panel/Settings/Keybind", "Panel/Menu/Restart", "Panel/Keybind/Button2"]:
+		if has_node(path):
+			get_node(path).focus_mode = Control.FOCUS_ALL
 	# Keybind buttons
 	if has_node("Panel/Keybind/Button"):
 		$Panel/Keybind/Button.focus_mode = Control.FOCUS_ALL
 
-func _process(_delta):
+var _moves_card: CanvasLayer
+var _moves_for: Node = null
+
+const MOVES_ROOM := 0.42   # share of the screen the move list gets, left of the menu
+
+func _moves_wanted() -> bool:
+	return visible and not from_menu and $Panel/Menu.visible and current_scene in ["Node2D", "Boss"]
+
+
+func _show_moves() -> void:
+	var p: Node = null
+	if _moves_wanted():
+		p = get_tree().get_first_node_in_group("active_player")
+	if p == _moves_for:
+		return
+	_moves_for = p
+	if p == null:
+		_moves_card.hide_card()
+	else:
+		# Left of the menu (under the HUD) or under it, whichever lets it be bigger
+		var vp := get_viewport().get_visible_rect().size
+		var m := ($Panel/Menu as Control).get_global_rect()
+		var pad := vp.y * 0.02
+		_moves_card.show_player(p, [
+			Rect2(pad, vp.y * 0.2, maxf(m.position.x - pad * 2, 1.0), vp.y * 0.78),
+			Rect2(m.position.x, m.end.y + pad, m.size.x, maxf(vp.y - m.end.y - pad * 2, 1.0))])
+
+
+func _process(delta):
+	_fit_settings()
+	_sort_wait -= delta
+	if _sort_wait <= 0.0 and not _unsorted.is_empty():
+		_sort_wait = 0.25
+		_sort_audio()
 	var camera = get_viewport().get_camera_2d()
 
-	if camera:
-		$Panel.global_position = camera.global_position
+	if current_scene == "Salvage":
+		# No 2D camera in there
+		$Panel.position = get_viewport().get_visible_rect().size * 0.5
+		$Panel.scale = Vector2(2, 2)
+	else:
+		# On the screen, not in the world: the same size it looked before, centred
+		follow_viewport_enabled = false
+		$Panel.position = get_viewport().get_visible_rect().size * 0.5
+		$Panel.scale = camera.zoom if camera else Vector2.ONE
+		# Room on the left for the move list: the menu slides over to the right
+		if _moves_wanted():
+			var vp := get_viewport().get_visible_rect().size
+			var w: float = ($Panel/Menu as Control).size.x * $Panel.scale.x
+			var shift := minf(maxf(vp.x * MOVES_ROOM - (vp.x - w) * 0.5, 0.0), maxf(vp.x * 0.98 - (vp.x + w) * 0.5, 0.0))
+			$Panel.position.x += shift
+	_show_moves()
+	# Salvage: no Restart
+	if has_node("Panel/Menu/Restart"):
+		$Panel/Menu/Restart.visible = current_scene != "Salvage" and not Net.online   # online it would restart only your copy of the floor
 		
-	if current_scene == "Character_Select_Screen" or current_scene == "Node2D": 
+	if current_scene == "Character_Select_Screen" or current_scene == "Node2D" or current_scene == "Salvage":   # Salvage too, so nobody's stuck in there
 		$Panel/Menu/Quit.visible = true
 	else:
 		$Panel/Menu/Quit.visible = false
 	
 func _on_resume_pressed():
 	visible = false
+	get_tree().call_group("hidden_while_paused", "show")
 	get_tree().paused = false
+	if current_scene == "Salvage" and not Test.mobile and not Test.salvage_top_down:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # back to looking around
 	emit_signal("resume_game")
 
 func _on_quit_pressed():
-	if current_scene == "Node2D":
+	if current_scene == "Salvage":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if current_scene == "Node2D" or current_scene == "Salvage":
 		visible = false
-		get_tree().paused = false 
-		Test.quit = true
+		# Stays paused while it fades out, so nothing can hit you mid-quit
+		Test.fade_and_change_scene()
 
 # Toggle pause menu with Esc or controller Start button
 func _unhandled_input(event):
-	if event.is_action_pressed("ui_cancel"):
+	if has_node("MusicScreen") or has_node("SaveScreen") or has_node("VoiceScreen") or has_node("DisplayScreen"):
+		return   # those screens handle going back themselves
+	if from_menu and visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		var kb = get_node_or_null("Panel/Keybind")
+		if kb and kb.visible:
+			if not kb.get("waiting_for_rebind"):
+				_on_button_pressed()
+		else:
+			close_from_menu()
+		return
+	if event.is_action_pressed("ui_cancel") and (current_scene == "Node2D" or current_scene == "Salvage"):
 		if visible:
 			_on_resume_pressed()
 		else:
 			visible = true
+			get_tree().call_group("hidden_while_paused", "hide")
 			$Panel/Menu.visible = true
 			$Panel/Settings.visible = false
 			$Panel/Keybind.visible = false
-			get_tree().paused = true
+			# Online the game keeps going for everyone else
+			get_tree().paused = not Net.online
+			if current_scene == "Salvage":
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			# Set focus to first button when opening menu
 			if has_node("Panel/Menu/Resume"):
 				$Panel/Menu/Resume.grab_focus()
+
+# Settings from a menu (title, character select, online): just the settings, nothing paused
+var from_menu := false
+var _menu_focus: Control
+
+func open_from_menu(back_to: Control = null) -> void:
+	if visible:
+		return
+	from_menu = true
+	_menu_focus = back_to
+	visible = true
+	$Panel/Keybind.visible = false
+	_on_settings_pressed()
+
+
+func close_from_menu() -> void:
+	from_menu = false
+	visible = false
+	$Panel/Settings.visible = false
+	$Panel/Keybind.visible = false
+	$Panel/Menu.visible = true
+	if is_instance_valid(_menu_focus) and _menu_focus.focus_mode != Control.FOCUS_NONE:
+		_menu_focus.grab_focus()
+
 
 func _on_settings_pressed() -> void:
 	$Panel/Settings.visible = true
 	$Panel/Menu.visible = false
 	# Grab focus on first settings element
-	if has_node("Panel/Settings/SFX"):
-		$Panel/Settings/SFX.grab_focus()
+	if has_node("Panel/Settings/HBoxContainer0/Volume"):
+		$Panel/Settings/HBoxContainer0/Volume.grab_focus()
+	elif has_node("Panel/Settings/HBoxContainer/Music"):
+		$Panel/Settings/HBoxContainer/Music.grab_focus()
 	elif has_node("Panel/Settings/Back"):
 		$Panel/Settings/Back.grab_focus()
 
@@ -86,24 +418,53 @@ func _on_button_3_pressed() -> void:
 		_on_resume_pressed()
 	else:
 		visible = true
+		get_tree().call_group("hidden_while_paused", "hide")
 		$Panel/Menu.visible = true
 		$Panel/Settings.visible = false
-		get_tree().paused = true
+		get_tree().paused = not Net.online
 		# Set focus when opening
 		if has_node("Panel/Menu/Resume"):
 			$Panel/Menu/Resume.grab_focus()
 
+# Sliders: twice as far = about twice as loud (a squared curve), and the usual spot is as loud as before.
+# Anything else that changes these buses (2011X's fade, Salvage) goes from these.
+const SFX_USUAL := 0.8333
+const MUSIC_USUAL := 0.8125
+var music_db := 0.0
+var sfx_db := 0.0
+
+static func _slider_db(value: float, usual: float) -> float:
+	return linear_to_db(maxf(value * value, 0.000001)) - linear_to_db(usual * usual)
+
+
+# Everything at once (the Master bus), on top of Music and SFX
+func _on_volume_value_changed(value: float) -> void:
+	AudioServer.set_bus_volume_db(0, _slider_db(value, 1.0))
+	AudioServer.set_bus_mute(0, value <= 0.01)
+	if not _loading_settings:
+		Test.save_setting("master_volume", value)
+
+
 func _on_sfx_value_changed(value: float) -> void:
-	var db = lerp(-50.0, 10.0, value) # if value is 0–1
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), db)
+	sfx_db = _slider_db(value, SFX_USUAL)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), sfx_db)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("SFX"), value <= 0.01)
+	if not _loading_settings:
+		Test.save_setting("sfx_volume", value)
 	
 func _on_music_value_changed(value: float) -> void:
-	var min_db = -80
-	var max_db = 0
-	MusicManager.volume_db = lerp(min_db, max_db, value)
-	MusicManager.volume = lerp(min_db, max_db, value)
+	# The slider turns the whole Music bus (the level music, bosses, rest areas, cutscenes...)
+	# up or down from where the level music normally sits
+	music_db = _slider_db(value, MUSIC_USUAL)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), music_db)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), value <= 0.01)
+	if not _loading_settings:
+		Test.save_setting("music_volume", value)
 
 func _on_back_pressed() -> void:
+	if from_menu:
+		close_from_menu()
+		return
 	$Panel/Menu.visible = true
 	$Panel/Settings.visible = false
 	# Return focus to Settings button in main menu
@@ -114,9 +475,8 @@ func _on_keybind_pressed() -> void:
 	$Panel/Menu.visible = false
 	$Panel/Settings.visible = false
 	$Panel/Keybind.visible = true
-	# Grab focus on first keybind button
-	if has_node("Panel/Keybind/ForJump/Button"):
-		$Panel/Keybind/ForJump/Button.grab_focus()
+	$Panel/Keybind.use_salvage_keys(current_scene == "Salvage")   # Salvage's own controls in there
+	$Panel/Keybind.first_button().grab_focus()
 	
 func _on_button_pressed() -> void:
 	$Panel/Settings.visible = true
@@ -125,3 +485,261 @@ func _on_button_pressed() -> void:
 	# Return focus to back button or first settings element
 	if has_node("Panel/Settings/Back"):
 		$Panel/Settings/Back.grab_focus()
+
+func _on_restart_pressed() -> void:
+	#if $TouchScreenButton.visible == true:
+		#Test.mobile = true
+	#else:
+		#Test.mobile = false
+	visible = false
+	Test.meter = 100
+	Test.rings = 0
+	Test.p2_meter = 100
+	Test.p2_rings = 0
+	get_tree().reload_current_scene()
+
+func _on_check_button_toggled(toggled_on: bool) -> void:
+	GlobalSignals.set_teto_display.emit(toggled_on)
+	MusicManager.display_teto = toggled_on
+	if not _loading_settings:
+		Test.save_setting("teto_display", toggled_on)
+
+
+# Sounds on the Master bus go on Music or SFX, so the sliders work on everything.
+# Long tracks (or anything in Music/) are music, the rest sound effects. Voice chat's left alone.
+const MUSIC_MIN_LENGTH := 25.0
+var _unsorted: Array = []
+var _sort_wait := 0.0
+
+func _route_audio(n: Node) -> void:
+	if n is AudioStreamPlayer or n is AudioStreamPlayer2D or n is AudioStreamPlayer3D or n is VideoStreamPlayer:
+		if n != MusicManager:
+			_unsorted.append(n)
+			_sort_audio.call_deferred()   # once its stream's set
+
+
+func _sort_audio() -> void:
+	for n in _unsorted.duplicate():
+		if not is_instance_valid(n) or n.bus != &"Master":
+			_unsorted.erase(n)   # gone, or already on a bus of its own
+			continue
+		if n is VideoStreamPlayer:
+			n.bus = &"Music"
+			_unsorted.erase(n)
+			continue
+		var s: AudioStream = n.stream
+		if s == null:
+			continue   # nothing to play yet: looked at again in a moment
+		_unsorted.erase(n)
+		if s is AudioStreamGenerator or s is AudioStreamMicrophone:
+			continue   # voice chat
+		var loops: bool = (s is AudioStreamMP3 or s is AudioStreamOggVorbis) and s.loop \
+				or s is AudioStreamWAV and s.loop_mode != AudioStreamWAV.LOOP_DISABLED
+		var music: bool = s.resource_path.contains("/Music/") or s.get_length() >= MUSIC_MIN_LENGTH \
+				or (loops and s.get_length() >= 10.0)   # a looping track is music even if it's short
+		n.bus = &"Music" if music else &"SFX"
+
+
+# Volumes and the Teto display, as they were last time
+var _loading_settings := false
+
+func _load_saved_settings() -> void:
+	_loading_settings = true
+	var vol = get_node_or_null("Panel/Settings/HBoxContainer0/Volume")
+	if vol:
+		if not vol.value_changed.is_connected(_on_volume_value_changed):
+			vol.value_changed.connect(_on_volume_value_changed)
+		vol.value = float(Test.load_setting("master_volume", vol.value))
+		_on_volume_value_changed(vol.value)
+	var music = get_node_or_null("Panel/Settings/HBoxContainer/Music")
+	if music:
+		music.value = float(Test.load_setting("music_volume", music.value))
+		_on_music_value_changed(music.value)
+	var sfx = get_node_or_null("Panel/Settings/HBoxContainer2/SFX")
+	if sfx:
+		sfx.value = float(Test.load_setting("sfx_volume", sfx.value))
+		_on_sfx_value_changed(sfx.value)
+	var teto = Test.load_setting("teto_display", null)
+	if teto != null:
+		for c in $Panel/Settings.find_children("*", "CheckButton", true, false):
+			if c.toggled.is_connected(_on_check_button_toggled):
+				c.button_pressed = bool(teto)
+				_on_check_button_toggled(bool(teto))
+	_loading_settings = false
+
+
+func _open_save_screen() -> void:
+	if has_node("SaveScreen"):
+		return
+	var screen = load("res://Scripts/UI/save_screen.gd").new()
+	screen.name = "SaveScreen"
+	add_child(screen)
+	$Panel.visible = false
+	screen.closed.connect(func() -> void:
+		$Panel.visible = true
+		if has_node("Panel/Settings/SaveFile"):
+			$Panel/Settings/SaveFile.grab_focus())
+
+
+# Controller extras
+func _input(event: InputEvent) -> void:
+	# B steps back one screen while the pause menu is open
+	if not visible or not (event is InputEventJoypadButton) or not event.pressed or has_node("MusicScreen") or has_node("SaveScreen") or has_node("VoiceScreen") or has_node("DisplayScreen"):
+		return
+	if event.button_index != JOY_BUTTON_B:
+		return
+	var kb = get_node_or_null("Panel/Keybind")
+	if kb and kb.visible and kb.get("waiting_for_rebind"):
+		return    # B is being bound to an action right now
+	get_viewport().set_input_as_handled()
+	if kb and kb.visible:
+		_on_button_pressed()
+		if has_node("Panel/Settings/Keybind"):
+			$Panel/Settings/Keybind.grab_focus()
+	elif $Panel/Settings.visible:
+		var open_popup := false
+		for o in $Panel/Settings.find_children("*", "OptionButton", true, false):
+			if o.get_popup().visible:
+				open_popup = true
+		if not open_popup:
+			_on_back_pressed()
+	elif $Panel/Menu.visible:
+		if _song_picker and _song_picker.get_popup().visible:
+			return
+		_on_resume_pressed()
+
+
+var _song_picker: OptionButton
+
+func _add_song_picker() -> void:
+	# Change the level music from the pause menu with a controller
+	var menu = get_node_or_null("Panel/Menu")
+	if menu == null or menu.has_node("SongBox"):
+		return
+	var row := HBoxContainer.new()
+	row.name = "SongBox"
+	var label := Label.new()
+	label.text = "Song"
+	row.add_child(label)
+	_song_picker = OptionButton.new()
+	_song_picker.name = "Song"
+	_song_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_song_picker.focus_mode = Control.FOCUS_ALL
+	_song_picker.clip_text = true
+	# Fixed width: long song names are cut off rather than widening the menu
+	_song_picker.fit_to_longest_item = false
+	_song_picker.custom_minimum_size.x = 360
+	_song_picker.item_selected.connect(_on_song_chosen)
+	_song_picker.gui_input.connect(_on_song_gui_input)
+	row.add_child(_song_picker)
+	menu.add_child(row)
+	# The menu box sat 18px right of the middle
+	menu.offset_left = -250.0
+	menu.offset_right = 250.0
+	if menu.has_node("Resume"):
+		menu.move_child(row, menu.get_node("Resume").get_index() + 1)
+	visibility_changed.connect(_refresh_song_picker)
+
+
+# Online: change character without leaving the game
+var _char_picker: OptionButton
+func _add_character_picker() -> void:
+	var menu = get_node_or_null("Panel/Menu")
+	if menu == null or menu.has_node("CharacterBox"):
+		return
+	var row := HBoxContainer.new()
+	row.name = "CharacterBox"
+	var label := Label.new()
+	label.text = "Character"
+	row.add_child(label)
+	_char_picker = OptionButton.new()
+	_char_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_char_picker.focus_mode = Control.FOCUS_ALL
+	_char_picker.item_selected.connect(func(i): Net.change_character(str(_char_picker.get_item_metadata(i))))
+	row.add_child(_char_picker)
+	menu.add_child(row)
+	if menu.has_node("Resume"):
+		menu.move_child(row, menu.get_node("Resume").get_index() + 1)
+	visibility_changed.connect(_refresh_character_picker)
+
+
+func _refresh_character_picker() -> void:
+	if _char_picker == null or not visible:
+		return
+	var row = _char_picker.get_parent()
+	row.visible = Net.online and Net.peers.has(Net.my_id) and Test.in_rest_area and current_scene != "Salvage"   # only at the rest tree
+	if not row.visible:
+		return
+	_char_picker.clear()
+	var mine: String = Net.peers[Net.my_id]["char"]
+	for id in Content.selectable_ids():
+		_char_picker.add_item(Content.display_name(id))
+		_char_picker.set_item_metadata(_char_picker.item_count - 1, id)
+		if id == mine:
+			_char_picker.select(_char_picker.item_count - 1)
+
+
+func _refresh_song_picker() -> void:
+	if _song_picker == null or not visible:
+		return
+	var row = _song_picker.get_parent()
+	row.visible = current_scene == "Node2D" and MusicManager.node2d_music_pool.size() > 0 and not Test.music_locked   # no song changes in boss arenas
+	if not row.visible:
+		return
+	_song_picker.clear()
+	for song in MusicManager.node2d_music_pool:
+		var nice := str(song.resource_path if song is Resource else song).get_file().get_basename()
+		_song_picker.add_item(nice)
+	_song_picker.select(clampi(MusicManager.node2d_track_index, 0, _song_picker.item_count - 1))
+
+
+func _on_song_gui_input(event: InputEvent) -> void:
+	if _song_picker.get_popup().visible:
+		return
+	var step := 0
+	if event.is_action_pressed("ui_left", true):
+		step = -1
+	elif event.is_action_pressed("ui_right", true):
+		step = 1
+	if step != 0 and _song_picker.item_count > 0:
+		var i := posmod(_song_picker.selected + step, _song_picker.item_count)
+		_song_picker.select(i)
+		_on_song_chosen(i)
+		_song_picker.accept_event()
+
+
+func _on_song_chosen(i: int) -> void:
+	if Test.music_locked:
+		return
+	# Hand it to the HUD music box so everything stays in sync
+	for n in get_tree().root.find_children("*", "Node2D", true, false):
+		if n.has_method("_on_option_button_item_selected") and n.get("dropdown"):
+			n.dropdown.select(i)
+			n._on_option_button_item_selected(i)
+			_song_picker.grab_focus()   # the HUD handler releases focus from its own dropdown only
+			return
+	# No music box found
+	if MusicManager.can_play and i < MusicManager.node2d_music_pool.size():
+		MusicManager.stream = MusicManager.node2d_music_pool[i]
+		MusicManager.play()
+		MusicManager.node2d_track_index = i
+
+# SETTINGS ON SMALL SCREENS: the list is taller than a phone's screen, so it's shrunk to fit (and centred)
+const SETTINGS_SCREEN_USE := 0.94   # how much of the screen's height it may use
+
+func _fit_settings() -> void:
+	for box in ["Panel/Settings", "Panel/Keybind"]:   # the key list is long in Salvage
+		_fit_box(get_node_or_null(box) as Control)
+
+
+func _fit_box(st: Control) -> void:
+	if st == null or not st.is_visible_in_tree():
+		return
+	var need: Vector2 = st.get_combined_minimum_size()
+	var room: Vector2 = get_viewport().get_visible_rect().size / $Panel.scale   # in the Panel's own size
+	var k := minf(1.0, minf(room.y * SETTINGS_SCREEN_USE / maxf(need.y, 1.0), room.x * SETTINGS_SCREEN_USE / maxf(need.x, 1.0)))
+	var w := maxf(st.size.x, need.x)
+	st.size = Vector2(w, need.y)
+	st.pivot_offset = Vector2.ZERO
+	st.scale = Vector2(k, k)
+	st.position = Vector2(-w * k * 0.5, -need.y * k * 0.5)   # the Panel sits in the middle of the screen

@@ -11,6 +11,7 @@ var follower_instance = null
 
 # Called when the node enters the scene tree for the first time
 func _ready() -> void:
+	Net.exe_summoned.connect(spawn_follower)   # someone else summoned it
 	$CanvasLayer/Label2.anchor_left = 0.5
 	$CanvasLayer/Label2.anchor_top = 0.5
 	$CanvasLayer/Label2.anchor_right = 0.5
@@ -40,12 +41,17 @@ func update_position_based_on_orientation():
 	mobile_var = "Good"
 
 func spawn_follower():
-	# Option 1: If you created a scene file (follower.tscn)
+	if follower_spawned or not Test.exe_allowed():
+		return   # never in the rest areas
+	# Option 1: If you created a scene file
 	follower_instance = follower_scene.instantiate()
 	get_parent().get_parent().add_child(follower_instance)
 	follower_spawned = true
+	Net.call_exe()   # online: it comes for everyone
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
+const EXE_PICTURE := "res://Sprites/Obstacles/2011X/Sprite-00062.png"
+
 func _process(delta: float) -> void:
 	$CanvasLayer/Label2.text = str(GlobalCanvasLayer.tricks)
 	$CanvasLayer/Label2.scale = Vector2(10+GlobalCanvasLayer.tricks, 10+GlobalCanvasLayer.tricks)
@@ -57,29 +63,38 @@ func _process(delta: float) -> void:
 		$CanvasLayer/Label2.visible = false
 		$CanvasLayer/TextureRect.modulate.a = 0
 		$CanvasLayer/TextureRect2.modulate.a = 0
-		AudioServer.set_bus_volume_db(music_bus_index, 0)
+		AudioServer.set_bus_volume_db(music_bus_index, Pause.music_db)   # the Music slider
 		texture_change = false
 	else:
 		$CanvasLayer/Label2.visible = true
 		
-	if GlobalCanvasLayer.tricks > 20:
+	var exe_ok := Test.exe_allowed()   # not in rest areas or boss fights
+	if not exe_ok:
+		AudioServer.set_bus_volume_db(music_bus_index, Pause.music_db)   # the Music slider
+		$CanvasLayer/TextureRect.modulate.a = 0
+		$CanvasLayer/TextureRect2.modulate.a = 0
+	if GlobalCanvasLayer.tricks > 20 and exe_ok:
 		$CanvasLayer/Label2.modulate = Color(1, 0, 0)
 		$CanvasLayer/TextureRect.modulate.a = min(GlobalCanvasLayer.tricks / 22.0, 1.0)
 		
-		var random_index = rng.randi_range(0, textures.size() - 1)
-		var new_texture = textures[random_index]
+		# 21 or more always summons 2011X
+		var new_texture = textures[0]
+		for t in textures:
+			if t.resource_path == EXE_PICTURE:
+				new_texture = t
+		var summon: bool = new_texture.resource_path == EXE_PICTURE
+		if not Test.jumpscares:
+			new_texture = textures[-1]   # Eggman, not Sonic.exe (he still comes)
 		if texture_change == false:  
 			$CanvasLayer/TextureRect.texture = new_texture
 			texture_change = true
-			
-			# Spawn follower if texture is Sprite-00062.png
-			if new_texture.resource_path == "res://Sprites/Obstacles/2011X/Sprite-00062.png" and not follower_spawned:
+			if summon and not follower_spawned:
 				spawn_follower()
 			
-	elif GlobalCanvasLayer.tricks > 15:
+	elif GlobalCanvasLayer.tricks > 15 and exe_ok:
 		$CanvasLayer/TextureRect2.modulate.a = min(GlobalCanvasLayer.tricks / 22.0, 1.0)
 		var new_volume = max(-GlobalCanvasLayer.tricks * 1.25, -80)
-		AudioServer.set_bus_volume_db(music_bus_index, new_volume)
+		AudioServer.set_bus_volume_db(music_bus_index, Pause.music_db + new_volume)
 		
 	elif GlobalCanvasLayer.tricks > 9:
 		$CanvasLayer/Label2.modulate = Color(1, 1, 0) 

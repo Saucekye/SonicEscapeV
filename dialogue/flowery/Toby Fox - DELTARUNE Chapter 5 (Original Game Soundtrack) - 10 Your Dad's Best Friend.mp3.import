@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bv36lrw00134r"
+path="res://.godot/imported/Toby Fox - DELTARUNE Chapter 5 (Original Game Soundtrack) - 10 Your Dad's Best Friend.mp3-231a49351188fed4f55364b7a30ce3b0.mp3str"
+
+[deps]
+
+source_file="res://dialogue/flowery/Toby Fox - DELTARUNE Chapter 5 (Original Game Soundtrack) - 10 Your Dad's Best Friend.mp3"
+dest_files=["res://.godot/imported/Toby Fox - DELTARUNE Chapter 5 (Original Game Soundtrack) - 10 Your Dad's Best Friend.mp3-231a49351188fed4f55364b7a30ce3b0.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

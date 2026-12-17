@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://dbtqsaf35m10b" path="res://Scripts/Level/chunk_boss.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://Scripts/Boss/chainsaw_fight.gd" id="2_fight"]
+[ext_resource type="AudioStream" path="res://Music/Boss/Makima & Fun Gang/makimakris.MP3" id="3_music"]
+
+[node name="Node2D" type="Node2D"]
+script = ExtResource("1_chunk")
+metadata/no_miku = true
+
+[node name="Start" type="Marker2D" parent="."]
+position = Vector2(0, 250)
+
+[node name="End" type="Marker2D" parent="."]
+position = Vector2(400, 250)
+
+[node name="ChainsawMan" type="Node2D" parent="."]
+script = ExtResource("2_fight")
+music = ExtResource("3_music")

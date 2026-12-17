@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const PSYCHIC := preload("res://Scripts/Characters/Components/psychokinesis.gd")
+
 # === Constants ===
 const GRAVITY = 900
 const HURT_JUMP_FORCE = -400.0
@@ -12,7 +14,8 @@ var player_body = null
 var enemy_body = null
 var damage_timer = 0.0
 var hurt = false
-var dying = false
+var dying: bool = false
+var _gone := false   # death() ran
 var launch = 0
 var spin = false
 var spin_amount = 0.0
@@ -70,6 +73,7 @@ func dead():
 		]
 		$AudioStreamPlayer2D.stream = sounds[randi() % sounds.size()]
 		$AudioStreamPlayer2D.play()
+		GlobalCanvasLayer.tricks += 1
 		start_death_check()
 
 func start_death_check() -> void:
@@ -77,6 +81,12 @@ func start_death_check() -> void:
 	death()
 
 func death():
+	if _gone:
+		return
+	if PSYCHIC.catch(self):
+		return   # Silver caught it instead
+	_gone = true
+	Net.obj_gone(self, "enemy")   # online: defeated for everyone
 	var boom = smoke.instantiate()
 	boom.position = position
 	get_parent().add_child(boom)
@@ -87,16 +97,23 @@ func death():
 	queue_free()
 
 func _on_area_2d_area_entered(area: Area2D) -> void:
+	if area.is_in_group("Playerattack"):
+		set_meta("hit_by", area.get_parent())   # who knocked it out (Silver catches his)
 	if area.is_in_group("Enemy"):
 		enemy_body = area.get_parent()
-		if enemy_body.hurt:
+		while enemy_body and not (enemy_body is CharacterBody2D):
+			enemy_body = enemy_body.get_parent()   # the area can sit under the sprite
+		if enemy_body and enemy_body.get("hurt") == true:
 			hurt = true
+			if enemy_body.has_meta("hit_by"):
+				set_meta("hit_by", enemy_body.get_meta("hit_by"))
 
 	if area.is_in_group("Playerattack"):
 		hurt = true
 		player_body = area.get_parent()
 		var player_position = player_body.global_position
 		var enemy_position = global_position
+		GlobalSignals.emit_signal("camerashake")
 		
 		if player_body.is_in_group("Player"):
 			if not player_body.can_stomp:
@@ -134,3 +151,9 @@ func _on_animation_player_animation_finished(anim_name: StringName) -> void:
 func _on_area_2d_area_exited(area: Area2D) -> void:
 	if area.is_in_group("Player"):
 		player_body = null
+
+
+# Online: another player defeated this enemy
+func net_remove(_kind: String) -> void:
+	if not _gone:
+		death()

@@ -2,9 +2,12 @@ extends Components_Action
 
 @export var launch_y: float = 450
 @export var min_launch_x : float = 1050
+@export var sparkle := true    ## little stars behind you
+@export var sparkle_time := 0.5 ## how long they keep coming
+const SPARKLES := preload("res://Scripts/Effects/ability_sparkles.gd")
 
 func action() -> void:
-	if not (Input.is_action_just_pressed("ui_accept") and not Input.is_action_pressed("ui_down") and player.can_dash == true and not player.wall_cast.is_colliding() and not player.wall_cast_2.is_colliding() and not player.is_coyote_time_active()):
+	if not (player.inp_just_pressed("ui_accept") and player.can_dash == true and not player.wall_cast.is_colliding() and not player.wall_cast_2.is_colliding() and not player.is_coyote_time_active()):
 		return
 	
 	# Prevent from doing action while on wall
@@ -25,6 +28,9 @@ func action() -> void:
 	player.motion.y = -launch_y 
 	player.fall_gravity = 0           # Disable gravity briefly for the dash hang-time
 	player.smokeemit()
+	if sparkle:
+		SPARKLES.start(player, true, sparkle_time)
+	shake_a_little()
 	player.sfx.pitch_scale = 2
 	player.sfx.stream = load("res://Sounds/SonicSFX/SA_113.wav")
 	player.sfx.play()

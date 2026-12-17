@@ -7,12 +7,12 @@ var phase2_voice_played = false
 var state = BossState.IDLE
 var dash_direction = 0
 var attackstaken = 0
-var health = 70
-var max_health = 70
+var max_health: int 
+var health: int
 var start = false
 var begin = false
 
-var active_player: Node2D
+var active_player: CharacterBody2D
 
 # Death physics
 var velocity = Vector2.ZERO
@@ -21,6 +21,9 @@ var dying = false
 
 # Count how many times Attack2 happens
 var attack2_count = 0
+
+# Signal to emit to the boss hp bar UI element
+signal update_health_bar(boss_health : int, boss_max_health : int)
 
 @onready var sprite = $Sprite2D
 @onready var anim = $Sprite2D/AnimationPlayer
@@ -50,6 +53,7 @@ func _start():
 	anim.play("intro")
 	lightning_anim.play("Left")
 	await anim.animation_finished
+	GlobalSignals.disable_boss_ui.emit(false)
 	
 	timer.start()
 	begin = true
@@ -57,8 +61,23 @@ func _start():
 
 func _ready():
 	self.process_mode = Node.PROCESS_MODE_DISABLED
+	max_health = Test.boss_health(min(75, max(15, Test.level * 2)))
+	health = max_health
 	#get_parent().get_node("CharacterBody2D").visible = false
 	#get_parent().get_node("CharacterBody2D").process_mode = Node.PROCESS_MODE_DISABLED
+
+# FIND ACTIVE PLAYER
+
+func _find_active_player() -> CharacterBody2D:
+	# With more than one player it takes turns going after each
+	return BossTargets.pick(self) as CharacterBody2D
+
+# RESYNC ACTIVE PLAYER Call this every frame
+
+func _resync_active_player() -> void:
+	var current_player = _find_active_player()
+	if current_player != null:
+		active_player = current_player
 
 func _process(delta):
 	# ---------------- DEATH PHYSICS ----------------
@@ -78,8 +97,9 @@ func _process(delta):
 			emit_signal("end")
 			queue_free()
 		return
-	# ------------------------------------------------
 
+	# Always resync with whoever is currently in the "active_player" group.
+	_resync_active_player()
 
 	# -------- SPEED BASED ON HEALTH --------
 	var health_ratio = clamp(health / float(max_health), 0.0, 1.0)
@@ -91,13 +111,12 @@ func _process(delta):
 		anim.speed_scale = 1.0
 
 	lightning_anim.speed_scale = lerp(lightning_anim.speed_scale, target_speed, delta * 3)
-	# ---------------------------------------
 
 	match state:
 
 		BossState.IDLE:
 			if timer.is_stopped():
-				if health > 30:
+				if health > (max_health/2):
 					timer.start(randf_range(4,4))
 				else:
 					timer.start(randf_range(2,2))
@@ -219,11 +238,11 @@ func start_attack2():
 func start_attack3():
 	if health > 0:
 		timer.stop()
-		if health > 30:
+		if health > (max_health/2):
 			start_attack1()
 			return
 			
-		if health <= 30 and not phase2_voice_played:
+		if health <= (max_health/2) and not phase2_voice_played:
 			phase2_voice_played = true
 			#get_parent().get_node("CharacterBody2D").visible = true
 			#get_parent().get_node("CharacterBody2D").process_mode = Node.PROCESS_MODE_INHERIT
@@ -236,7 +255,11 @@ func start_attack3():
 		anim.play("Attack3")
 		await anim.animation_finished
 
-		if active_player == null:
+		# Resync here too: the player may have switched characters during
+		# the Attack3 animation, and we're about to aim using their position.
+		_resync_active_player()
+
+		if active_player == null or not is_instance_valid(active_player):
 			state = BossState.IDLE
 			anim.play("Idle")
 			return
@@ -262,7 +285,7 @@ func _on_timer_timeout():
 		start_attack1()
 		return
 
-	if health <= 30:
+	if health <= (max_health/2):
 		var r = randi() % 3
 		if r == 0:
 			start_attack1()
@@ -284,19 +307,21 @@ func flash_sprite(duration: float = 0.1) -> void:
 
 	sprite_mat.set_shader_parameter("flash_amount", 1.0)
 
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 
 	sprite_mat.set_shader_parameter("flash_amount", 0.0)
 
 	$hitsfx.play()
-	health -= 1
+	health -= Test.boss_damage
+
 
 # ---------------- HITBOX ----------------
 func _on_hit_box_area_entered(area: Area2D) -> void:
 
 	if area.is_in_group("Playerattack") and begin == true:
+		update_health_bar.emit(health - Test.boss_damage, max_health)
 		await flash_sprite()
-		if area.is_in_group("Player"):
+		if is_instance_valid(area) and area.is_in_group("Player") and is_instance_valid(area.get_parent()):
 			area.get_parent().can_stomp = true
 			area.get_parent().bounce = 0
 
@@ -314,7 +339,7 @@ func _on_hit_box_area_entered(area: Area2D) -> void:
 				start_attack1()
 			else:
 
-				if health <= 30:
+				if health <= (max_health/2):
 					var r = randi() % 3
 					if r == 0:
 						start_attack1()
@@ -336,7 +361,9 @@ func _on_area_2d_area_entered(area: Area2D) -> void:
 
 	if area.is_in_group("Player") and start == false:
 
-		active_player = area.get_parent()
+		active_player = _find_active_player()
+		if active_player == null:
+			active_player = area.get_parent()
 
 		start = true
 

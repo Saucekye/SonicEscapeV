@@ -1,13 +1,13 @@
 extends Player
 
 @onready var swipe_attack_component: Node = $SwipeAttack
-@onready var flick_component: Node = $Flick
+@onready var double_jump_component: Node = $DoubleJump
 @onready var stomp_component: Node = $Stomp
 @onready var trick_component: Node = $Trick
 
 func handle_air_actions(is_grounded) -> void:
 	swipe_attack_component.action()
-	flick_component.action()
+	double_jump_component.action()
 	stomp_component.action()
 	trick_component.action()
 	

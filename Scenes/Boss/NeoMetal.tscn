@@ -1049,7 +1049,8 @@ libraries = {
 material = SubResource("ShaderMaterial_58vct")
 position = Vector2(780, 20)
 texture = ExtResource("4_kvosk")
-hframes = 56
+hframes = 15
+vframes = 4
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Sprite2D"]
 libraries = {

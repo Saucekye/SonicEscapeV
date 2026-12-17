@@ -3,12 +3,19 @@ extends Node2D
 enum BossState {INTRO, IDLE, ATTACK, DEAD}
 
 var state = BossState.INTRO
-var health = 30
+var max_health: int 
+var health: int
 var active_player: Node2D
 var dying = false
 var attacking = false
 
+# Determine if defeating Kolossos can end the floor
+# Only set to true from Fleetway sending a signal after being defeated first
+var can_end_floor : bool = false
+
 signal phase2
+# Signal to emit to the boss hp bar UI element
+signal update_health_bar(boss_health : int, boss_max_health : int)
 
 @onready var anim = $Sprite2D/AnimationPlayer2
 @onready var sprite = $Sprite2D
@@ -21,16 +28,13 @@ signal phase2
 var death_velocity := Vector2.ZERO
 var gravity := 900
 
-# --------------------------------------------------
 # READY
-# --------------------------------------------------
 
 func _ready():
 	randomize()
-
-# --------------------------------------------------
+	max_health = Test.boss_health(min(75, max(10, Test.level * 2))/2)
+	health = max_health
 # PROCESS
-# --------------------------------------------------
 
 func _process(delta):
 
@@ -42,6 +46,8 @@ func _process(delta):
 		sprite.rotation += 8 * delta
 
 		if global_position.y > 1500:
+			if can_end_floor:
+				emit_signal("end")
 			queue_free()
 
 # --------------------------------------------------
@@ -55,9 +61,7 @@ func _on_area_2d_area_entered(area: Area2D):
 		active_player = area.get_parent()
 		start_intro()
 
-# --------------------------------------------------
 # INTRO
-# --------------------------------------------------
 
 func start_intro():
 
@@ -71,12 +75,12 @@ func start_intro():
 
 	state = BossState.IDLE
 	anim.play("idle")
+	
+	GlobalSignals.disable_boss_ui.emit(false)
 
 	start_attack_loop()
 
-# --------------------------------------------------
 # ATTACK LOOP
-# --------------------------------------------------
 
 func start_attack_loop():
 
@@ -84,11 +88,11 @@ func start_attack_loop():
 
 		# Wait until boss is idle
 		if state != BossState.IDLE:
-			await get_tree().process_frame
+			await BossTargets.frame(get_tree())
 			continue
 
 		# Delay before attack
-		await get_tree().create_timer(randf_range(1.0, 2.0)).timeout
+		await get_tree().create_timer(randf_range(1.0, 2.0), false).timeout
 
 		if state == BossState.DEAD:
 			break
@@ -97,9 +101,7 @@ func start_attack_loop():
 		if state == BossState.IDLE:
 			await do_charge()
 
-# --------------------------------------------------
 # CHARGE ATTACK
-# --------------------------------------------------
 
 func do_charge():
 
@@ -153,21 +155,19 @@ func do_charge():
 	state = BossState.IDLE
 	anim.play("idle")
 
-# --------------------------------------------------
 # FLASH / HIT
-# --------------------------------------------------
 
 func flash_sprite(duration: float = 0.1):
 
 	sprite_mat.set_shader_parameter("flash_amount", 1.0)
 
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 
 	sprite_mat.set_shader_parameter("flash_amount", 0.0)
 
 	$hitsfx.play()
 
-	health -= 1
+	health -= Test.boss_damage
 
 	if health <= 0 and not dying:
 		start_death()
@@ -177,24 +177,26 @@ func _on_hitbox_area_entered(area: Area2D):
 	if state == BossState.DEAD:
 		return
 
-	if area.is_in_group("item"):
+	if area.is_in_group("item") and preload("res://Scripts/Effects/item_hit.gd").counts(area, self):   # only a thrown Miku/OC hurts the boss
 
+		update_health_bar.emit(health - Test.boss_damage, max_health)
 		await flash_sprite()
 
-		if area.get_parent():
-			area.get_parent().queue_free()
+		if is_instance_valid(area) and is_instance_valid(area.get_parent()):
+			preload("res://Scripts/Effects/item_hit.gd").consume(area.get_parent(), self)   # she bounces away off screen
 
+	if not is_instance_valid(area):
+		return   # freed during an earlier hit flash
 	if area.is_in_group("Playerattack"):
-
+		
+		update_health_bar.emit(health - Test.boss_damage, max_health)
 		await flash_sprite()
 
-		if area.get_parent():
+		if is_instance_valid(area) and is_instance_valid(area.get_parent()):
 			area.get_parent().can_stomp = true
 			area.get_parent().bounce = 0
 
-# --------------------------------------------------
 # DEATH
-# --------------------------------------------------
 
 func start_death():
 	
@@ -219,3 +221,7 @@ func start_death():
 	# Launch body
 	death_velocity.y = -600
 	death_velocity.x = randf_range(-150, 150)
+
+
+func _on_fleetway_early_fleetway_defeat() -> void:
+	can_end_floor = true

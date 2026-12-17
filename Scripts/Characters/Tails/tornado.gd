@@ -4,6 +4,8 @@ const MAX_SPEED = 1000.0
 const TURN_SPEED = 6.0  # Controls how fast Tails turns
 const FLY_ACCELERATION = 600.0
 
+var input_prefix := ""   # whose controls fly it
+
 # Start flying to the right
 func _ready() -> void:
 	velocity = Vector2.RIGHT * MAX_SPEED
@@ -12,13 +14,13 @@ func _physics_process(delta: float) -> void:
 	var input_vector = Vector2.ZERO
 
 	# Get input
-	if Input.is_action_pressed("ui_right"):
+	if Input.is_action_pressed(input_prefix + "ui_right"):
 		input_vector.x += 1
-	if Input.is_action_pressed("ui_left"):
+	if Input.is_action_pressed(input_prefix + "ui_left"):
 		input_vector.x -= 1
-	if Input.is_action_pressed("ui_down"):
+	if Input.is_action_pressed(input_prefix + "ui_down"):
 		input_vector.y += 1
-	if Input.is_action_pressed("ui_up"):
+	if Input.is_action_pressed(input_prefix + "ui_up"):
 		input_vector.y -= 1
 
 	# If the player is pressing a direction, steer toward it
