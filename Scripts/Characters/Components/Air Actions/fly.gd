@@ -1,17 +1,26 @@
 extends Components_Action
 
 @export var flymeter : TextureProgressBar
-@export var fly_meter_drain : float = 1		## Number of units drained while flying
+@export var fly_meter_drain : float = 0.85		## Number of units drained while flying
+@export var fly_passive_meter_drain : float = 33.333	
 ## Flying straight after an airspin keeps the airspin animation
 @export var keep_airspin : bool = false
 @export var sparkle := true    ## little stars while you use it
+
 const SPARKLES := preload("res://Scripts/Effects/ability_sparkles.gd")
+const X_SPEED_MAX : int = 1000
 
 var was_flying : bool = false
+var x_speed_flight_drain : float = 0
 
-func _process(_delta):
+func _process(delta):
 	# Sync the fly meter UI bar every frame
 	flymeter.value = player.flymeter_current_amount  
+	if player.flying and abs(player.motion.x) > 200:
+		x_speed_flight_drain = fly_passive_meter_drain if abs(player.motion.x) >= X_SPEED_MAX else abs(player.motion.x) / 1000
+		player.flymeter_current_amount -= x_speed_flight_drain * Test.fly_drain_scale(player) * delta
+		print(player.motion.x)
+		
 
 func action() -> void:
 	# Fly Two separate conditions
@@ -40,6 +49,8 @@ func _flight() -> void:
 	player.crouch = false
 	player.flying = true
 	player.flymeter_current_amount -= fly_meter_drain * Test.fly_drain_scale(player)	# Drain fly energy per flutter call
+	# Also drain flight meter based on x motion
+	player.flymeter_current_amount -= fly_meter_drain * Test.fly_drain_scale(player) 
 	_fly_anim()
 	player.motion.y = -450            # Small upward push per flutter
 	player.sfx.pitch_scale = 2
@@ -52,7 +63,6 @@ func _flight() -> void:
 		player.can_dash = true
 	else:
 		player.can_dash = false
-	
 
 
 func _fly_anim() -> void:

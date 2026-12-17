@@ -44,6 +44,7 @@ func _on_area_entered(area: Area2D) -> void:
 		var player_body : Player = area.get_parent()
 		player_body.apply_spring_boost(spring_velocity.rotated(spring_rotation))
 		player_body.is_boosting = false
+		player_body.flymeter_current_amount = player_body.flymeter_amount
 		#$Sprite2D/AnimationPlayer.play("play")
 
 		if force_player_roll:
