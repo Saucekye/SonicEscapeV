@@ -134,8 +134,8 @@ var my_meter:
 var last_animation : String = ""			## Keeps track of the last animation. Useful for things like airup where you go from air up aniamtion to falling animation only if you were previously in air
 # Flying State Variables
 @export_group("Flying Variables")
-@export var flymeter_amount = 85	## Max amount of flying energy
-var flymeter_current_amount : float = 85	## Remaining fly energy (drains per flutter, resets on ground/rail)
+@export var flymeter_amount = 100	## Max amount of flying energy
+var flymeter_current_amount : float = 100	## Remaining fly energy (drains per flutter, resets on ground/rail)
 var flying = false      ## True while the fly/hover ability is active
 var swipe = false       ## True during the swipe attack animation window
 

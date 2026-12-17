@@ -3149,10 +3149,10 @@ rect = Rect2(-10, -10, 2.5, 2.5)
 visible = false
 z_index = 1
 scale = Vector2(0.009, 0.009)
-offset = Vector2(0, -34)
 sprite_frames = SubResource("SpriteFrames_3c4rp")
 autoplay = "default"
 speed_scale = 0.8
+offset = Vector2(0, -34)
 
 [node name="Parry" type="Sprite2D" parent="." unique_id=164818560]
 modulate = Color(1, 1, 1, 0)
