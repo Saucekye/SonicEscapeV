@@ -30,6 +30,15 @@ extends Node2D
 @export var dark_fade_time: float = 1.5
 @export var dark_z_index: int = -3   # above the background art, under the floor and everyone
 
+@export_group("Video Cutscenes")
+## Plays as you arrive from the rest area, before the fight
+@export var before_video: VideoStream
+## Plays after the boss is beaten, before moving on
+@export var after_video: VideoStream
+## Only on this floor (0 = every time)
+@export var video_floor := 16
+@export var video_fade := 0.6
+
 var levelover = false
 
 var _bosses: Array = []
@@ -53,6 +62,10 @@ func _ready() -> void:
 		for n in find_children("*", "", true, false):
 			if "health" in n and "max_health" in n:
 				_bosses.append(n)
+	if before_video and _video_floor_ok():
+		_arrival_video.call_deferred()
+	else:
+		load("res://Scripts/Level/level_generator.gd").boss_video_pending = false   # some other boss: nothing waiting
 	if dark_room_intro:
 		_start_dark_room()
 	elif intro_cutscene and intro_dialogue:
@@ -69,6 +82,8 @@ func _process(_delta: float) -> void:
 		_dark_go()
 	if _cutscene_playing:
 		_freeze_players()   # every frame: players can appear after this chunk does
+	if _video_on:
+		_stop_players()
 	if _bosses.is_empty() or Test.floor_done:
 		return
 	for b in _bosses:
@@ -141,6 +156,72 @@ func _release_bosses() -> void:
 	_held_fights.clear()
 
 
+# ---------------- VIDEO CUTSCENES ----------------
+var _stopped := {}   # players stopped for a video -> their old process mode
+
+func _video_floor_ok() -> bool:
+	return video_floor == 0 or Test.level == video_floor
+
+
+# Straight from the rest area (not after dying and retrying): the video first, from black
+func _arrival_video() -> void:
+	var lg = load("res://Scripts/Level/level_generator.gd")
+	if not lg.boss_video_pending:
+		return
+	lg.boss_video_pending = false
+	await play_video(before_video, false, true)
+
+
+var _video_on := false
+
+func _stop_players() -> void:
+	for p in get_tree().get_nodes_in_group("all_characters"):
+		if not _stopped.has(p):
+			_stopped[p] = p.process_mode
+			p.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func play_video(stream: VideoStream, stay_black := false, from_black := false) -> void:
+	_cutscene_playing = true
+	Engine.time_scale = 1.0
+	var paused_music: bool = "stream_paused" in MusicManager and not MusicManager.stream_paused
+	if paused_music:
+		MusicManager.stream_paused = true
+	var quiet := {}   # the arena's own sounds
+	for n in find_children("*", "AudioStreamPlayer", true, false):
+		if n.playing:
+			quiet[n] = n.volume_db
+			n.volume_db = -80.0
+	# Players stop dead (no footsteps or run animations) and sound effects go quiet
+	_stop_players()
+	var sfx := AudioServer.get_bus_index(&"SFX")
+	var sfx_was_muted := sfx >= 0 and AudioServer.is_bus_mute(sfx)
+	if sfx >= 0:
+		AudioServer.set_bus_mute(sfx, true)
+	var box := VideoBox.new()
+	box.stream = stream
+	box.fade = video_fade
+	box.stay_black = stay_black
+	box.from_black = from_black
+	_video_on = true
+	add_child(box)
+	await box.finished
+	_video_on = false
+	await get_tree().create_timer(0.15).timeout   # the skip press doesn't also jump
+	if sfx >= 0:
+		AudioServer.set_bus_mute(sfx, sfx_was_muted)
+	for p in _stopped:
+		if is_instance_valid(p):
+			p.process_mode = _stopped[p]
+	_stopped.clear()
+	for n in quiet:
+		if is_instance_valid(n):
+			n.volume_db = quiet[n]
+	if paused_music:
+		MusicManager.stream_paused = false
+	_end_intro_cutscene()
+
+
 # ---------------- DARK ROOM INTRO ----------------
 func _start_dark_room() -> void:
 	_hold_bosses()
@@ -193,8 +274,14 @@ func _dark_go() -> void:
 
 
 var _perk_given := false
+var _after_played := false
 
 func _on_node_2d_end() -> void:
+	if after_video and _video_floor_ok() and not _after_played:
+		_after_played = true
+		await play_video(after_video, Test.level == 16)   # the final cutscene comes right after
+		if not is_inside_tree():
+			return
 	# Beat it: a random perk (once, and not for the last boss, the run's over)
 	if not _perk_given and Test.level != 20:
 		_perk_given = true
@@ -464,3 +551,106 @@ class CutsceneBox extends CanvasLayer:
 		remove_from_group("cutscene_balloon")
 		finished.emit.call_deferred()
 		queue_free.call_deferred()
+
+
+# ---------------- THE VIDEO ----------------
+class VideoBox extends CanvasLayer:
+	signal finished
+
+	var stream: VideoStream
+	const SKIP_FONT := 30
+	const SKIP_MARGIN := 36.0
+	var fade := 0.6
+	var stay_black := false   # stays black until the next scene
+	var from_black := false   # starts black, no fade in
+	var _bg: ColorRect
+	var _video: VideoStreamPlayer
+	var _done := false
+	var _hidden: Array = []   # the level, hidden behind the video so phones and browsers only draw the video
+
+	func _ready() -> void:
+		layer = 101
+		_bg = ColorRect.new()
+		_bg.color = Color(0, 0, 0, 0)
+		_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_bg.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(_bg)
+		_video = VideoStreamPlayer.new()
+		_video.stream = stream
+		_video.expand = true
+		_video.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_video.bus = &"Music"
+		_video.modulate.a = 0.0
+		_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bg.add_child(_video)
+		_video.finished.connect(_close)
+		# A clear Skip button, bottom right
+		var skip := Button.new()
+		skip.text = "SKIP  >>" if Test.mobile else "SKIP  >>   Esc / Start"
+		skip.focus_mode = Control.FOCUS_NONE
+		skip.add_theme_font_size_override("font_size", SKIP_FONT)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0, 0, 0, 0.8) if st != "pressed" else Color(0.85, 0.08, 0.12, 0.9)
+			sb.border_color = Color(1, 1, 1, 0.9)
+			sb.set_border_width_all(3)
+			sb.set_content_margin_all(14)
+			sb.content_margin_left = 26
+			sb.content_margin_right = 26
+			skip.add_theme_stylebox_override(st, sb)
+		skip.add_theme_color_override("font_color", Color.WHITE)
+		skip.add_theme_color_override("font_hover_color", Color.WHITE)
+		skip.add_theme_color_override("font_pressed_color", Color.WHITE)
+		skip.pressed.connect(_close)
+		add_child(skip)
+		skip.size = skip.get_combined_minimum_size()
+		var vs := get_viewport().get_visible_rect().size
+		skip.position = vs - skip.size - Vector2(SKIP_MARGIN, SKIP_MARGIN)
+		# Fade to black, then the video
+		if from_black:
+			_bg.color.a = 1.0
+		var tw := create_tween()
+		tw.tween_property(_bg, "color:a", 1.0, 0.0 if from_black else fade)
+		tw.tween_callback(func():
+			_hide_level(get_tree().current_scene)
+			_video.modulate.a = 1.0
+			_video.play())
+
+	func _hide_level(n: Node) -> void:
+		if n == null:
+			return
+		for c in n.get_children():
+			if c == self:
+				continue
+			if c.is_ancestor_of(self):
+				_hide_level(c)
+			elif (c is CanvasItem or c is CanvasLayer) and c.visible:
+				c.visible = false
+				_hidden.append(c)
+
+	func _show_level() -> void:
+		for c in _hidden:
+			if is_instance_valid(c):
+				c.visible = true
+		_hidden.clear()
+
+	func _unhandled_input(event: InputEvent) -> void:
+		# Esc / Start skips
+		if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START):
+			get_viewport().set_input_as_handled()
+			_close()
+
+	func _close() -> void:
+		if _done:
+			return
+		_done = true
+		_video.stop()
+		_video.modulate.a = 0.0
+		if not stay_black:
+			_show_level()
+			var tw := create_tween()
+			tw.tween_property(_bg, "color:a", 0.0, fade)
+			await tw.finished
+		finished.emit()
+		if not stay_black:
+			queue_free()

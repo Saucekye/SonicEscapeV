@@ -5,7 +5,22 @@ signal resume_game
 var camera = null
 var current_scene = ""
 
+# PHONES: the menu bigger, and the game dimmed behind it so it's easy to read
+const MOBILE_MENU_SCALE := 1.6   # times the menu's size on a computer
+const MOBILE_DIM := 0.82         # how dark the game goes behind the menu
+const MOBILE_ROW_GAP := 12       # more room between settings rows, for thumbs
+var _dim: ColorRect
+var _gap_for_mobile := false
+
 func _ready():
+	_dim = ColorRect.new()
+	_dim.name = "MobileDim"
+	_dim.color = Color(0, 0, 0, MOBILE_DIM)
+	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.visible = false
+	add_child(_dim)
+	move_child(_dim, 0)   # behind the menu
 	Test.add_version_label(self)   # shows with the pause menu
 	# Initially hidden
 	visible = false
@@ -124,6 +139,60 @@ func _add_zoom_setting():
 	tc_row.visible = Test.mobile
 	settings.add_child(tc_row)
 	settings.visibility_changed.connect(func(): tc_row.visible = Test.mobile)
+	# How big the touch controls are, all together
+	var ts_row := HBoxContainer.new()
+	ts_row.name = "TouchSizeBox"
+	var ts_label := Label.new()
+	ts_label.text = "Touch Size"
+	ts_row.add_child(ts_label)
+	var ts_slider := HSlider.new()
+	ts_slider.min_value = TOUCH_SIZE_MIN
+	ts_slider.max_value = TOUCH_SIZE_MAX
+	ts_slider.step = 0.05
+	ts_slider.value = Test.touch_size
+	ts_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ts_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ts_slider.focus_mode = Control.FOCUS_ALL
+	ts_slider.value_changed.connect(func(v):
+		Test.touch_size = v
+		Test.save_touch_layout())
+	ts_row.add_child(ts_slider)
+	settings.add_child(ts_row)
+	settings.visibility_changed.connect(func(): ts_slider.set_value_no_signal(Test.touch_size))
+	# Move and resize each control
+	var te_btn := Button.new()
+	te_btn.name = "TouchEditBox"
+	te_btn.text = "Edit Touch Layout"
+	te_btn.focus_mode = Control.FOCUS_ALL
+	te_btn.pressed.connect(_edit_touch_layout)
+	settings.add_child(te_btn)
+	# How moving feels
+	_touch_slider(settings, "TouchSensBox", "Stick Sensitivity", "stick_sens", 0.0, 1.0)
+	_touch_slider(settings, "TouchDownBox", "Up / Down Sensitivity", "down_sens", 0.0, 1.0)
+	_touch_toggle(settings, "TouchFixedBox", "Fixed Stick", "fixed_stick")
+	_touch_toggle(settings, "TouchDiagBox", "D-Pad Diagonals", "diagonals")
+	_touch_slider(settings, "TouchReachBox", "Button Hit Area", "reach", 0.8, 1.6)
+	_touch_slider(settings, "TouchOpacityBox", "Button Opacity", "opacity", 0.1, 0.9)
+	_touch_toggle(settings, "TouchSpinBox", "Auto Spindash", "spin_auto")
+	_touch_toggle(settings, "TouchBoostBox", "Hold Boost", "boost_hold")
+	_touch_toggle(settings, "TouchHapticsBox", "Vibration", "haptics")
+	_touch_slider(settings, "TouchLookBox", "Look Sensitivity", "look_sens", 0.3, 2.5)
+	var tr_btn := Button.new()
+	tr_btn.name = "TouchResetBox"
+	tr_btn.text = "Reset Touch Settings"
+	tr_btn.focus_mode = Control.FOCUS_ALL
+	tr_btn.pressed.connect(func():
+		Test.touch_opts = {}
+		Test.touch_layout = {}
+		Test.touch_size = 1.0
+		Test.save_touch_layout()
+		ts_slider.set_value_no_signal(Test.touch_size)
+		for f in _touch_refresh:
+			f.call())
+	settings.add_child(tr_btn)
+	settings.visibility_changed.connect(func():
+		for f in _touch_refresh:
+			f.call())
 	# Local co-op: the second character picked is Player 2
 	var co_row := HBoxContainer.new()
 	co_row.name = "CoopBox"
@@ -208,6 +277,202 @@ func _add_zoom_setting():
 		settings.move_child(mic_btn, keybind.get_index())
 		settings.move_child(music_btn, keybind.get_index())
 		settings.move_child(save_btn, keybind.get_index())
+	_organize_settings(settings)
+
+
+# SETTINGS TABS: Sound / Display / Game / Online along the top, one page showing at a time
+const SETTING_TABS := [
+	["Sound", ["HBoxContainer0", "HBoxContainer", "HBoxContainer2", "MusicWidgetBox", "MusicPlaylists"]],
+	["Display", ["ZoomBox", "CRTBox", "TetoBox", "DisplayControls"]],
+	["Game", ["JumpscareBox", "SpiderBox", "CoopBox", "TopDownBox", "Keybind", "SaveFile"]],
+	["Online", ["VoiceBox", "MicSpeakers"]],
+	# phones only
+	["Buttons", ["TouchBox", "TouchSizeBox", "TouchEditBox", "TouchOpacityBox", "TouchReachBox", "TouchHapticsBox", "TouchResetBox"]],
+	["Moving", ["TouchSensBox", "TouchDownBox", "TouchFixedBox", "TouchDiagBox", "TouchSpinBox", "TouchBoostBox", "TouchLookBox"]],
+]
+const TOUCH_TAB := 4   # this tab and the ones after it are phones only
+const TAB_GAP := 18   # space under the tabs
+const TAB_DIM := 0.45  # the other tabs, faded
+var _tab := 0
+var _tab_buttons: Array = []
+var _kept_hidden := {}   # rows that are off whatever tab (the Spider's)
+
+func _organize_settings(settings: VBoxContainer) -> void:
+	for t in SETTING_TABS:
+		for row_name in t[1]:
+			var row := settings.get_node_or_null(row_name) as Control
+			if row and not row.visible and not row_name.begins_with("Touch"):
+				_kept_hidden[row_name] = true
+	# the tabs
+	var bar := HBoxContainer.new()
+	bar.name = "Tabs"
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_theme_constant_override("separation", 10)
+	var group := ButtonGroup.new()
+	for i in SETTING_TABS.size():
+		var b := Button.new()
+		b.text = SETTING_TABS[i][0]
+		b.toggle_mode = true
+		b.button_group = group
+		b.focus_mode = Control.FOCUS_ALL
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_show_tab.bind(i))
+		b.focus_entered.connect(_show_tab.bind(i))   # left/right along the tabs flips pages
+		bar.add_child(b)
+		_tab_buttons.append(b)
+	settings.add_child(bar)
+	settings.move_child(bar, 0)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = TAB_GAP
+	settings.add_child(gap)
+	settings.move_child(gap, 1)
+	# Back stays at the bottom whatever page you're on
+	var push := Control.new()
+	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	settings.add_child(push)
+	var back := settings.get_node_or_null("Back")
+	for t in SETTING_TABS:   # each page's rows in this order, then the gap and Back
+		for row_name in t[1]:
+			var row := settings.get_node_or_null(row_name)
+			if row:
+				settings.move_child(row, -1)
+	settings.move_child(push, -1)
+	if back:
+		settings.move_child(back, -1)
+	_show_tab(0)
+	settings.visibility_changed.connect(func():
+		if settings.is_visible_in_tree() and not _lined_up:
+			_line_up(settings)
+		_show_tab(_tab))   # after the Touch row sorts itself
+
+
+# Measured once it's on screen with its real font
+var _lined_up := false
+
+func _line_up(settings: VBoxContainer) -> void:
+	_lined_up = true
+	var was := _tab
+	# labels all the same width so the sliders and switches line up
+	var widest := 0.0
+	for row in settings.get_children():
+		if row is HBoxContainer and row.get_child_count() and row.get_child(0) is Label:
+			widest = maxf(widest, row.get_child(0).get_combined_minimum_size().x)
+	for row in settings.get_children():
+		if row is HBoxContainer and row.get_child_count() > 1 and row.get_child(0) is Label:
+			row.get_child(0).custom_minimum_size.x = widest + 24
+			var c: Control = row.get_child(1)
+			if c is OptionButton or c is Slider:
+				c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# big enough for the biggest page, so it doesn't jump about
+	var biggest := Vector2.ZERO
+	for i in SETTING_TABS.size():
+		_show_tab(i)
+		biggest = biggest.max(settings.get_combined_minimum_size())
+	settings.custom_minimum_size = biggest
+	_show_tab(was)
+
+
+func _show_tab(i: int) -> void:
+	if i >= TOUCH_TAB and not Test.mobile:
+		i = 0
+	for t in range(TOUCH_TAB, _tab_buttons.size()):
+		_tab_buttons[t].visible = Test.mobile
+	_tab = i
+	var settings := get_node_or_null("Panel/Settings")
+	if settings == null:
+		return
+	for t in SETTING_TABS.size():
+		for row_name in SETTING_TABS[t][1]:
+			var row := settings.get_node_or_null(row_name) as Control
+			if row:
+				row.visible = t == i and not _kept_hidden.has(row_name) and (not row_name.begins_with("Touch") or Test.mobile)
+	# up from the top row goes to this page's tab, down from the tab to the top row
+	var first: Control = null
+	for row in settings.get_children():
+		if row.visible and row is Button and row.get_parent() == settings:
+			first = row; break
+		if row.visible and row is HBoxContainer and row.name != "Tabs" and row.get_child_count() > 1:
+			first = row.get_child(1); break
+	if first and i < _tab_buttons.size():
+		first.focus_neighbor_top = first.get_path_to(_tab_buttons[i])
+		_tab_buttons[i].focus_neighbor_bottom = _tab_buttons[i].get_path_to(first)
+	for k in _tab_buttons.size():
+		_tab_buttons[k].set_pressed_no_signal(k == i)
+		_tab_buttons[k].modulate.a = 1.0 if k == i else TAB_DIM   # the page you're on stands out
+
+# Touch tab rows: a slider or a switch for one of Test.touch_opts
+var _touch_refresh: Array = []   # puts each row back to the saved value
+
+func _touch_slider(settings: Control, row_name: String, text: String, key: String, lo: float, hi: float) -> void:
+	var row := HBoxContainer.new()
+	row.name = row_name
+	var label := Label.new()
+	label.text = text
+	row.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = lo
+	slider.max_value = hi
+	slider.step = 0.05
+	slider.value = float(Test.topt(key))
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.focus_mode = Control.FOCUS_ALL
+	slider.value_changed.connect(func(v): Test.set_topt(key, v))
+	row.add_child(slider)
+	settings.add_child(row)
+	_touch_refresh.append(func(): slider.set_value_no_signal(float(Test.topt(key))))
+
+
+func _touch_toggle(settings: Control, row_name: String, text: String, key: String) -> void:
+	var row := HBoxContainer.new()
+	row.name = row_name
+	var label := Label.new()
+	label.text = text
+	row.add_child(label)
+	var toggle := CheckButton.new()
+	toggle.focus_mode = Control.FOCUS_ALL
+	toggle.button_pressed = bool(Test.topt(key))
+	toggle.toggled.connect(func(on): Test.set_topt(key, on))
+	row.add_child(toggle)
+	settings.add_child(row)
+	_touch_refresh.append(func(): toggle.set_pressed_no_signal(bool(Test.topt(key))))
+
+
+# EDIT TOUCH LAYOUT: the controls on their own over the game, the menu hidden till Done
+const TOUCH_SIZE_MIN := 0.6
+const TOUCH_SIZE_MAX := 1.6
+
+func _edit_touch_layout() -> void:
+	if has_node("TouchEditor"):
+		return
+	var shown := []
+	for c in get_children():
+		if c is CanvasItem and c.visible:
+			c.visible = false
+			shown.append(c)
+	var live := []   # the controls in the game, so they don't show twice
+	for n in get_tree().get_nodes_in_group("touch_controls"):
+		if n is CanvasItem and n.visible:
+			n.visible = false
+			live.append(n)
+	var layer := CanvasLayer.new()
+	layer.name = "TouchEditor"
+	layer.layer = 128
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var ed = preload("res://Scripts/UI/mobile_controls.gd").new()
+	ed.edit_mode = true
+	layer.add_child(ed)
+	ed.edit_done.connect(func():
+		for c in shown + live:
+			if is_instance_valid(c):
+				c.visible = true
+				c.queue_redraw()
+		layer.queue_free()
+		var back := get_node_or_null("Panel/Settings/TouchEditBox") as Control
+		if back:
+			back.grab_focus.call_deferred())
+
 
 func _open_voice_screen() -> void:
 	if has_node("VoiceScreen"):
@@ -300,6 +565,17 @@ func _show_moves() -> void:
 
 
 func _process(delta):
+	_dim.visible = Test.mobile and visible and not has_node("TouchEditor")
+	if Test.mobile != _gap_for_mobile and has_node("Panel/Settings"):
+		_gap_for_mobile = Test.mobile
+		if Test.mobile:
+			$Panel/Settings.add_theme_constant_override("separation", MOBILE_ROW_GAP)
+		else:
+			$Panel/Settings.remove_theme_constant_override("separation")
+	if visible and Test.mobile and not has_node("TouchEditor"):
+		for n in get_tree().get_nodes_in_group("touch_controls"):
+			if n is CanvasItem and n.visible:
+				n.visible = false   # they come back by themselves when you resume
 	_fit_settings()
 	_sort_wait -= delta
 	if _sort_wait <= 0.0 and not _unsorted.is_empty():
@@ -316,6 +592,8 @@ func _process(delta):
 		follow_viewport_enabled = false
 		$Panel.position = get_viewport().get_visible_rect().size * 0.5
 		$Panel.scale = camera.zoom if camera else Vector2.ONE
+		if Test.mobile:
+			$Panel.scale = Vector2(MOBILE_MENU_SCALE, MOBILE_MENU_SCALE)
 		# Room on the left for the move list: the menu slides over to the right
 		if _moves_wanted():
 			var vp := get_viewport().get_visible_rect().size
@@ -350,7 +628,7 @@ func _on_quit_pressed():
 
 # Toggle pause menu with Esc or controller Start button
 func _unhandled_input(event):
-	if has_node("MusicScreen") or has_node("SaveScreen") or has_node("VoiceScreen") or has_node("DisplayScreen"):
+	if has_node("MusicScreen") or has_node("SaveScreen") or has_node("VoiceScreen") or has_node("DisplayScreen") or has_node("TouchEditor"):
 		return   # those screens handle going back themselves
 	if from_menu and visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -405,6 +683,7 @@ func close_from_menu() -> void:
 func _on_settings_pressed() -> void:
 	$Panel/Settings.visible = true
 	$Panel/Menu.visible = false
+	_show_tab(0)
 	# Grab focus on first settings element
 	if has_node("Panel/Settings/HBoxContainer0/Volume"):
 		$Panel/Settings/HBoxContainer0/Volume.grab_focus()
@@ -498,6 +777,15 @@ func _on_restart_pressed() -> void:
 	Test.p2_rings = 0
 	get_tree().reload_current_scene()
 
+# Arachnophobia mode: the Spider in Salvage is just the word SPIDER
+var arachnophobia := false
+
+func _on_arachnophobia_toggled(on: bool) -> void:
+	arachnophobia = on
+	if not _loading_settings:
+		Test.save_setting("arachnophobia", on)
+
+
 func _on_check_button_toggled(toggled_on: bool) -> void:
 	GlobalSignals.set_teto_display.emit(toggled_on)
 	MusicManager.display_teto = toggled_on
@@ -540,7 +828,7 @@ func _sort_audio() -> void:
 		n.bus = &"Music" if music else &"SFX"
 
 
-# Volumes and the Teto display, as they were last time
+# Volumes, the Teto display and arachnophobia mode, as they were last time
 var _loading_settings := false
 
 func _load_saved_settings() -> void:
@@ -559,6 +847,10 @@ func _load_saved_settings() -> void:
 	if sfx:
 		sfx.value = float(Test.load_setting("sfx_volume", sfx.value))
 		_on_sfx_value_changed(sfx.value)
+	var spider = get_node_or_null("Panel/Settings/SpiderBox/Arachnophobia")
+	arachnophobia = bool(Test.load_setting("arachnophobia", false))
+	if spider:
+		spider.button_pressed = arachnophobia
 	var teto = Test.load_setting("teto_display", null)
 	if teto != null:
 		for c in $Panel/Settings.find_children("*", "CheckButton", true, false):
@@ -584,7 +876,7 @@ func _open_save_screen() -> void:
 # Controller extras
 func _input(event: InputEvent) -> void:
 	# B steps back one screen while the pause menu is open
-	if not visible or not (event is InputEventJoypadButton) or not event.pressed or has_node("MusicScreen") or has_node("SaveScreen") or has_node("VoiceScreen") or has_node("DisplayScreen"):
+	if not visible or not (event is InputEventJoypadButton) or not event.pressed or has_node("MusicScreen") or has_node("SaveScreen") or has_node("VoiceScreen") or has_node("DisplayScreen") or has_node("TouchEditor"):
 		return
 	if event.button_index != JOY_BUTTON_B:
 		return

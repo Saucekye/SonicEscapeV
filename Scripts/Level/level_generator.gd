@@ -46,6 +46,7 @@ var rng := RandomNumberGenerator.new()
 
 # Persists across scene reloads: the last boss level whose rest area was already shown
 static var rest_done_level := -1
+static var boss_video_pending := false   # the boss's arrival video plays once, coming from the rest area
 
 @export var minimap_path: NodePath = "CanvasLayer/Minimap"
 
@@ -150,6 +151,7 @@ func _spawn_next_boss_level():
 	if rest_done_level != Test.level:
 		rest_done_level = Test.level
 		Test.in_rest_area = true
+		boss_video_pending = true
 		if Test.level == 20:
 			Test.rest = true
 			_spawn_single_chunk(load(chunk_finalrest))	
@@ -171,15 +173,33 @@ func _spawn_next_boss_level():
 		Test.playtest_arena = null   # once; the next floors are normal
 		return
 	var bosses := Content.bosses()
+	# A boss that owns this floor (Neo Metal Sonic on 16) always comes here
+	for e in bosses:
+		if e.only_floor > 0 and e.only_floor == Test.level:
+			_add_boss_miku(_spawn_single_chunk(e.arena))
+			return
 	if Test.boss_rotation_order.is_empty():
 		Test.build_boss_rotation()
-	# The next boss in the order that's allowed this early (some only come after level 8)
-	var pick := 0
+	# The next boss in the order that's allowed this early (some only come after level 8),
+	# leaving out the ones that own a floor of their own
+	var pick := -1
 	for i in Test.boss_rotation_order.size():
 		var e: BossEntry = bosses[Test.boss_rotation_order[i] % bosses.size()]
-		if Test.level > e.after_level:
+		if e.only_floor == 0 and Test.level > e.after_level:
 			pick = i
 			break
+	if pick < 0:
+		for i in Test.boss_rotation_order.size():   # nothing allowed yet: any shuffled one
+			if bosses[Test.boss_rotation_order[i] % bosses.size()].only_floor == 0:
+				pick = i
+				break
+	if pick < 0:
+		Test.build_boss_rotation()   # all used up: shuffle again
+		pick = 0
+		for i in Test.boss_rotation_order.size():
+			if bosses[Test.boss_rotation_order[i] % bosses.size()].only_floor == 0:
+				pick = i
+				break
 	var index: int = Test.boss_rotation_order.pop_at(pick)
 	var boss_chunk := _spawn_single_chunk(bosses[index % bosses.size()].arena)
 	_add_boss_miku(boss_chunk)

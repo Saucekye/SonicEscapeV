@@ -9,6 +9,36 @@ var follower_spawned = false
 var follower_scene = preload("res://Scenes/Obstacles/2011X/exe.tscn")
 var follower_instance = null
 
+# The rating pop-up (Miku sliding up from the bottom) was laid out for a 1600x900 screen.
+# Phones are wider, so the screen is only 720 tall: everything moves up to sit on the real bottom
+const DESIGN_HEIGHT := 900.0
+var _good_keys := []   # the pop-up's own positions
+
+func _fit_popup() -> void:
+	var lib: AnimationLibrary = $AnimationPlayer.get_animation_library(&"")
+	if lib == null or not lib.has_animation(&"Good"):
+		return
+	if _good_keys.is_empty():
+		# our own copy, so the shared scene isn't changed
+		var own := AnimationLibrary.new()
+		for n in lib.get_animation_list():
+			own.add_animation(n, lib.get_animation(n).duplicate() if n == &"Good" else lib.get_animation(n))
+		$AnimationPlayer.remove_animation_library(&"")
+		$AnimationPlayer.add_animation_library(&"", own)
+		lib = own
+		var a: Animation = lib.get_animation(&"Good")
+		var t := a.find_track(^".:position", Animation.TYPE_VALUE)
+		if t < 0:
+			return
+		for k in a.track_get_key_count(t):
+			_good_keys.append(a.track_get_key_value(t, k))
+	var a: Animation = lib.get_animation(&"Good")
+	var t := a.find_track(^".:position", Animation.TYPE_VALUE)
+	var up := get_viewport().get_visible_rect().size.y - DESIGN_HEIGHT
+	for k in _good_keys.size():
+		a.track_set_key_value(t, k, _good_keys[k] + Vector2(0, up))
+
+
 # Called when the node enters the scene tree for the first time
 func _ready() -> void:
 	Net.exe_summoned.connect(spawn_follower)   # someone else summoned it
@@ -103,27 +133,32 @@ func _process(delta: float) -> void:
 	
 	match Test.trick:
 		"good":
+			_fit_popup()
 			$AnimationPlayer.play(mobile_var)
 			$Label.text = "GOOD!"
 			$Label.modulate = Color(1, 1, 1)
 			
 	
 		"great":
+			_fit_popup()
 			$AnimationPlayer.play(mobile_var)
 			$Label.text = "GREAT!!"
 			$Label.modulate = Color(1, 1, 1)
 		
 		"awesome":
+			_fit_popup()
 			$AnimationPlayer.play(mobile_var)
 			$Label.text = "AWESOME!!!"
 			$Label.modulate = Color(1, 1, 0)
 		
 		"amazing":
+			_fit_popup()
 			$AnimationPlayer.play(mobile_var)
 			$Label.text = "AMAZING!!!!!!"
 			$Label.modulate = Color(1, 0, 0)
 			
 		"outstanding":
+			_fit_popup()
 			$AnimationPlayer.play(mobile_var)
 			$Label.text = "OUTSTANDING!!!"
 			$Label.modulate = Color(1, 1, 0)

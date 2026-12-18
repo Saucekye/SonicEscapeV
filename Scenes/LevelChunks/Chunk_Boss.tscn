@@ -1,6 +1,8 @@
 [gd_scene format=4 uid="uid://cmdy43nkuhsn1"]
 
 [ext_resource type="Script" uid="uid://dbtqsaf35m10b" path="res://Scripts/Level/chunk_boss.gd" id="1_2eccu"]
+[ext_resource type="VideoStream" path="res://Cutscenes/NeoMetal/neo_before.ogv" id="20_neobv"]
+[ext_resource type="VideoStream" path="res://Cutscenes/NeoMetal/neo_after.ogv" id="21_neoav"]
 [ext_resource type="TileSet" uid="uid://mgepbxbl6ur7" path="res://Tileset/TestTilesBlue.tres" id="1_yyfmi"]
 [ext_resource type="PackedScene" uid="uid://cnlvwymtvcnxr" path="res://Scenes/Boss/Boss HP.tscn" id="2_3cjkc"]
 [ext_resource type="Script" uid="uid://bg42bc20ofxy0" path="res://Scripts/UI/map.gd" id="2_pb8k7"]
@@ -1041,6 +1043,8 @@ size = Vector2(128.0239, 765.8023)
 
 [node name="Node2D" type="Node2D" unique_id=139127787]
 script = ExtResource("1_2eccu")
+before_video = ExtResource("20_neobv")
+after_video = ExtResource("21_neoav")
 
 [node name="BossHPDisplay" parent="." unique_id=2083186901 node_paths=PackedStringArray("boss") instance=ExtResource("2_3cjkc")]
 boss = NodePath("../NeoMetalSonic")

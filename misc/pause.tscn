@@ -110,6 +110,17 @@ text = "Teto"
 layout_mode = 2
 button_pressed = true
 
+[node name="SpiderBox" type="HBoxContainer" parent="Panel/Settings" unique_id=904410311]
+visible = false
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Panel/Settings/SpiderBox" unique_id=979726311]
+layout_mode = 2
+text = "Arachnophobia"
+
+[node name="Arachnophobia" type="CheckButton" parent="Panel/Settings/SpiderBox" unique_id=264360311]
+layout_mode = 2
+
 [node name="Keybind" type="Button" parent="Panel/Settings" unique_id=114665943]
 layout_mode = 2
 text = "Keybind"
@@ -241,6 +252,7 @@ text = "Back"
 [connection signal="value_changed" from="Panel/Settings/HBoxContainer/Music" to="." method="_on_music_value_changed"]
 [connection signal="value_changed" from="Panel/Settings/HBoxContainer2/SFX" to="." method="_on_sfx_value_changed"]
 [connection signal="toggled" from="Panel/Settings/TetoBox/CheckButton" to="." method="_on_check_button_toggled"]
+[connection signal="toggled" from="Panel/Settings/SpiderBox/Arachnophobia" to="." method="_on_arachnophobia_toggled"]
 [connection signal="pressed" from="Panel/Settings/Keybind" to="." method="_on_keybind_pressed"]
 [connection signal="pressed" from="Panel/Settings/Back" to="." method="_on_back_pressed"]
 [connection signal="pressed" from="Panel/Keybind/Button2" to="Panel/Keybind" method="_on_button_2_pressed"]

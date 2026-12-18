@@ -46,6 +46,7 @@ func setup(game_node: Node3D, tex: Texture2D) -> void:
 	pixel_size = size * body / float(_frames[0].get_height())
 	kill_distance = maxf(kill_distance, size * 0.45)
 	_make_legs()
+	_set_safe()
 	offset = Vector2.ZERO
 	double_sided = true
 	visible = false
@@ -292,8 +293,52 @@ func _noisy(w) -> bool:
 	return w.speed > quiet_speed
 
 
+# Arachnophobia mode (in Settings): just the word SPIDER, no legs
+var _safe := false
+var _blob_tex: Texture2D
+
+func _set_safe() -> void:
+	_safe = Pause.arachnophobia
+	if _safe and not _blob_tex:
+		_blob_tex = _draw_word()
+	texture = _blob_tex if _safe else _frames[0]   # the jumpscare uses this too
+	billboard = BaseMaterial3D.BILLBOARD_ENABLED if _safe else BaseMaterial3D.BILLBOARD_DISABLED   # the word always faces you, upright
+	pixel_size = (size * 0.8 / float(texture.get_width())) if _safe else size * body / float(texture.get_height())
+	for leg in _legs:
+		leg.a.visible = not _safe
+		leg.b.visible = not _safe
+
+
+# Just the word SPIDER, in blocky letters
+const WORD_GLYPHS := {
+	"S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+	"P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+	"I": ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+	"D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+	"E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+	"R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+}
+
+static func _draw_word() -> Texture2D:
+	var px := 4   # each dot
+	var word := "SPIDER"
+	var w := (word.length() * 6 - 1) * px + 2 * px
+	var h := 7 * px + 2 * px
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for k in word.length():
+		var rows: Array = WORD_GLYPHS[word[k]]
+		for y in 7:
+			for x in 5:
+				if rows[y][x] == "1":
+					img.fill_rect(Rect2i((1 + k * 6 + x) * px, (1 + y) * px, px, px), Color(0.9, 0.88, 0.85))
+	return ImageTexture.create_from_image(img)
+
+
 # Flat against the wall
 func _pose(delta: float) -> void:
+	if _safe != Pause.arachnophobia:
+		_set_safe()   # switched in Settings mid-run
 	if not visible:
 		return
 	var n := _normal if phase in [EMERGE, CRAWL] else Vector3.UP

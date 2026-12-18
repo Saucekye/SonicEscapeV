@@ -209,6 +209,10 @@ const TAG_COLORS := [Color(0.25, 0.55, 1.0), Color(1.0, 0.18, 0.18), Color(0.25,
 @export var depart_time := 10.0             ## seconds from pressing ESCAPE to the elevator leaving
 @export var depart_countdown_size := 64     ## the countdown everyone sees while the doors close
 @export var doors_open_after := 2.6         ## seconds before the start elevator's doors open
+@export var arrival_light := true            ## a red lamp over the start elevator's doors that comes on when it arrives
+@export var arrival_light_color := Color(1.0, 0.12, 0.08)
+@export var arrival_light_energy := 4.0      ## how much it lights the doors and floor
+@export var arrival_light_range := 4.5       ## metres
 @export_group("Map")
 @export var map_enabled := true              ## M / Tab, Back on a controller, or the map button on touch screens
 @export var map_color := Color(0.78, 0.78, 0.74)     ## the corridors you've walked
@@ -298,7 +302,7 @@ const TAG_COLORS := [Color(0.25, 0.55, 1.0), Color(1.0, 0.18, 0.18), Color(0.25,
 @export_file("*.wav", "*.mp3", "*.MP3", "*.ogg") var dead_button_sound := "res://Sounds/Salvage/button_dead.mp3"   ## pressing ESCAPE once it's too late
 @export_file("*.wav", "*.mp3", "*.MP3", "*.ogg") var chaos_control_sound := "res://Sounds/SonicSFX/sparklesfx.MP3"
 @export_group("Hunters")
-@export_flags("Bracken", "Slender Man", "Freddy", "Tails Doll", "ROOM", "MX", "Clone", "Mimic", "Spider") var hunters := 511   ## which hunters can turn up
+@export_flags("Bracken", "Slender Man", "Freddy", "Tails Doll", "ROOM", "MX", "Clone", "Mimic", "Spider") var hunters := 255   ## which hunters can turn up (Spider off for now)
 @export var hunters_from_floor := 8         ## no hunters before this floor
 @export var hunter_floors: Array[int] = [4]   ## one hunter on these floors, even before Hunters From Floor
 @export var no_hunter_floors: Array[int] = [8]   ## never any hunters on these floors
@@ -1166,6 +1170,7 @@ func _build_elevator_level() -> void:
 		if d.is_in_group("elevator_door"):
 			doors.append(d)
 	var floor_node := area.get_node_or_null("ElevFloor") as Node3D
+	_build_arrival_light(area, floor_node)
 	if floor_node:
 		_elevator_music(area, floor_node.position + Vector3(0, 2.0, 0))
 
@@ -2016,9 +2021,59 @@ func _register_props(root: Node) -> void:
 
 
 func _open_doors() -> void:
+	_arrival_on()
 	for d in doors:
 		var t := create_tween()
 		t.tween_property(d, "position:x", d.get_meta("open_x"), 1.4).set_trans(Tween.TRANS_SINE)
+
+
+# ARRIVAL LIGHT: a red lamp over the start elevator's doors, off on the way down, on when it gets there
+var _arrival_lamp: MeshInstance3D
+var _arrival_glow: OmniLight3D
+
+func _build_arrival_light(area: Node3D, floor_node: Node3D) -> void:
+	if not arrival_light or doors.is_empty():
+		return
+	var mid := Vector3.ZERO
+	var top := -INF
+	for d in doors:
+		mid += d.global_position
+		for m in d.find_children("*", "MeshInstance3D", true, false):
+			top = maxf(top, (m.global_transform * m.get_aabb()).end.y)
+	mid /= doors.size()
+	if top == -INF:
+		top = mid.y + 1.25
+	var out := Vector3(0, 0, 1)   # from inside the car out through the doors
+	if floor_node:
+		out = mid - floor_node.global_position
+		out.y = 0
+		out = out.normalized() if out.length() > 0.01 else Vector3(0, 0, 1)
+	var at := Vector3(mid.x, top + 0.2, mid.z) + out * 0.12
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # glows on its own
+	mat.albedo_color = Color(0.07, 0.05, 0.05)   # off
+	var box := BoxMesh.new()
+	box.size = Vector3(0.55, 0.16, 0.08)
+	_arrival_lamp = MeshInstance3D.new()
+	_arrival_lamp.mesh = box
+	_arrival_lamp.material_override = mat
+	area.add_child(_arrival_lamp)
+	_arrival_lamp.global_position = at
+	_arrival_lamp.look_at(at + out, Vector3.UP)
+	_arrival_glow = OmniLight3D.new()
+	_arrival_glow.light_color = arrival_light_color
+	_arrival_glow.omni_range = arrival_light_range
+	_arrival_glow.light_energy = 0.0
+	area.add_child(_arrival_glow)
+	_arrival_glow.global_position = at + out * 0.35
+
+
+func _arrival_on() -> void:
+	if not is_instance_valid(_arrival_lamp):
+		return
+	var t := create_tween().set_parallel()
+	t.tween_property(_arrival_lamp.material_override, "albedo_color", arrival_light_color, 0.12)
+	t.tween_property(_arrival_glow, "light_energy", arrival_light_energy, 0.12)
 
 
 # The maze
