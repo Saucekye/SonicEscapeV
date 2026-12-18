@@ -4,6 +4,7 @@ extends Components_Action
 @export var climb_down_speed : float = 280
 
 func action() -> void:
+	## KNUCKLES' AND ROUGE'S WALL RAYCASTS NOW CHECK FOR WALLS ON LAYER 9
 	if (not player.wall_cast.is_colliding() and not player.wall_cast_2.is_colliding()) or (player.raycast.is_colliding()) or player.rot != 0:
 		return
 		
