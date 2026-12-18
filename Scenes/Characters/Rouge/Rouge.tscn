@@ -3146,7 +3146,7 @@ collision_mask = 4
 position = Vector2(7.45058e-09, 0)
 scale = Vector2(0.0163969, 0.01)
 target_position = Vector2(-7.31848, 0)
-collision_mask = 4
+collision_mask = 256
 hit_from_inside = true
 
 [node name="WallCast2" type="RayCast2D" parent="CollisionShape2D" unique_id=1578753213]
@@ -3154,7 +3154,7 @@ position = Vector2(-7.45058e-09, 0)
 rotation = 3.14159
 scale = Vector2(0.0163969, 0.01)
 target_position = Vector2(-7.31848, 0)
-collision_mask = 4
+collision_mask = 256
 hit_from_inside = true
 
 [node name="Sprite2D2" type="Sprite2D" parent="." unique_id=1404688129]
@@ -3220,10 +3220,10 @@ rect = Rect2(-10, -10, 2.5, 2.5)
 visible = false
 z_index = 1
 scale = Vector2(0.009, 0.009)
-offset = Vector2(0, -34)
 sprite_frames = SubResource("SpriteFrames_vusow")
 autoplay = "default"
 speed_scale = 0.8
+offset = Vector2(0, -34)
 
 [node name="Parry" type="Sprite2D" parent="." unique_id=1377384116]
 modulate = Color(1, 1, 1, 0)
