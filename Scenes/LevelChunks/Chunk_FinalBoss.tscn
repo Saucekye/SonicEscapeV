@@ -2566,10 +2566,11 @@ skip_action = &""
 skippable_dialogue = false
 
 [node name="Balloon" parent="ExampleBalloon" index="0" unique_id=549891630]
+anchors_preset = 10
+anchor_bottom = 0.0
 offset_left = 8.0
-offset_top = -664.0
 offset_right = 8.0
-offset_bottom = -664.0
+offset_bottom = 236.0
 
 [node name="Miku" parent="ExampleBalloon/Balloon" index="0" unique_id=834904185]
 visible = false

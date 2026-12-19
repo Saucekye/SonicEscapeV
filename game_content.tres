@@ -141,6 +141,7 @@
 script = ExtResource("1_30n0f")
 display_name = "Neo Metal Sonic"
 arena_file = "res://Scenes/LevelChunks/Chunk_Boss.tscn"
+only_floor = 16
 
 [sub_resource type="Resource" id="Resource_1kuxo"]
 script = ExtResource("1_30n0f")

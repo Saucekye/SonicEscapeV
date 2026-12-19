@@ -215,8 +215,39 @@ var crt: CanvasLayer
 var mobile = force_touch_controls or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 var touch_controls_v2 := false	# true while the new touch controls
 var touch_style := 0	# Touch controls
+var touch_size := 1.0	# every touch control, times this
+var touch_layout := {}	# moved / resized controls: name -> {"pos": from its corner, "s": size}
+# How moving on a phone feels (Settings > Touch)
+const TOUCH_DEFAULTS := {
+	"stick_sens": 0.5,     # 0..1, how little a push turns into left / right
+	"down_sens": 0.5,      # 0..1, the same for up / down
+	"fixed_stick": false,  # the stick stays put instead of starting where your thumb lands
+	"opacity": 0.38,       # the controls when not pressed
+	"reach": 1.0,          # how far round a button a press still counts
+	"haptics": true,       # short buzz on presses
+	"diagonals": true,     # D-pad corners press two directions
+	"spin_auto": false,    # Auto Spindash: hold Spin and it revs by itself (off: mash Spin)
+	"boost_hold": true,    # holding Boost starts it again if something stopped it
+	"look_sens": 1.0,      # Salvage: how fast dragging turns you
+}
+var touch_opts := {}
+
+func topt(key: String) -> Variant:
+	return touch_opts.get(key, TOUCH_DEFAULTS[key])
+
+func set_topt(key: String, value: Variant) -> void:
+	touch_opts[key] = value
+	save_touch_layout()
 
 const SETTINGS_PATH := "user://settings.cfg"
+
+func save_touch_layout() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	cfg.set_value("controls", "touch_size", touch_size)
+	cfg.set_value("controls", "touch_layout", touch_layout)
+	cfg.set_value("controls", "touch_opts", touch_opts)
+	cfg.save(SETTINGS_PATH)
 
 func save_touch_style(style: int) -> void:
 	touch_style = style
@@ -603,6 +634,11 @@ func _load_touch_style() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
 		touch_style = int(cfg.get_value("controls", "touch_style", 0))
+		touch_size = clampf(float(cfg.get_value("controls", "touch_size", 1.0)), 0.5, 2.0)
+		var tl = cfg.get_value("controls", "touch_layout", {})
+		touch_layout = tl if tl is Dictionary else {}
+		var to = cfg.get_value("controls", "touch_opts", {})
+		touch_opts = to if to is Dictionary else {}
 		coop_enabled = bool(cfg.get_value("controls", "coop", false))
 		salvage_top_down = bool(cfg.get_value("controls", "salvage_top_down", false))
 		salvage_look = clampf(float(cfg.get_value("controls", "salvage_look", 1.0)), 0.2, 3.0)
