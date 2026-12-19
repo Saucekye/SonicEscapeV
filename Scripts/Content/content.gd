@@ -87,3 +87,10 @@ static func level_chunks() -> Array[PackedScene]:
 		if scene:
 			out.append(scene)
 	return out
+	
+static func sky_chunks() -> Array[PackedScene]:
+	var out: Array[PackedScene] = []
+	for scene in data().sky_chunks:
+		if scene:
+			out.append(scene)
+	return out
