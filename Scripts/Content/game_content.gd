@@ -9,6 +9,8 @@ extends Resource
 @export var bosses: Array[BossEntry] = []
 ## Level chunks
 @export var level_chunks: Array[PackedScene] = []
+## Sky chunks
+@export var sky_chunks: Array[PackedScene] = []
 ## Enemies to place in levels
 @export var enemies: Array[PackedScene] = []
 

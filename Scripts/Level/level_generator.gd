@@ -24,10 +24,6 @@ var level_chunks: Array[PackedScene] = []
 
 @export var first_chunk_offset := Vector2(500, 1000)
 # Sky routes: pieces that go above a chunk
-@export var sky_routes: Array[PackedScene] = [
-	preload("res://Scenes/LevelChunks/Overlays/Over_01.tscn"),
-	preload("res://Scenes/LevelChunks/Overlays/Over_02.tscn"),
-	preload("res://Scenes/LevelChunks/Overlays/Over_03.tscn")]
 @export_range(0.0, 1.0) var sky_route_chance := 0.6   ## how often a chunk gets a sky route over it
 @export var sky_route_gap := 14.0    ## clear space between a chunk's highest point
 ## Fewer rings: rings are kept in sets of 3, and no two sets closer than this
@@ -38,6 +34,7 @@ var level_chunks: Array[PackedScene] = []
 
 # Runtime State
 var chunks: Array[Node2D] = []
+var sky_routes: Array[PackedScene] 
 var last_end_position: Vector2
 var last_chunk_scene: PackedScene = null
 var end_spawned := false
@@ -84,6 +81,7 @@ func _ready():
 	if Test.boss_rotation_order.is_empty():
 		Test.build_boss_rotation()
 	level_chunks = Content.level_chunks()
+	sky_routes = Content.sky_chunks()
 	if Test.playtest_chunk:
 		level_chunks = [Test.playtest_chunk]
 		Test.playtest_chunk = null   # once; the next floors are normal
@@ -482,6 +480,70 @@ func _add_sky_route(base: Node2D, index: int) -> bool:
 	var room := be.x - bs.x
 	# The longest sky routes that fit, then one of them at random
 	var fits := []
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
+	print(sky_routes.size())
 	for sc in sky_routes:
 		var length := _sky_length(sc)
 		if length + 12.0 * TILE <= room:
