@@ -49,6 +49,8 @@ static var boss_video_pending := false   # the boss's arrival video plays once, 
 
 # Ready
 func _ready():
+	Pause.current_scene = "Node2D"   # a boss floor sets "Boss" below
+	preload("res://Scripts/Effects/warm_up.gd").run.call_deferred(get_tree())   # shaders and pictures ready before they're needed
 	Test.note_floor(Test.level)
 	var from_salvage := Test.back_from_salvage
 	Test.back_from_salvage = false
@@ -85,13 +87,34 @@ func _ready():
 	if Test.playtest_chunk:
 		level_chunks = [Test.playtest_chunk]
 		Test.playtest_chunk = null   # once; the next floors are normal
+	elif not Test.maker_playing and not Net.online:
+		level_chunks.append_array(CustomLevel.run_scenes())   # your Level Maker levels, if they're on for runs
 
-	if Test.level == 0:
+	# Playing a level from the level maker: start, your level, the finish
+	if Test.maker_playing and not Test.maker_play.is_empty():
+		_spawn_start_chunk()
+		var mine := CustomLevel.build(Test.maker_play)
+		add_child(mine)
+		mine.global_position += last_end_position - mine.get_node("Start").global_position
+		last_end_position = mine.get_node("End").global_position
+		chunks.append(mine)
+		_spawn_end_chunk()
+		_spawn_miku_on_ground.call_deferred()
+		if minimap_path != NodePath() and has_node(minimap_path):
+			var parts: Array[Node2D] = chunks.duplicate()
+			get_node(minimap_path).build_map(parts)
+		return
+
+	if Test.boss_rush:
+		_spawn_rush_boss()
+	elif Test.level == 0:
 		_spawn_rest_level()
 	elif Test.level == 1:
 		_spawn_tutorial()   # Level 1 is always the training stage
 	elif Test.level % 4 == 0:
 		_spawn_next_boss_level()
+	elif not Test.custom_run.is_empty() and Test.level in CustomLevel.RUN_FLOORS:
+		_spawn_run_floor()   # your own run: this floor is your level(s)
 	else:
 		_spawn_start_chunk()
 		_spawn_middle_chunks()
@@ -134,6 +157,55 @@ func _spawn_playtest_enemies(scene: PackedScene) -> void:
 		var enemy: Node2D = scene.instantiate()
 		chunks[1].add_child(enemy)
 		enemy.global_position = from + Vector2(350 + 300 * i, -160)
+
+# YOUR OWN RUN: the start piece, your level(s) for this floor, the finish
+func _spawn_run_floor() -> void:
+	_spawn_start_chunk()
+	for d in CustomLevel.run_floor(Test.custom_run, Test.level):
+		var mine := CustomLevel.build(d)
+		add_child(mine)
+		mine.global_position += last_end_position - mine.get_node("Start").global_position
+		last_end_position = mine.get_node("End").global_position
+		chunks.append(mine)
+	_spawn_end_chunk()
+	_thin_rings()
+	_spawn_miku_on_ground.call_deferred()
+
+
+# BOSS RUSH: easiest to hardest, a rest area before each one (like Kirby's), then Neo Metal Sonic and Super Silver
+func _spawn_rush_boss() -> void:
+	var rotation := Test.rush_bosses()
+	if Test.level == 0:
+		Test.start_boss_rush()   # Restart Run in a boss rush starts the rush again
+	elif Test.level % 4 != 0:
+		Test.rush_step += 1      # beat one (the floor went up by one): the next
+	elif Test.level == 20:
+		Test.rush_step = rotation.size() + 1
+	# the floor it's on: the rotation bosses on RUSH_FLOOR, then 16 (Neo Metal Sonic) and 20 (the final boss)
+	if Test.rush_step < rotation.size():
+		Test.level = Test.RUSH_FLOOR
+	elif Test.rush_step == rotation.size():
+		Test.level = 16
+	else:
+		Test.level = 20
+	# a rest area first, every time
+	if Test.rush_rested != Test.rush_step:
+		Test.rush_rested = Test.rush_step
+		rest_done_level = Test.level
+		Test.in_rest_area = true
+		Test.rest = true   # its goal comes back to this floor, for the boss
+		_spawn_single_chunk(load(chunk_finalrest if Test.level == 20 else chunk_rest))
+		return
+	rest_done_level = Test.level
+	boss_video_pending = true
+	if Test.rush_step < rotation.size():
+		var e: BossEntry = rotation[Test.rush_step]
+		Test.rest = false
+		Pause.current_scene = "Boss"
+		_add_boss_miku(_spawn_single_chunk(e.arena))
+		return
+	_spawn_next_boss_level()   # Neo Metal Sonic, then the final boss, the way the run does them
+
 
 # Boss Rotation
 func _spawn_next_boss_level():

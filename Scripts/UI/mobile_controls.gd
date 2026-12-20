@@ -552,6 +552,13 @@ func _send(action: String, pressed: bool) -> void:
 	e.pressed = pressed
 	e.strength = 1.0 if pressed else 0.0
 	Input.parse_input_event(e)
+	# local co-op: the screen's buttons are Player 1's
+	if InputMap.has_action("p1_" + action):
+		var e1 := InputEventAction.new()
+		e1.action = "p1_" + action
+		e1.pressed = pressed
+		e1.strength = e.strength
+		Input.parse_input_event(e1)
 
 
 func _release_all() -> void:

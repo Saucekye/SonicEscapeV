@@ -34,6 +34,11 @@ func _ready():
 	Test.p2_tricks_done = 0
 	Test.p2_mikus_saved = 0
 	Test.died_this_run = false
+	Test.super_start = false   # the code has to be put in again each time
+	Test.boss_rush = false     # START is a normal run; BOSS RUSH turns it on
+	Test.salvage_mode = false
+	Test.custom_run = []       # and not one of your own (those start from the Level Maker)
+	Test.super_kept = {}       # nobody starts Super
 	Test.elapsed_sesion_time = 0.0
 	Test.meter = 100
 	Pause.current_scene = "Character_Select_Screen"
@@ -68,6 +73,30 @@ func _ready():
 		settings_btn.offset_bottom += 210
 		add_child(settings_btn)
 		settings_btn.connect("tutorial", func(): Pause.open_from_menu())
+		# LEVEL MAKER: make your own levels, play them, share them
+		var maker_btn := $Tutorial.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Label
+		maker_btn.name = "LevelMaker"
+		maker_btn.text = "LEVEL MAKER"
+		maker_btn.offset_top += 280
+		maker_btn.offset_bottom += 280
+		add_child(maker_btn)
+		maker_btn.connect("tutorial", _open_maker)
+		# BOSS RUSH: every boss back to back
+		var rush_btn := $Tutorial.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Label
+		rush_btn.name = "BossRush"
+		rush_btn.text = "BOSS RUSH"
+		rush_btn.offset_top += 350
+		rush_btn.offset_bottom += 350
+		add_child(rush_btn)
+		rush_btn.connect("tutorial", _start_rush)
+		# SALVAGE: just Salvage, each escape a harder one
+		var salv_btn := $Tutorial.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Label
+		salv_btn.name = "SalvageMode"
+		salv_btn.text = "SALVAGE"
+		salv_btn.offset_top += 420
+		salv_btn.offset_bottom += 420
+		add_child(salv_btn)
+		salv_btn.connect("tutorial", _start_salvage)
 		var layer := CanvasLayer.new()   # on top of everything, in screen space
 		layer.name = "CustomLayer"
 		layer.layer = 20
@@ -85,6 +114,33 @@ func _ready():
 	add_child(nav)
 	nav.setup(self)
 	
+# SALVAGE MODE: as whoever you've picked (Sonic if nobody)
+func _start_salvage() -> void:
+	if Test.characterone == "":
+		_pick_sonic()
+		if Test.characterone == "":
+			Test.characterone = "Sonic"
+	Test.current_character_index = 0
+	Test.start_salvage_mode()
+	preload("res://Scenes/Salvage/salvage_transition.gd").go(get_tree())
+
+
+# BOSS RUSH: as whoever you've picked (Sonic if nobody)
+func _start_rush() -> void:
+	if Test.characterone == "":
+		_pick_sonic()
+		if Test.characterone == "":
+			Test.characterone = "Sonic"
+	Test.current_character_index = 0
+	Test.start_boss_rush()
+	await fade_and_change_scene("res://Scenes/Level/test3.tscn")
+
+
+# LEVEL MAKER: plays as whoever you've picked (Sonic if nobody)
+func _open_maker() -> void:
+	get_tree().change_scene_to_file(Test.MAKER_SCENE)
+
+
 # CUSTOM: the window with your custom characters
 func _open_custom() -> void:
 	var window := get_node_or_null("CustomLayer/CustomWindow")
@@ -189,3 +245,94 @@ func _end_tutorial() -> void:
 	tutorial_cover.visible = false
 	start.visible = true
 	
+
+
+
+# SECRET: Super Sonic for the whole run.
+# Keyboard / controller: up, up, down, down, left, right, left, right.
+# Touch / mouse: tap Sonic 7 times quickly.
+const SUPER_CODE := ["ui_up", "ui_up", "ui_down", "ui_down", "ui_left", "ui_right", "ui_left", "ui_right"]
+const SUPER_TAPS := 7
+const SUPER_TAP_WINDOW := 3.0   # seconds for the taps
+const SUPER_LABEL_TIME := 1.6   # how long "Super Sonic" shows
+const SUPER_LABEL_SIZE := 28    # its text size
+const SUPER_LABEL_Y := 0.12      # how far down the screen it shows (0 top, 1 bottom)
+var _code_at := 0
+var _taps: Array[float] = []
+var _sonic_hooked := false
+
+func _input(event: InputEvent) -> void:
+	if not _sonic_hooked:
+		_hook_sonic_taps()
+	if Test.super_start or event.is_echo():
+		return
+	for a in ["ui_up", "ui_down", "ui_left", "ui_right"]:
+		if event.is_action_pressed(a):
+			if a == SUPER_CODE[_code_at]:
+				_code_at += 1
+				if _code_at >= SUPER_CODE.size():
+					_code_at = 0
+					_super_unlocked()
+			else:
+				_code_at = 1 if a == SUPER_CODE[0] else 0
+			return
+
+
+func _sonic_slot() -> Node:
+	for n in find_children("Sonic", "", true, false):
+		if n.has_signal("sprite_selected"):
+			return n
+	return null
+
+
+func _hook_sonic_taps() -> void:
+	_sonic_hooked = true
+	var slot := _sonic_slot()
+	if slot == null:
+		return
+	slot.sprite_selected.connect(func(_s): _sonic_tapped())
+	slot.sprite_deselected.connect(func(_s): _sonic_tapped())
+
+
+func _sonic_tapped() -> void:
+	if Test.super_start:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	_taps.append(now)
+	while _taps.size() > 0 and now - _taps[0] > SUPER_TAP_WINDOW:
+		_taps.pop_front()
+	if _taps.size() >= SUPER_TAPS:
+		_taps.clear()
+		_super_unlocked()
+
+
+func _pick_sonic() -> void:
+	var slot := _sonic_slot()
+	if slot:
+		if not slot.is_selected:
+			slot.select_sprite()   # Sonic picked for you
+
+
+func _super_unlocked() -> void:
+	Test.super_start = true
+	_pick_sonic.call_deferred()
+	var sfx := AudioStreamPlayer.new()
+	sfx.stream = load("res://Sounds/SonicSFX/sparklesfx.MP3")
+	sfx.bus = &"SFX"
+	add_child(sfx)
+	sfx.play()
+	sfx.finished.connect(sfx.queue_free)
+	# just the words, small and white
+	var label := Label.new()
+	label.text = "Super Sonic"
+	label.add_theme_font_size_override("font_size", SUPER_LABEL_SIZE)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.position = Vector2(get_viewport_rect().size.x * 0.5 - 300.0, get_viewport_rect().size.y * SUPER_LABEL_Y)
+	label.size = Vector2(600, 40)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+	var tw := label.create_tween()
+	tw.tween_interval(SUPER_LABEL_TIME)
+	tw.tween_property(label, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(label.queue_free)

@@ -324,12 +324,16 @@ func _physics_process(delta):
 	if is_player and not is_player_dead and global_position.y > Test.pit_y:
 		_fell_in_pit()
 		return
-	if is_player and not is_player_dead and global_position.y > Test.pit_y - PIT_CAMERA_STOP:
+	if is_player and not is_player_dead and global_position.y > Test.pit_y - PIT_CAMERA_STOP and not super_flying:
 		_stop_camera()   # falling out of the level: the camera stays, you drop out of sight
+	elif is_player and not is_player_dead and _held_camera and (super_flying or global_position.y <= Test.pit_y - PIT_CAMERA_STOP):
+		_free_camera()   # flying, or back up out of the pit: the camera follows again
 	_ld_carry = maxf(_ld_carry - delta, 0.0)
 	if _light_dash(delta):
 		return
 	_check_super(delta)
+	if _super_fly(delta):
+		return
 
 	# Release boost if the airspin button is let go
 	if inp_just_released("airspin"):
@@ -1640,7 +1644,7 @@ func _on_hitbox_area_entered(area: Area2D) -> void:
 		$Arrow.visible = true
 		
 	if area.is_in_group("enemyattack") and ouch == false:
-		hurt()
+		hurt(area)
 
 func attach_item(item):
 	# Reparent an item directly to the player (alternative to the held_item system)
@@ -1868,7 +1872,13 @@ var insta_used := false           # used the insta shield this jump
 var insta_on := false
 var _insta_count := 0
 
+const SUPER_COUNTER := preload("res://Scripts/Characters/super_counter.gd")
+const SUPER_COUNTERS := ["Sonic"]   # super forms whose insta shield is the counter
+
 func insta_shield() -> void:
+	if is_super and is_player and SUPER_COUNTERS.has(get_meta("character_id", "")) and SUPER_COUNTER.try(self):
+		insta_used = true
+		return
 	insta_used = true
 	insta_on = true
 	_insta_count += 1
@@ -1972,6 +1982,67 @@ const SUPER_JUMP := 1.2          # and how much harder it jumps
 # Characters whose super glow isn't gold
 const SUPER_GLOW := {"Knuckles": Color(1.0, 0.5, 0.82), "Blaze": Color(1.0, 0.36, 0.48)}
 const SUPER_GLOW_SHADER := preload("res://Shaders/super_glow.gdshader")
+# Characters with their own super sprites (same layout as their normal sheet, cells 32 px taller for the quills)
+const SUPER_SHEETS := {"Sonic": preload("res://Sprites/Characters/Sonic/supersonic-sheet.png")}
+var _texture_before: Texture2D
+# SUPER FLIGHT: super, in the air, airspin takes off straight into an air boost; airup takes off with no boost. It moves like swimming in Rayman:
+# floaty, you glide on and drift to a hover; airspin is a stroke, a quick burst the way you push.
+# Flying uses meter; run out and you drop and can't fly again till you have SUPER_FLY_METER again. Jump, or land, to stop
+const SUPER_FLY_FRAMES := {"Sonic": [88, 89]}   # the flying frames in their super sheet
+@export var super_fly_speed := 950.0        ## flying speed
+@export var super_fly_accel := 1700.0       ## how quickly you get up to speed and turn (low: floaty, like swimming)
+@export var super_fly_drag := 1100.0        ## how quickly you drift to a stop / ease off a stroke
+@export var super_fly_turn := 4.0           ## how quickly a stroke bends toward where you push
+@export var super_fly_stroke := 2000.0      ## airspin in flight: boost speed
+@export var super_fly_boost_turn := 5000.0  ## how sharply you steer while boosting
+@export var super_fly_boost_frame_time := 0.06
+const SUPER_FLY_BOOST_FRAMES := {"Sonic": [48, 49, 50]}   # the top speed frames, while boosting in flight
+const SUPER_FLY_RUN_FRAMES := {"Sonic": [21, 22, 23, 24, 25, 26, 27, 28]}   # his run, while flying at full speed (not boosting)
+const SUPER_GRIND_ANIM := {"Sonic": "Dash"}   # super forms that grind in their run instead of the skid
+func grind_anim() -> String:
+	if is_super:
+		return SUPER_GRIND_ANIM.get(get_meta("character_id", ""), "skid")
+	return "skid"
+const SUPER_FLY_RUN_AT := 0.9   # how close to full flying speed before he swaps to the run
+const SUPER_FLY_BOOST_DRAIN := 20.0   # extra meter a second while boosting in flight
+var _fly_boosting := false
+var _fly_no_boost := false   # took off with airup: no boost until airspin is let go and pressed again
+const SUPER_FLY_STROKE_METER := 6.0   # meter to start a boost in flight
+@export var super_fly_frame_time := 0.25    ## the flying frames swap this fast
+const SUPER_FLY_METER := 25.0     # meter you need to take off
+const SUPER_FLY_DRAIN := 12.0     # meter a second while flying
+var _fly_started := 0.0
+# Super effects are gold, not blue
+const SUPER_TRAIL := Color(1.0, 0.82, 0.2, 0.47)
+const SUPER_GHOST := Color(1.0, 0.85, 0.3, 0.55)
+const SUPER_RECOLOR := preload("res://Shaders/super_recolor.gdshader")
+# SUPER SONIC 2: Sonic with Sage in the party. Blue eyes, a red outline, a red aura, and stronger
+const SUPER2_SHEETS := {"Sonic": preload("res://Sprites/Characters/Sonic/supersonic2-sheet.png")}
+const SUPER2_WITH := "Sage"               # who has to be in the party
+const SUPER2_SPEED := 1.5                 # Super is 1.35
+const SUPER2_JUMP := 1.3                  # Super is 1.2
+const SUPER2_TRAIL := Color(1.0, 0.18, 0.12, 0.5)
+const SUPER2_OUTLINE := Color(0.9, 0.05, 0.05)
+const SUPER2_HUE := 0.0                   # red, for the boost and the rest
+const OUTLINE_SHADER := preload("res://Shaders/outline.gdshader")
+var is_super2 := false
+# HYPER SONIC: his super sprites gone white, flashing through colours like Sonic 3 & Knuckles
+const HYPER_SHEETS := {"Sonic": preload("res://Sprites/Characters/Sonic/hypersonic-sheet.png")}
+const HYPER_FLASH_SPEED := 2.2     # colour cycles a second, for the afterimages
+const RAINBOW_SHADER := preload("res://Shaders/rainbow.gdshader")
+
+func _super2_ok(id: String) -> bool:
+	if not SUPER2_SHEETS.has(id) or not is_player:
+		return false
+	return SUPER2_WITH in [Test.characterone, Test.charactertwo, Test.characterthree, Test.characterfour]
+var _fx_before := {}
+const SUPER_FX := preload("res://Scripts/Characters/super_fx.gd")
+const SUPER_SPEED_GHOST := 1100.0    # faster than this, gold afterimages trail him
+const SUPER_FLY_TILT := 0.22         # how far he leans into flying
+var _super_fx_node: Node2D
+var _speed_ghost_t := 0.0
+var super_flying := false
+var _fly_t := 0.0
 var _material_before: Material
 var is_super := false            # glowing gold
 # HYPER: with all 7 Super Emeralds too, going super makes you hyper
@@ -2092,7 +2163,7 @@ func _light_dash(delta: float) -> bool:
 	_ld_ghost -= delta
 	if _ld_ghost <= 0.0:
 		_ld_ghost = 0.03
-		_afterimage(Color(0.55, 0.8, 1.0, 0.55))
+		_afterimage(SUPER_GHOST if is_super else Color(0.55, 0.8, 1.0, 0.55))
 	return true
 
 
@@ -2117,9 +2188,32 @@ func _end_light_dash() -> void:
 	can_stomp = true
 var _super_drain := 0.0
 
+var _playtest_formed := false
+var _kept_checked := false
 func _check_super(delta: float) -> void:
+	# Super on the last floor: Super again on this one (no show), if there are still rings for it
+	if not _kept_checked and is_player and not is_player_dead:
+		_kept_checked = true
+		if Test.super_kept.get(input_prefix, false) and not is_super and not is_in_group("super_form"):
+			if my_rings > 0:
+				_carry_super = true
+				_go_super()
+				return
+			Test.super_kept.erase(input_prefix)
+	# Playtesting a form from the Sonic Escape panel: every floor starts in it
+	if Test.playtest_form != "" and is_player and not _playtest_formed and not is_player_dead:
+		_playtest_formed = true
+		if not is_super and not is_in_group("super_form"):
+			Test.chaos_emeralds = Test.SUPER_EMERALDS
+			Test.super_emeralds = Test.SUPER_EMERALDS if Test.playtest_form == "Hyper" else 0
+			my_rings = maxi(my_rings, Test.SUPER_RINGS)
+			_go_super()
+			return
+	# The secret code: Sonic can go Super without the Chaos Emeralds (still needs the rings, and drains them)
+	var code: bool = Test.super_start and get_meta("character_id", "") == "Sonic" and is_player
 	if is_super or is_in_group("super_form"):
-		_super_drain += delta
+		if not Test.playtest_endless:
+			_super_drain += delta
 		if _super_drain >= 1.0:
 			_super_drain -= 1.0
 			my_rings = maxi(my_rings - 1, 0)
@@ -2136,24 +2230,243 @@ func _check_super(delta: float) -> void:
 					m.set_shader_parameter("glow", SUPER_GLOW[get_meta("character_id", "")])
 					spr.material = m
 				spr.material.set_shader_parameter("pulse", gold)
+			elif _texture_before:
+				spr.modulate = Color.WHITE.lerp(Color(1.35, 1.3, 1.1), gold)   # already gold: just a shimmer
+				_speed_ghost_t -= delta
+				if motion.length() > SUPER_SPEED_GHOST and _speed_ghost_t <= 0.0:
+					_speed_ghost_t = 0.12 if SUPER_FX.lite() else 0.06   # fewer on low graphics
+					_afterimage(Color(1.0, 0.85, 0.3, 0.45))
 			else:
 				spr.modulate = Color(1.0, 0.9, 0.35).lerp(Color(1.6, 1.4, 0.7), gold)
 		if my_rings <= 0:
 			_end_super()
+			return
+		# up + trick in the air again: back to normal
+		if is_player and not is_on_floor() and inp_pressed("ui_up") and inp_just_pressed("trick") \
+				and _super_frame != Engine.get_physics_frames():
+			_super_frame = Engine.get_physics_frames()   # the trick doesn't go off too
+			_end_super()
+			_detransform_fx()
 		return
-	if not is_player or is_on_floor() or Test.chaos_emeralds < Test.SUPER_EMERALDS or my_rings < Test.SUPER_RINGS:
+	if not is_player or is_on_floor() or (Test.chaos_emeralds < Test.SUPER_EMERALDS and not code) or my_rings < Test.SUPER_RINGS:
 		return
 	if inp_pressed("ui_up") and inp_just_pressed("trick"):
 		_super_frame = Engine.get_physics_frames()
 		_go_super()
 
 
+func _super_fly(delta: float) -> bool:
+	var id: String = get_meta("character_id", "")
+	if not super_flying:
+		if not is_super or not SUPER_FLY_FRAMES.has(id) or not is_player or is_player_dead or is_on_floor() or grinding or hang:
+			return false
+		# airspin in the air takes off straight into an air boost (hold it to keep boosting),
+		# airup (up + airspin) just takes off into flight
+		var up_go := inp_just_pressed("airup") or (inp_just_pressed("airspin") and inp_pressed("ui_up"))
+		if inp_pressed("ui_down") and not up_go:
+			return false   # down + airspin is the stomp
+		if not (inp_just_pressed("airspin") or up_go) or my_meter < Test.meter_cost(SUPER_FLY_METER, self):
+			return false
+		super_flying = true
+		_fly_t = 0.0
+		_fly_started = Time.get_ticks_msec() / 1000.0
+		ball = false
+		crouch = false
+		flying = false
+		is_boosting = false
+		finish_spinning = false
+		ap.stop()
+		$Sprite2D.rotation = 0.0
+		_afterimage(Color(1.0, 0.9, 0.4, 0.6))
+		if is_instance_valid(_super_fx_node):
+			_super_fx_node.burst()
+		_fly_boosting = false   # so the boost below starts with its burst
+		_fly_no_boost = up_go
+	# Jump to drop out, or out of meter, or land
+	if not is_super or is_player_dead or grinding or hang or inp_just_pressed("ui_accept") or my_meter <= 0.0:
+		_stop_super_fly()
+		return false
+	my_meter = maxf(my_meter - Test.meter_cost(SUPER_FLY_DRAIN * delta, self), 0.0)
+	var dir := Vector2(
+		float(inp_pressed("ui_right")) - float(inp_pressed("ui_left")),
+		float(inp_pressed("ui_down")) - float(inp_pressed("ui_up"))).normalized()
+	# Like swimming in Rayman: you glide on, ease into turns, and drift to a hover when you let go
+	var cruise := super_fly_speed
+	if dir != Vector2.ZERO:
+		var target := dir * cruise
+		if motion.length() > cruise and motion.dot(dir) > 0.0:
+			# still carrying a stroke: steer it, let it ease off
+			motion = motion.lerp(dir * motion.length(), clampf(super_fly_turn * delta, 0.0, 1.0))
+			motion = motion.move_toward(motion.limit_length(cruise), super_fly_drag * delta)
+		else:
+			motion = motion.move_toward(target, super_fly_accel * delta)
+	else:
+		motion = motion.move_toward(Vector2.ZERO, super_fly_drag * delta)
+		# a gentle bob while hovering
+		motion.y += sin(_fly_t * 3.0) * 90.0 * delta
+	# Airspin: boost, like on the ground. A burst as you press it, top speed while you hold it,
+	# the way you push (or the way you're going); let go and you ease back down
+	var was_boosting := _fly_boosting
+	if _fly_no_boost and not inp_pressed("airspin"):
+		_fly_no_boost = false
+	_fly_boosting = inp_pressed("airspin") and not _fly_no_boost and my_meter > 0.0
+	if _fly_boosting:
+		var d := dir
+		if d == Vector2.ZERO:
+			d = motion.normalized() if motion.length() > 50.0 else Vector2(-1.0 if $Sprite2D.flip_h else 1.0, 0.0)
+		if not was_boosting:
+			if my_meter < Test.meter_cost(SUPER_FLY_STROKE_METER, self):
+				_fly_boosting = false
+			else:
+				my_meter -= Test.meter_cost(SUPER_FLY_STROKE_METER, self)
+				motion = d * super_fly_stroke
+				_fly_stroke_fx(d)
+				boost_sprite.play("shockwave")
+				GlobalSignals.emit_signal("camerashake")
+		if _fly_boosting:
+			motion = motion.move_toward(d * super_fly_stroke, super_fly_boost_turn * delta)
+			my_meter = maxf(my_meter - Test.meter_cost(SUPER_FLY_BOOST_DRAIN * delta, self), 0.0)
+	if is_player:
+		boost_sprite.visible = _fly_boosting
+		GlobalCanvasLayer.boost = _fly_boosting
+	velocity = motion
+	move_and_slide()
+	motion = velocity
+	# carrying Miku (or a partner hanging on) comes along
+	update_attachment_position()
+	update_held_item_position()
+	handle_item(delta)
+	if is_on_floor() and dir.y >= 0.0 and motion.y >= 0.0:
+		_stop_super_fly()
+		return true
+	# Looks
+	_fly_t += delta
+	var full := dir != Vector2.ZERO and motion.length() >= super_fly_speed * SUPER_FLY_RUN_AT and SUPER_FLY_RUN_FRAMES.has(id)
+	if (_fly_boosting and SUPER_FLY_BOOST_FRAMES.has(id)) or full:
+		# boosting: his top speed run; full speed: his run. Pointed the way he's going
+		var bf: Array = SUPER_FLY_BOOST_FRAMES[id] if _fly_boosting and SUPER_FLY_BOOST_FRAMES.has(id) else SUPER_FLY_RUN_FRAMES[id]
+		$Sprite2D.frame = bf[int(_fly_t / super_fly_boost_frame_time) % bf.size()]
+		if absf(motion.x) > 1.0:
+			$Sprite2D.flip_h = motion.x < 0.0
+		var ang := motion.angle() if not $Sprite2D.flip_h else motion.angle() - PI
+		$Sprite2D.rotation = lerp_angle($Sprite2D.rotation, ang, 0.3)
+		boost_sprite.rotation = $Sprite2D.rotation
+		boost_sprite.position = Vector2(0.16 if $Sprite2D.flip_h else -0.16, 0.04).rotated($Sprite2D.rotation)
+		return true
+	var frames: Array = SUPER_FLY_FRAMES[id]
+	$Sprite2D.frame = frames[int(_fly_t / super_fly_frame_time) % frames.size()]
+	if dir.x != 0.0:
+		$Sprite2D.flip_h = dir.x < 0.0
+	# lean into it
+	var lean := clampf(motion.x / super_fly_speed, -1.0, 1.0) * SUPER_FLY_TILT
+	$Sprite2D.rotation = lerp_angle($Sprite2D.rotation, lean, 0.15)
+	return true
+
+
+# The transform: a flash, a beat of stillness, a burst of gold, and the glow from then on
+func _super_entrance(big: bool) -> void:
+	if is_instance_valid(_super_fx_node):
+		_super_fx_node.queue_free()
+	_super_fx_node = SUPER_FX.new()
+	_super_fx_node.player = self
+	get_parent().add_child(_super_fx_node)
+	if not big:
+		return   # the secret code: every floor starts super, no show each time
+	if is_player:
+		await _super_fx_node.transform_show()
+		if not is_inside_tree():
+			return
+		var layer := CanvasLayer.new()
+		layer.layer = 90
+		var flash := ColorRect.new()
+		flash.color = Color(1.0, 0.95, 0.7, 0.8)
+		flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(flash)
+		get_tree().current_scene.add_child(layer)
+		var tw := flash.create_tween()
+		tw.tween_property(flash, "color:a", 0.0, 0.5)
+		tw.tween_callback(layer.queue_free)
+	else:
+		_super_fx_node.burst()
+
+
+# Trail, boost and the rest go gold while super, and back after
+func _super_fx(on: bool) -> void:
+	if on:
+		SUPER_FX.red = is_super2
+		SUPER_FX.white = is_hyper
+		if trail is Line2D:
+			_fx_before["trail"] = trail.default_color
+			_fx_before["trail_grad"] = trail.gradient
+			trail.default_color = SUPER2_TRAIL if is_super2 else SUPER_TRAIL
+			if is_hyper:
+				trail.gradient = SUPER_FX.rainbow(0.6)   # Hyper: a rainbow trail
+		for n in ["Boost", "Parry", "Arrow"]:
+			var fx := get_node_or_null(n) as CanvasItem
+			if fx:
+				_fx_before[n] = fx.material
+				var m := ShaderMaterial.new()
+				m.shader = RAINBOW_SHADER if is_hyper else SUPER_RECOLOR
+				if is_super2 and not is_hyper:
+					m.set_shader_parameter("hue", SUPER2_HUE)
+				fx.material = m
+		if is_super2:
+			_fx_before["sprite"] = $Sprite2D.material
+			var o := ShaderMaterial.new()
+			o.shader = OUTLINE_SHADER
+			o.set_shader_parameter("outline_color", SUPER2_OUTLINE)
+			$Sprite2D.material = o
+	else:
+		SUPER_FX.red = false
+		SUPER_FX.white = false
+		if _fx_before.has("sprite"):
+			$Sprite2D.material = _fx_before["sprite"]
+		if _fx_before.has("trail") and trail is Line2D:
+			trail.default_color = _fx_before["trail"]
+			trail.gradient = _fx_before.get("trail_grad")
+		for n in ["Boost", "Parry", "Arrow"]:
+			var fx := get_node_or_null(n) as CanvasItem
+			if fx and _fx_before.has(n):
+				fx.material = _fx_before[n]
+		_fx_before.clear()
+
+
+func _fly_stroke_fx(d: Vector2) -> void:
+	SUPER_FX.vfx("spark", $Sprite2D.global_position - d * 40.0, get_parent(), SUPER_FX.VFX_STROKE_SIZE)
+	for i in 3:
+		_afterimage(Color(1.0, 0.88, 0.35, 0.55 - i * 0.12))
+	if is_instance_valid(_super_fx_node):
+		_super_fx_node.burst()
+	sfx.pitch_scale = randf_range(1.35, 1.55)
+	sfx.stream = load("res://Sounds/SonicSFX/SA_113.wav")
+	sfx.play()
+	# a stretch along the stroke
+	var spr: Sprite2D = $Sprite2D
+	var base := spr.scale
+	if not has_meta("fly_base_scale"):
+		set_meta("fly_base_scale", base)
+	base = get_meta("fly_base_scale")
+	spr.scale = base * Vector2(1.18, 0.86)
+	create_tween().tween_property(spr, "scale", base, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _stop_super_fly() -> void:
+	super_flying = false
+	_fly_boosting = false
+	if is_player:
+		boost_sprite.visible = false
+		GlobalCanvasLayer.boost = false
+	$Sprite2D.rotation = rot
+	ap.play("falling" if not is_on_floor() else "stance")
+
+
 func _super_speed() -> float:
-	return HYPER_SPEED if is_hyper else SUPER_SPEED if is_super else 1.0
+	return HYPER_SPEED if is_hyper else (SUPER2_SPEED if is_super2 else SUPER_SPEED) if is_super else 1.0
 
 
 func _super_jump() -> float:
-	return HYPER_JUMP if is_hyper else SUPER_JUMP if is_super else 1.0
+	return HYPER_JUMP if is_hyper else (SUPER2_JUMP if is_super2 else SUPER_JUMP) if is_super else 1.0
 
 
 # Hyper: through every colour, quickly, with white flashes, and afterimages behind
@@ -2162,16 +2475,21 @@ func _hyper_look(delta: float) -> void:
 	if spr.material is ShaderMaterial and spr.material.shader == SUPER_GLOW_SHADER:
 		spr.material = _material_before
 	var t := Time.get_ticks_msec() / 1000.0
-	var hue := fmod(t * 2.2, 1.0)
+	var hue := fmod(t * HYPER_FLASH_SPEED, 1.0)
 	var flash := fmod(t * 8.0, 1.0) < 0.18
-	spr.modulate = Color(1.9, 1.9, 1.9) if flash else Color.from_hsv(hue, 0.5, 1.0) * 1.35
+	if HYPER_SHEETS.has(get_meta("character_id", "")):
+		# white with a quick white flash now and then; the colour is in his aura, trail and boost
+		spr.modulate = Color(1.45, 1.45, 1.45) if flash else Color.WHITE
+	else:
+		spr.modulate = Color(1.9, 1.9, 1.9) if flash else Color.from_hsv(hue, 0.5, 1.0) * 1.35
 	_after_t -= delta
 	if _after_t <= 0.0 and absf(motion.x) + absf(motion.y) > 150.0:
-		_after_t = HYPER_AFTERIMAGE_EVERY
+		_after_t = HYPER_AFTERIMAGE_EVERY * (2.0 if SUPER_FX.lite() else 1.0)
 		_afterimage(Color.from_hsv(fmod(hue + 0.5, 1.0), 0.7, 1.0, 0.6))
 
 
 func _afterimage(colour: Color) -> void:
+	colour = SUPER_FX.tint(colour)   # red for Super Sonic 2
 	var spr: Sprite2D = $Sprite2D
 	var parent := get_parent()
 	if parent == null or spr.texture == null:
@@ -2214,7 +2532,11 @@ func _hyper_flash() -> void:
 	tw.tween_callback(layer.queue_free)
 
 
+var _carry_super := false   # turning back Super at the start of a floor: no big show
+
 func _go_super() -> void:
+	if is_player:
+		Test.super_kept[input_prefix] = true   # stays Super on the next floors till turned off or out of rings
 	sfx.pitch_scale = 1
 	sfx.stream = load("res://Sounds/SonicSFX/sparklesfx.MP3")
 	sfx.play()
@@ -2226,12 +2548,38 @@ func _go_super() -> void:
 		return
 	is_super = true
 	is_hyper = Test.super_emeralds >= Test.SUPER_EMERALDS
+	is_super2 = not is_hyper and _super2_ok(id)
+	if SUPER_SHEETS.has(id) and _texture_before == null:
+		_texture_before = $Sprite2D.texture
+		if is_hyper and HYPER_SHEETS.has(id):
+			$Sprite2D.texture = HYPER_SHEETS[id]
+		else:
+			$Sprite2D.texture = SUPER2_SHEETS[id] if is_super2 else SUPER_SHEETS[id]
+		_super_fx(true)
+		_super_entrance(not _carry_super)
+	_carry_super = false
 	_super_drain = 0.0
 	if is_hyper:
 		_hyper_flash()
 
 
+
+# Turning back: a white flash and a puff of sparkles
+func _detransform_fx() -> void:
+	if is_instance_valid(_super_fx_node):
+		_super_fx_node.burst()
+	_afterimage(Color(1.0, 0.95, 0.7, 0.7))
+	var spr: Sprite2D = $Sprite2D
+	spr.modulate = Color(2.0, 2.0, 2.0)
+	create_tween().tween_property(spr, "modulate", Color.WHITE, 0.25)
+	sfx.pitch_scale = 0.8
+	sfx.stream = load("res://Sounds/SonicSFX/sparklesfx.MP3")
+	sfx.play()
+
+
 func _end_super() -> void:
+	if is_player:
+		Test.super_kept.erase(input_prefix)   # turned off, or out of rings: normal on the next floors too
 	var pc := get_parent()
 	if is_in_group("super_form") and pc and pc.has_method("swap_to_scene"):
 		var id: String = get_meta("character_id", "")
@@ -2239,7 +2587,16 @@ func _end_super() -> void:
 		return
 	is_super = false
 	is_hyper = false
+	is_super2 = false
+	if super_flying:
+		_stop_super_fly()
 	$Sprite2D.modulate = Color.WHITE
+	if _texture_before:
+		$Sprite2D.texture = _texture_before
+		_texture_before = null
+		_super_fx(false)
+		if is_instance_valid(_super_fx_node):
+			_super_fx_node.queue_free()
 	if $Sprite2D.material is ShaderMaterial and $Sprite2D.material.shader == SUPER_GLOW_SHADER:
 		$Sprite2D.material = _material_before
 
@@ -2471,9 +2828,17 @@ func emit_rings():
 		ring.loss = true  # Marks the ring as a "lost" ring (typically has a pickup timer)
 		get_parent().call_deferred("add_child", ring)
 		
-func hurt():
+const SUPER_PUSH := Vector2(750, -450)   # how hard other bosses' hits push a Super form away
+const SUPER_PUSH_WAIT := 0.4             # seconds before the next push
+var _super_push_t := 0
+
+func hurt(from: Node2D = null):
 	# Trigger damage response
-	if is_super or insta_on:
+	if insta_on or is_hyper:
+		return   # Hyper: nothing at all
+	# Super forms only get hurt by Super Silver; anything else just pushes them away
+	if (is_super or is_in_group("super_form")) and get_tree().get_first_node_in_group("super_silver") == null:
+		_super_push(from)
 		return
 	if is_player and int(Test.upv(self, "shields_left")) > 0 and not invincible:
 		_pop_shield()
@@ -2504,6 +2869,26 @@ func hurt():
 	$invincibity.start()
 	invincible = true
 	
+func _super_push(from: Node2D) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _super_push_t < SUPER_PUSH_WAIT * 1000.0:
+		return
+	_super_push_t = now
+	var side := 0.0
+	if from and is_instance_valid(from):
+		side = signf(global_position.x - from.global_position.x)
+	if side == 0.0:
+		side = 1.0 if $Sprite2D.flip_h else -1.0   # back the way he's facing
+	if super_flying:
+		motion = Vector2(side * SUPER_PUSH.x, SUPER_PUSH.y * 0.5)
+	else:
+		motion = Vector2(side * SUPER_PUSH.x, SUPER_PUSH.y)
+	velocity = motion
+	_afterimage(Color(1.0, 0.9, 0.4, 0.6))
+	GlobalSignals.emit_signal("camerashake")
+	SUPER_FX.vfx("spark", $Sprite2D.global_position - Vector2(side * 30.0, 0), get_parent(), 1.3)
+
+
 func handle_hitbox():
 	# Flicker the sprite while invincible to signal the player is temporarily immune
 	if invincible == true:

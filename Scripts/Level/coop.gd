@@ -26,8 +26,8 @@ var _far_time := 0.0
 func setup(player_controller: Node) -> bool:
 	controller = player_controller
 	var chars: Array = controller.characters
-	if chars.size() < 2 or Test.mobile:
-		return false
+	if chars.size() < 2:
+		return false   # (on phones Player 1 plays on the screen, Player 2 on a controller)
 	var pads: Array = Test.setup_coop_actions()
 	if pads[1] < 0:
 		return false   # no controller for Player 2
@@ -46,7 +46,7 @@ func setup(player_controller: Node) -> bool:
 	p2.add_to_group("coop_players")
 	p2.z_index = 10
 	p2.global_position = p1.global_position + Vector2(-60, 0)
-	split = Test.level % 4 != 0
+	split = Test.level % 4 != 0 and not Test.mobile   # phones: one shared screen (the touch buttons would cover Player 2's half)
 	assign_followers(true)
 	return true
 

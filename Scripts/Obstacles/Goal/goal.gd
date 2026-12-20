@@ -28,6 +28,9 @@ func _on_sprite_2d_animation_finished() -> void:
 
 # End the floor
 func finish_level() -> void:
+			if Test.maker_playing:
+				Test.fade_and_change_scene()   # finished a level from the level maker: back to it
+				return
 			GlobalCanvasLayer.tricks += 1
 			Test.end = true
 			if levelover == false:

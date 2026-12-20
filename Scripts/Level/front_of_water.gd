@@ -6,6 +6,8 @@ var _who := []
 var _scan := 0.0
 const FRONT_Z := 95   # the water's drawn at 90
 const RESCAN := 0.5   # seconds between looking for bosses (later phases spawn new ones)
+const CHECK_EVERY := 0.1   # seconds between checking who's dropped in (it looks through every picture of them)
+var _check := 0.0
 
 
 func _find() -> void:
@@ -25,6 +27,10 @@ func _process(delta: float) -> void:
 	if _scan <= 0.0:
 		_scan = RESCAN
 		_find()
+	_check -= delta
+	if _check > 0.0:
+		return
+	_check = CHECK_EVERY
 	var top := water.global_position.y - 60.0
 	for n in _who + get_tree().get_nodes_in_group("Enemy"):
 		if not is_instance_valid(n) or not (n is CanvasItem):

@@ -27,6 +27,12 @@ func setup(select_screen: Control) -> void:
 		items.append(screen.get_node("Custom"))
 	if screen.has_node("Settings"):
 		items.append(screen.get_node("Settings"))
+	if screen.has_node("LevelMaker"):
+		items.append(screen.get_node("LevelMaker"))
+	if screen.has_node("BossRush"):
+		items.append(screen.get_node("BossRush"))
+	if screen.has_node("SalvageMode"):
+		items.append(screen.get_node("SalvageMode"))
 	if screen.has_node("Start"):
 		items.append(screen.get_node("Start"))
 	z_index = 200

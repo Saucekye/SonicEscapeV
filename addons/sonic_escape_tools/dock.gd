@@ -14,6 +14,10 @@ const PLACEABLE := {
 
 var _status: Label
 var _play_as: OptionButton
+var _form: OptionButton
+var _partner: OptionButton
+var _endless: CheckBox
+const FORMS := ["Normal", "Super", "Super Sonic 2", "Hyper"]
 var _lists := {}       # "characters" / "bosses" / "levels" / "enemies" / "rescues" -> OptionButton
 var _names := {}       # same keys -> LineEdit for the new one's name
 var _copy_from := {}   # "characters" / "levels" / "enemies" / "rescues" -> OptionButton
@@ -62,6 +66,33 @@ func _ready() -> void:
 	_play_as = OptionButton.new()
 	_play_as.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_play_as)
+	# Playtest any form: Super, Super Sonic 2 (Sonic with Sage), Hyper
+	var form_row := HBoxContainer.new()
+	box.add_child(form_row)
+	var fl := Label.new()
+	fl.text = "Form"
+	form_row.add_child(fl)
+	_form = OptionButton.new()
+	_form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for f in FORMS:
+		_form.add_item(f)
+	_form.tooltip_text = "Starts every floor in this form. Super Sonic 2 is Sonic only (Sage joins you)."
+	form_row.add_child(_form)
+	var partner_row := HBoxContainer.new()
+	box.add_child(partner_row)
+	var pl := Label.new()
+	pl.text = "Partner"
+	partner_row.add_child(pl)
+	_partner = OptionButton.new()
+	_partner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	partner_row.add_child(_partner)
+	_endless = CheckBox.new()
+	_endless.text = "Form never runs out (no ring drain)"
+	_endless.button_pressed = true
+	box.add_child(_endless)
+	var go_row := HBoxContainer.new()
+	box.add_child(go_row)
+	_button(go_row, "Play a floor", _play_floor)
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -120,10 +151,13 @@ func refresh() -> void:
 	var chars: OptionButton = _lists.characters
 	chars.clear()
 	_play_as.clear()
+	_partner.clear()
+	_partner.add_item("None")
 	_copy_from.characters.clear()
 	for entry in Content.characters():
 		chars.add_item(entry.id)
 		_play_as.add_item(entry.id)
+		_partner.add_item(entry.id)
 		_copy_from.characters.add_item(entry.id)
 	var bosses: OptionButton = _lists.bosses
 	bosses.clear()
@@ -201,6 +235,24 @@ func _open(key: String) -> void:
 	_say("Opened %s" % path)
 
 
+# Play a normal floor as the Play as pick, in the Form
+func _play_floor() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("play", "mode", "floor")
+	cfg.set_value("play", "character", _play_as.get_item_text(_play_as.selected) if _play_as.selected >= 0 else "Sonic")
+	_save_play(cfg)
+
+
+# The form, partner and ring drain go with every Play
+func _save_play(cfg: ConfigFile) -> void:
+	cfg.set_value("play", "form", FORMS[_form.selected] if _form and _form.selected > 0 else "")
+	cfg.set_value("play", "partner", _partner.get_item_text(_partner.selected) if _partner and _partner.selected > 0 else "")
+	cfg.set_value("play", "endless", _endless.button_pressed if _endless else false)
+	cfg.save("user://playtest.cfg")
+	EditorInterface.save_all_scenes()
+	EditorInterface.play_custom_scene(GAME_SCENE)
+
+
 func _play(key: String) -> void:
 	var pick: OptionButton = _lists[key]
 	if pick.selected < 0:
@@ -222,9 +274,7 @@ func _play(key: String) -> void:
 			cfg.set_value("play", "look", _selected_path(key))
 			cfg.set_value("play", "is_oc", bool(pick.get_item_metadata(pick.selected)[1]))
 	cfg.set_value("play", "character", as_char)
-	cfg.save("user://playtest.cfg")
-	EditorInterface.save_all_scenes()
-	EditorInterface.play_custom_scene(GAME_SCENE)
+	_save_play(cfg)
 
 
 func _create(key: String) -> void:

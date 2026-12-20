@@ -48,7 +48,7 @@ func _ready() -> void:
 	
 	# Set initial character index and reference
 	self.current_character_index = clampi(Test.current_character_index, 0, characters.size() - 1)
-	if Test.coop_enabled and not Net.online and characters.size() >= 2 and not Test.mobile and Test.setup_coop_actions()[1] >= 0:
+	if Test.coop_enabled and not Net.online and characters.size() >= 2 and Test.setup_coop_actions()[1] >= 0:
 		# Co-op (with a 2nd controller there): Player 1 is always the first character picked
 		self.current_character_index = 0
 		Test.current_character_index = 0

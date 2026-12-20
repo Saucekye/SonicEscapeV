@@ -647,6 +647,8 @@ func _ready() -> void:
 	else:
 		rng.randomize()
 	Pause.current_scene = "Salvage"
+	if Test.salvage_mode:
+		_salvage_mode_banner.call_deferred()
 	_size_for_floor()
 	if Test.salvage_danger:
 		_make_dangerous()
@@ -775,7 +777,7 @@ func reset_keys() -> void:
 
 # 1P: keyboard + mouse
 func _setup_input() -> Array:
-	var coop := Test.coop_enabled and not Net.online and Test.charactertwo != "" and not Test.mobile
+	var coop := Test.coop_enabled and not Net.online and Test.charactertwo != ""   # phones too: 1P on the screen, 2P on a controller
 	var pads: Array = Input.get_connected_joypads()
 	if not Test.coop_test_pads.is_empty():
 		pads = Test.coop_test_pads
@@ -5098,6 +5100,9 @@ func _leave() -> void:
 func _return_to_rest() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Test.salvage_danger = false
+	if Test.salvage_mode:
+		_salvage_mode_next()
+		return
 	# Rebuild the rest area when the level reloads
 	var lg = load("res://Scripts/Level/level_generator.gd")
 	lg.rest_done_level = -1
@@ -5107,6 +5112,61 @@ func _return_to_rest() -> void:
 	Test.salvage_done_level = -1 if _all_out else Test.level
 	Test.back_from_salvage = true
 	get_tree().change_scene_to_file(RETURN_SCENE)
+
+
+# SALVAGE MODE: got out, a harder one; caught, it's over
+func _salvage_mode_next() -> void:
+	if _all_out:
+		Test.note_salvage_escapes(Test.salvage_round - 1)
+		Test.salvage_mode = false
+		if Net.online:
+			Net.back_to_lobby()   # online: back to the room together
+			return
+		get_tree().change_scene_to_file("res://Scenes/Menu/character_select_screen.tscn")
+		return
+	Test.note_salvage_escapes(Test.salvage_round)
+	if Net.online:
+		# the host takes everyone into the next one (same facility for all); the others wait for it here
+		if Net.is_host:
+			Test.salvage_round += 1
+			Test.level = Test.salvage_floor(Test.salvage_round)
+			Net.start_salvage()
+		return
+	Test.salvage_round += 1
+	Test.level = Test.salvage_floor(Test.salvage_round)
+	get_tree().change_scene_to_packed(preload("res://Scenes/Salvage/salvage_transition.gd").scene())
+
+
+# Which one this is, at the start
+func _salvage_mode_banner() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	var l := Label.new()
+	l.text = "ESCAPE %d" % Test.salvage_round
+	l.add_theme_font_override("font", preload("res://Scenes/Salvage/salvage_player.gd").GAME_OVER_FONT)
+	l.add_theme_font_size_override("font_size", 72)
+	l.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	l.offset_top = 60
+	l.offset_bottom = 160
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(l)
+	var sub := Label.new()
+	sub.text = "Best: %d" % Test.salvage_best()
+	sub.add_theme_font_size_override("font_size", 28)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	sub.offset_top = 165
+	sub.offset_bottom = 210
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(sub)
+	var tw := layer.create_tween()
+	tw.tween_interval(3.0)
+	tw.tween_property(l, "modulate:a", 0.0, 1.0)
+	tw.parallel().tween_property(sub, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(layer.queue_free)
 
 
 # Online
@@ -6352,5 +6412,10 @@ func _wipe_out() -> void:
 		Test.rings = 0
 		Test.p2_rings = 0
 	if wipe_out_loses_items:
+		# you keep your Chaos / Super Emeralds
+		var chaos := Test.chaos_emeralds
+		var supers := Test.super_emeralds
 		Test.clear_upgrades()
+		Test.chaos_emeralds = chaos
+		Test.super_emeralds = supers
 	get_tree().create_timer(wipe_out_delay).timeout.connect(_leave)

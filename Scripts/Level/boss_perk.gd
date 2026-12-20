@@ -25,12 +25,26 @@ static func give(tree: SceneTree) -> void:
 
 
 static func _pool() -> Array:
-	var state := preload("res://Scenes/Salvage/salvage_transition.gd").scene().get_state()
-	for i in state.get_node_property_count(0):
-		if state.get_node_property_name(0, i) == "item_kinds":
-			return (state.get_node_property_value(0, i) as Array).filter(
-				func(k): return k is SalvageItem and not LEFT_OUT.has(k.effect))
-	return []
+	return salvage_items().filter(func(k): return not LEFT_OUT.has(k.effect))
+
+
+# The items Salvage can have. Only their own small files are loaded (from the list of what
+# Salvage's scene uses), not the whole Salvage scene, so beating a boss doesn't freeze the game
+static var _items: Array = []
+static func salvage_items() -> Array:
+	if not _items.is_empty():
+		return _items
+	const SALVAGE := "res://Scenes/Salvage/salvage.tscn"
+	for dep in ResourceLoader.get_dependencies(SALVAGE):
+		var path: String = dep.get_slice("::", dep.get_slice_count("::") - 1)   # "uid::type::path" or just the path
+		if path.begins_with("uid://"):
+			path = ResourceUID.get_id_path(ResourceUID.text_to_id(path))
+		if not path.contains("/Salvage/Items/"):
+			continue
+		var k = load(path)
+		if k is SalvageItem:
+			_items.append(k)
+	return _items
 
 
 # Just a small "Bonus added" near the top that fades

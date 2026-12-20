@@ -423,7 +423,7 @@ func _process(delta: float) -> void:
 				print("[Net] connected to %s%s" % [server_url(), " (without the certificate check)" if _tls_relaxed else ""])
 				if _rejoin_until >= 0.0:
 					_ws.send_text(JSON.stringify({"t": "rejoin", "code": room_code, "id": my_id}))
-					_pending = _pending.filter(func(m): return str(m.get("t", "")) in ["pick", "start", "lobby", "chat", "goal", "back_to_lobby"])
+					_pending = _pending.filter(func(m): return str(m.get("t", "")) in ["pick", "start", "lobby", "chat", "goal", "back_to_lobby", "mode", "salvage"])
 				for m in _pending:
 					_ws.send_text(JSON.stringify(m))
 				_pending.clear()
@@ -551,9 +551,14 @@ func _handle(m: Dictionary) -> void:
 				peers_changed.emit()
 				if changed:
 					_remove_puppet(who)   # mid-game: comes back as their new character
+				if is_host and not online and run_mode != "run":
+					send({"t": "mode", "m": run_mode, "to": who})   # someone new in the room: what's been picked
 		"start":
 			if not is_host:
-				_begin(int(m.seed), m.picks)
+				_begin(int(m.seed), m.picks, str(m.get("mode", "run")))
+		"mode":
+			run_mode = str(m.get("m", "run"))
+			peers_changed.emit()
 		"hstart":
 			if not is_host:
 				_apply_head_start(int(m.level), float(m.frac))
@@ -670,6 +675,9 @@ func _handle(m: Dictionary) -> void:
 			if online and not is_host:
 				salvage_seed = int(m.seed)
 				Test.salvage_danger = bool(m.get("danger", false))   # the host's tree decides
+				if Test.salvage_mode and int(m.get("round", 0)) > 0:
+					Test.salvage_round = int(m.round)   # Salvage mode: the host's next one
+					Test.level = Test.salvage_floor(Test.salvage_round)
 				_go_salvage()
 		"bpull":
 			# The host's boss is pulling everyone in
@@ -695,8 +703,21 @@ func start_salvage() -> void:
 	if not online or not is_host:
 		return
 	salvage_seed = randi()
-	send({"t": "salvage", "seed": salvage_seed, "danger": Test.salvage_danger})
+	send({"t": "salvage", "seed": salvage_seed, "danger": Test.salvage_danger, "round": Test.salvage_round if Test.salvage_mode else 0})
 	_go_salvage()
+
+
+# WHAT TO PLAY: the host picks in the room: a run, Boss Rush or Salvage mode
+const RUN_MODES := ["run", "rush", "salvage"]
+const RUN_MODE_NAMES := {"run": "RUN", "rush": "BOSS RUSH", "salvage": "SALVAGE"}
+var run_mode := "run"
+
+func set_run_mode(m: String) -> void:
+	if not is_host or not m in RUN_MODES:
+		return
+	run_mode = m
+	send({"t": "mode", "m": m})
+	peers_changed.emit()
 
 
 func _go_salvage() -> void:
@@ -830,8 +851,8 @@ func start_game() -> void:
 	for id in peers:
 		picks[str(id)] = peers[id]["char"]
 		_run_picks[int(id)] = peers[id]["char"]
-	send({"t": "start", "seed": run_seed, "picks": picks})
-	_begin(run_seed, picks)
+	send({"t": "start", "seed": run_seed, "picks": picks, "mode": run_mode})
+	_begin(run_seed, picks, run_mode)
 
 
 # Game over: back to the room together, still connected
@@ -850,7 +871,7 @@ func back_to_lobby() -> void:
 
 
 # Everyone: set up the run and go to the first floor
-func _begin(seed_value: int, picks: Dictionary) -> void:
+func _begin(seed_value: int, picks: Dictionary, mode := "run") -> void:
 	run_seed = seed_value
 	for k in picks:
 		if peers.has(int(k)):
@@ -872,6 +893,18 @@ func _begin(seed_value: int, picks: Dictionary) -> void:
 	Test.elapsed_sesion_time = 0.0
 	Test.level = 0
 	Test.boss_rotation_order = []
+	Test.boss_rush = false
+	Test.salvage_mode = false
+	Test.custom_run = []
+	Test.maker_playing = false
+	match mode:
+		"rush":
+			Test.start_boss_rush()   # everyone the same order, from the rest area
+		"salvage":
+			Test.start_salvage_mode()
+			if is_host:
+				start_salvage.call_deferred()   # takes everyone down together
+			return
 	get_tree().change_scene_to_file("res://Scenes/Level/test3.tscn")
 
 

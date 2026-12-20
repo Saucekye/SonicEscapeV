@@ -21,6 +21,8 @@ var attackstaken = 0
 var next_attack = 0
 var health = 50
 var max_health = 50
+## Phase 2 health, times phase 1's (1.5 = 50% more)
+@export var phase2_health_boost := 1.5
 var start = false
 var begin = false
 
@@ -108,6 +110,7 @@ func _start():
 		_finish_intro()
 
 func _ready():
+	add_to_group("super_silver")   # the one boss that can hurt Super forms
 	max_health = Test.boss_health(max_health)
 	health = max_health
 	$Sprite2D/CanvasLayer/RED.visible = false
@@ -580,7 +583,8 @@ func start_phase2() -> void:
 		emit_signal("dialogue2")
 	
 	phase = 2
-	health = max_health   # same as phase 1 (more with more players)
+	max_health = roundi(max_health * phase2_health_boost)   # phase 2 is tougher (more with more players too)
+	health = max_health
 
 	
 	await get_tree().create_timer(9, false).timeout
@@ -637,7 +641,7 @@ func _on_animated_sprite_2d_music() -> void:
 
 
 func _on_animated_sprite_2d_music_2() -> void:
-	$AudioStreamPlayer.stream = load("res://Music/Boss/Super Silver/FINAL(2).MP3")
+	$AudioStreamPlayer.stream = load("res://Music/Boss/Super Silver/final2.MP3")   # phase 2 music
 	$AudioStreamPlayer.volume_db = -10
 	$AudioStreamPlayer.play()
 	

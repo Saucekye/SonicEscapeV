@@ -654,6 +654,7 @@ const MIKU_SCORE := 1000
 var p2_mikus_saved := 0	# co-op: Player 2's own score
 var p2_tricks_done := 0
 var tricks_done := 0	# Air tricks done this run
+var super_start := false   # secret code on character select: Sonic is Super the whole run
 var died_this_run := false   # any death, extra life or pit, rules out an S
 const TRICK_SCORE := 50
 const ITEM_SCORE := 500   # each item you still have at the end of the run
@@ -717,6 +718,84 @@ var playtest_look: Texture2D = null      # Play on a Miku look or an OC
 var playtest_rescue_is_oc := false
 var playtest_enemy: PackedScene = null
 var playtesting := false   # started from the Sonic Escape panel's Play
+var super_kept := {}   # players (by input prefix) who were Super when the floor ended: Super again on the next
+
+# SALVAGE MODE: just Salvage, over and over, each escape a harder facility (it goes by the floor number)
+var salvage_mode := false
+var salvage_round := 1
+const SALVAGE_START_FLOOR := 2     # the first one's facility, as on floor 2
+const SALVAGE_FLOOR_STEP := 3      # each escape: this many floors harder
+const SALVAGE_MAX_FLOOR := 80
+const SALVAGE_BEST := "user://salvage_mode.cfg"
+
+func salvage_floor(round_n: int) -> int:
+	return mini(SALVAGE_START_FLOOR + (round_n - 1) * SALVAGE_FLOOR_STEP, SALVAGE_MAX_FLOOR)
+
+
+func start_salvage_mode() -> void:
+	salvage_mode = true
+	boss_rush = false
+	salvage_round = 1
+	clear_upgrades()
+	rings = 0
+	level = salvage_floor(1)
+
+
+func salvage_best() -> int:
+	var cfg := ConfigFile.new()
+	cfg.load(SALVAGE_BEST)
+	return int(cfg.get_value("best", "escapes", 0))
+
+
+func note_salvage_escapes(n: int) -> void:
+	if n > salvage_best():
+		var cfg := ConfigFile.new()
+		cfg.set_value("best", "escapes", n)
+		cfg.save(SALVAGE_BEST)
+
+
+# BOSS RUSH: every boss back to back, then Neo Metal Sonic and Super Silver
+var boss_rush := false
+var rush_step := 0           # which boss you're on
+var rush_rested := -1        # the boss you've had the rest area before
+# The order, easiest first (by their arena). Bosses not listed here come after these, before Neo Metal Sonic
+const RUSH_ORDER := ["Chunk_Boss1.tscn", "Chunk_Boss3.tscn", "Chunk_Boss2.tscn", "Chunk_Boss_DeltaRune.tscn"]
+const RUSH_FLOOR := 12       # the floor number the rotation bosses are fought on (all of them allowed by then)
+
+const RUSH_HEALTH_FLOOR := 38   # bosses' health goes by the floor (2 a floor, up to 75): in a boss rush they're all at the most
+
+# The rotation bosses (switched on), easiest first
+func rush_bosses() -> Array:
+	var list := Content.bosses().filter(func(e): return e.only_floor == 0)
+	list.sort_custom(func(a, b):
+		var ia := RUSH_ORDER.find(a.arena_file.get_file())
+		var ib := RUSH_ORDER.find(b.arena_file.get_file())
+		return (ia if ia >= 0 else 99) < (ib if ib >= 0 else 99))
+	return list
+
+
+# The floor number bosses work their health out from
+func boss_floor() -> int:
+	return RUSH_HEALTH_FLOOR if boss_rush else level
+
+
+func start_boss_rush() -> void:
+	boss_rush = true
+	rush_step = 0
+	rush_rested = -1
+	level = RUSH_FLOOR
+	clear_upgrades()
+	boss_rotation_order = []
+
+
+# LEVEL MAKER: the level being made, and the one being played from it
+var maker_data: Dictionary = {}
+var maker_play: Dictionary = {}
+var custom_run: Array = []   # playing your own run: its levels (the normal floors come from these)
+var maker_playing := false   # playing a level from the maker: the goal, quitting and game over go back to it
+const MAKER_SCENE := "res://Scenes/LevelMaker/level_maker.tscn"
+var playtest_form := ""         # "Super", "Super Sonic 2" or "Hyper": every floor starts in it
+var playtest_endless := false   # and it never runs out
 
 
 # Bump this to put everyone's sound settings back to the defaults once
@@ -817,7 +896,14 @@ func _apply_playtest() -> void:
 	DirAccess.remove_absolute(NOTE)
 	playtesting = true
 	characterone = str(cfg.get_value("play", "character", "Sonic"))
-	charactertwo = ""
+	charactertwo = str(cfg.get_value("play", "partner", ""))
+	playtest_form = str(cfg.get_value("play", "form", ""))
+	playtest_endless = bool(cfg.get_value("play", "endless", false))
+	if playtest_form == "Super Sonic 2" and charactertwo == "":
+		charactertwo = "Sage"   # he needs her in the party
+	if playtest_form != "":
+		chaos_emeralds = SUPER_EMERALDS
+		super_emeralds = SUPER_EMERALDS if playtest_form == "Hyper" else 0
 	characterthree = ""
 	characterfour = ""
 	level = 2
@@ -833,7 +919,7 @@ func _apply_playtest() -> void:
 		"rescue":
 			playtest_look = load(str(cfg.get_value("play", "look", "")))
 			playtest_rescue_is_oc = bool(cfg.get_value("play", "is_oc", false))
-	print("Playtest: %s as %s" % [cfg.get_value("play", "mode", ""), characterone])
+	print("Playtest: %s as %s %s" % [cfg.get_value("play", "mode", ""), playtest_form, characterone])
 
 
 func build_boss_rotation():
@@ -981,6 +1067,9 @@ func fade_and_change_scene() -> void:
 	# Scene change will automatically clean up the overlay
 	get_tree().paused = false
 	_leaving = false
+	if maker_playing:
+		get_tree().change_scene_to_file(MAKER_SCENE)   # back to the level maker
+		return
 	get_tree().change_scene_to_file("uid://dwkxx7a6fwjqv")
 
 

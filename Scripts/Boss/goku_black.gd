@@ -17,7 +17,7 @@ extends Node2D
 @export var base_projectile_lifetime : float = 3.0
 @export var max_projectile_lifetime : float = 6.0
 
-enum BossState {INTRO, IDLE, ATTACK_FOLLLOW, ATTACK_BARRAGE, DEAD}
+enum BossState {INTRO, IDLE, ATTACK_FOLLLOW, ATTACK_BARRAGE, DEAD, KICK}
 
 var state = BossState.INTRO
 var max_health: int 
@@ -65,6 +65,22 @@ var idle_float_time : float = 0.0
 @export var idle_float_amplitude : float = 45.0
 @export var idle_float_speed : float = 1.5
 
+# --- Flying kick ---
+# Sometimes a teleport goes off screen instead: he flies back in with a kick right across the screen,
+# out the other side, then teleports back in to idle
+@export var kick_texture : Texture2D = preload("res://Sprites/Boss/Goku Black & Caine/goku_black_kick.png")
+@export_range(0.0, 1.0) var kick_chance : float = 0.35   ## chance a teleport turns into the kick
+@export var kick_windup : float = 0.55       ## off screen this long before he comes in
+@export var kick_time : float = 0.85         ## seconds to cross the screen
+@export var kick_height : float = -30.0      ## up / down from the player he aims at
+@export var kick_frame_time : float = 0.06   ## the two kick frames swap this fast
+@export var kick_margin : float = 260.0      ## how far past the screen edge he starts and ends
+var kick_sprite : Sprite2D
+var kick_hit : Area2D
+var _kick_next := false
+var _kick_tween : Tween
+var _kick_frame_t := 0.0
+
 signal end
 signal update_health_bar(boss_health : int, boss_max_health : int)	## Signal to emit to the boss hp bar UI element
 signal boss_defeated
@@ -78,8 +94,9 @@ func _ready():
 	current_pos_idx = 0
 	sprite_base_position = sprite.position
 	default_action_timer_wait = action_timer.wait_time
-	max_health = Test.boss_health(min(75, max(10, Test.level * 2)))
+	max_health = Test.boss_health(min(75, max(10, Test.boss_floor() * 2)))
 	health = max_health
+	_make_kick()
 
 func _on_caine_start_goku_black() -> void:
 	music.play()
@@ -111,6 +128,13 @@ func _process(delta):
 		return
 
 	if state == BossState.INTRO:
+		return
+
+	if state == BossState.KICK:
+		_kick_frame_t += delta
+		if _kick_frame_t >= kick_frame_time:
+			_kick_frame_t = 0.0
+			kick_sprite.frame = 1 - kick_sprite.frame
 		return
 
 	if _get_current_player():
@@ -216,7 +240,11 @@ func _on_animation_player_animation_finished(anim_name: StringName) -> void:
 		move_behavior()
 	elif anim_name == "move":
 		# Set position after move animation is completed
-		move_end_behavior()
+		if _kick_next and state != BossState.DEAD:
+			_kick_next = false
+			_flying_kick()
+		else:
+			move_end_behavior()
 	elif anim_name == "move_end":
 		animation_player.play("idle")
 	elif anim_name == "intro":
@@ -234,6 +262,7 @@ func move_behavior():
 	is_moving = true
 
 	animation_player.play("move")
+	_kick_next = randf() < kick_chance and _get_current_player() != null
 	# Get new position (never the same marker we're currently at) and set it after the animation is finished
 	if positions.size() <= 1:
 		new_pos = positions[0].global_position
@@ -251,6 +280,80 @@ func move_end_behavior():
 	global_position = new_pos
 	is_moving = false
 	
+# FLYING KICK
+
+func _make_kick() -> void:
+	kick_sprite = Sprite2D.new()
+	kick_sprite.name = "KickSprite"
+	kick_sprite.texture = kick_texture
+	kick_sprite.hframes = 2
+	kick_sprite.position = sprite.position
+	kick_sprite.material = sprite.material   # flashes white when hit, like the rest of him
+	kick_sprite.visible = false
+	add_child(kick_sprite)
+	# Hurts you along his whole body and the kick in front
+	kick_hit = Area2D.new()
+	kick_hit.name = "KickHit"
+	kick_hit.add_to_group("enemyattack")   # what hurts you
+	kick_hit.monitoring = false
+	kick_hit.monitorable = false
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(170, 60)
+	shape.shape = rect
+	kick_hit.add_child(shape)
+	add_child(kick_hit)
+
+
+func _flying_kick() -> void:
+	state = BossState.KICK
+	var cam := get_viewport().get_camera_2d()
+	var center := cam.get_screen_center_position() if cam else global_position
+	var half := get_viewport().get_visible_rect().size.x * 0.5 / (cam.zoom.x if cam else 1.0)
+	var dir := 1.0 if randf() < 0.5 else -1.0   # in from the left or the right
+	var target := _get_current_player()
+	var y := (target.global_position.y if target else global_position.y) + kick_height
+	var from_x := center.x - dir * (half + kick_margin)
+	var to_x := center.x + dir * (half + kick_margin)
+	sprite.visible = false
+	global_position = Vector2(from_x, y)
+	await get_tree().create_timer(kick_windup, false).timeout
+	if state != BossState.KICK:
+		return
+	# In he comes, the leg first
+	kick_sprite.flip_h = dir < 0.0
+	kick_sprite.frame = 0
+	kick_sprite.visible = true
+	(kick_hit.get_child(0) as CollisionShape2D).position = Vector2(dir * 20.0, sprite.position.y)
+	kick_hit.set_deferred("monitorable", true)
+	$Hitbox.set_deferred("monitoring", true)    # you can still hit him on the way past
+	$Hitbox.set_deferred("monitorable", true)
+	$AudioStreamPlayer2D.play()
+	_kick_tween = create_tween()
+	_kick_tween.tween_property(self, "global_position:x", to_x, kick_time)
+	await _kick_tween.finished
+	if state != BossState.KICK:
+		return
+	_end_kick()
+	# Then teleports back in and idles
+	state = BossState.IDLE
+	var idx := current_pos_idx
+	if positions.size() > 1:
+		while idx == current_pos_idx:
+			idx = randi() % positions.size()
+	current_pos_idx = idx
+	new_pos = positions[idx].global_position
+	move_end_behavior()
+
+
+func _end_kick() -> void:
+	if _kick_tween and _kick_tween.is_valid():
+		_kick_tween.kill()
+	kick_sprite.visible = false
+	kick_hit.set_deferred("monitorable", false)
+	sprite.visible = true
+
+
 # FACE PLAYER
 
 func face_player():
@@ -321,6 +424,8 @@ func take_damage(amount = 1):
 
 func start_death():
 	action_timer.stop()
+	if kick_sprite and kick_sprite.visible:
+		_end_kick()
 	GlobalCanvasLayer.tricks += 10
 	dying = true
 	state = BossState.DEAD

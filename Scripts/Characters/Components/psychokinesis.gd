@@ -205,7 +205,7 @@ func _pose() -> void:
 	player.dashed = false
 	player.fall_gravity = player.default
 	if player.grinding:
-		player.ap.play("skid")   # back to grinding
+		player.ap.play(player.grind_anim() if player.has_method("grind_anim") else "skid")   # back to grinding
 
 
 # The nearest enemy (or boss, when throwing) from here: on screen, in reach,
