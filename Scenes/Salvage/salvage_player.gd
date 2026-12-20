@@ -1107,6 +1107,9 @@ func show_result(made_it: bool) -> void:
 	var screen := _scare_layer()
 	var label := Label.new()
 	label.text = "ESCAPED" if made_it else "DIDN'T ESCAPE"
+	if Test.salvage_mode:
+		var got := Test.salvage_round if made_it else Test.salvage_round - 1
+		label.text = ("ESCAPED %d" % got) if made_it else ("ESCAPED %d TIME%s" % [got, "" if got == 1 else "S"])
 	label.add_theme_font_override("font", GAME_OVER_FONT)
 	label.add_theme_font_size_override("font_size", int(hud.size.y * (0.08 if _game_over else 0.12)))
 	label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92) if made_it else Color(0.75, 0.1, 0.1))

@@ -157,6 +157,9 @@ func _on_animation_player_animation_finished(anim_name: StringName) -> void:
 		get_tree().reload_current_scene()
 	elif anim_name == "Game_Over":
 		#Test.quit = true
+		if Test.maker_playing:
+			get_tree().change_scene_to_file(Test.MAKER_SCENE)   # back to the level maker
+			return
 		get_tree().change_scene_to_file("res://Scenes/GameOver/GameOver.tscn")
 	elif anim_name == "complete":
 		get_tree().change_scene_to_file("res://FinalCutscene/Ending.tscn")

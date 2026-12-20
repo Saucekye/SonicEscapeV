@@ -42,9 +42,9 @@ func _physics_process(delta):
 
 
 # Hit while flying
-func hurt():
+func hurt(from: Node2D = null):
 	if tornado == null:
-		await super.hurt()
+		await super.hurt(from)
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _tornado_hit_at < TORNADO_SAFE:

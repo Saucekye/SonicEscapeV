@@ -7,7 +7,15 @@ const BLUE_TEXTURE: Texture2D = preload("res://Sprites/Tileset/Blue.png")
 const DARK_TEXTURE: Texture2D = preload("res://Sprites/Tileset/Dark.png")
 const RED_TEXTURE: Texture2D = preload("res://Sprites/Tileset/Red.png")
 
+# Level Maker levels can pick their ground: a stage's dressed look (its background id),
+# or a classic plain sheet (negative, see CLASSIC). 0 goes with the background
+const CLASSIC := {-1: DEFAULT_TEXTURE, -2: DARK_TEXTURE, -3: BLUE_TEXTURE, -4: RED_TEXTURE, -5: WHITE_TEXTURE}
+
 func _ready():
+	var skin := int(get_meta("skin", 0))
+	if skin < 0:
+		_classic(skin)   # plain tiles, not dressed
+		return
 	_swap_texture()
 	# Boss arenas and rest stops
 	var scene_file: String = owner.scene_file_path.get_file() if owner else ""
@@ -15,7 +23,15 @@ func _ready():
 		preload("res://Scripts/Level/boss_arena.gd").apply.call_deferred(self)
 		return
 	# Dress the terrain with Sonic Rush Adventure tiles
-	preload("res://Scripts/Level/rush_skin.gd").apply.call_deferred(self, Test.current_background)
+	preload("res://Scripts/Level/rush_skin.gd").apply.call_deferred(self, skin if skin > 0 else Test.current_background)
+
+
+func _classic(skin: int) -> void:
+	tile_set = tile_set.duplicate()
+	var source := tile_set.get_source(0) as TileSetAtlasSource
+	if source:
+		source.texture = CLASSIC.get(skin, DEFAULT_TEXTURE)
+	tile_set.emit_changed()
 
 func _swap_texture():
 	if tile_set == null:

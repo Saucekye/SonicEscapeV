@@ -81,7 +81,7 @@ func dead():
 		start_death_check()
 
 func start_death_check() -> void:
-	await get_tree().create_timer(0.25).timeout
+	await get_tree().create_timer(SUPER_FLIGHT if _super_hit else 0.25).timeout
 
 
 func death():
@@ -101,6 +101,10 @@ func death():
 	queue_free()
 
 func _on_area_2d_area_entered(area: Area2D) -> void:
+	# Super: just touching him sends it flying off the screen
+	if area.is_in_group("Player") and not hurt and area.get_parent().get("is_super"):
+		_super_smash(area.get_parent())
+		return
 	if area.is_in_group("Playerattack"):
 		set_meta("hit_by", area.get_parent())   # who knocked it out (Silver catches his)
 	if area.is_in_group("Enemy"):
@@ -162,3 +166,22 @@ func _on_area_2d_area_exited(area: Area2D) -> void:
 func net_remove(_kind: String) -> void:
 	if not _gone:
 		death()
+
+
+const SUPER_LAUNCH := Vector2(4200, -1000)   # how hard Super sends it flying
+const SUPER_FLIGHT := 1.25                    # seconds from the touch to it blowing up (fly off, barrage, boom)
+var _super_hit := false
+
+func _super_smash(by: Node2D) -> void:
+	hurt = true
+	_super_hit = true
+	player_body = by
+	set_meta("hit_by", by)
+	var away := signf(global_position.x - by.global_position.x)
+	if away == 0.0:
+		away = 1.0
+	launch = SUPER_LAUNCH.x * away
+	spin = true
+	dead()
+	velocity.y = SUPER_LAUNCH.y
+	preload("res://Scripts/Characters/super_fx.gd").chase(by, self, SUPER_FLIGHT)

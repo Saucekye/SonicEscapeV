@@ -53,7 +53,7 @@ func _physics_process(delta):
 			# Lazy coding, but check if the player is damaged based on invul timer
 			# and if so, put them back in grinding animation state
 			if !player.invincibity.is_stopped() and !player.is_player_dead:
-				player.ap.play("skid")
+				player.ap.play(_grind_anim(player))
 				
 			player.direction = 0
 			
@@ -163,8 +163,8 @@ func _rail_swipe(player) -> void:
 		return
 	swipe.action()
 	var ap: AnimationPlayer = player.ap
-	if not player.swipe and ap.current_animation != "skid" and ap.current_animation != "hurt":
-		ap.play("skid")   # back to grinding once the swipe's done
+	if not player.swipe and ap.current_animation != _grind_anim(player) and ap.current_animation != "hurt":
+		ap.play(_grind_anim(player))   # back to grinding once the swipe's done
 
 
 # While boosting on a rail you hit like a boost: its own attack area, a bit wider than you,
@@ -269,7 +269,7 @@ func start_grind(player):
 	
 	var anim_player = player.get_node_or_null("AnimationPlayer")
 	if anim_player:
-		anim_player.play("skid")
+		anim_player.play(_grind_anim(player))
 	_grind_sound(player, true)
 
 func stop_grind(player):
@@ -320,3 +320,10 @@ func _on_start_area_entered(area: Area2D) -> void:
 		if player and not (player in grinding_players and grinding_players[player]):
 			player.grinding = true
 			start_grind(player)
+
+
+# The grinding animation: skid, or a super form's run (Super Sonic grinds in his run)
+func _grind_anim(player) -> String:
+	if player.has_method("grind_anim"):
+		return player.grind_anim()
+	return "skid"

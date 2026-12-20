@@ -8,6 +8,7 @@ var state = BossState.IDLE
 var dash_direction = 0
 var attackstaken = 0
 var max_health: int 
+@export var health_boost := 1.5   ## more health than the floor alone gives (1 = as before)
 var health: int
 var start = false
 var begin = false
@@ -61,7 +62,7 @@ func _start():
 
 func _ready():
 	self.process_mode = Node.PROCESS_MODE_DISABLED
-	max_health = Test.boss_health(min(75, max(15, Test.level * 2)))
+	max_health = Test.boss_health(int(round(min(75, max(15, Test.boss_floor() * 2)) * health_boost)))
 	health = max_health
 	#get_parent().get_node("CharacterBody2D").visible = false
 	#get_parent().get_node("CharacterBody2D").process_mode = Node.PROCESS_MODE_DISABLED

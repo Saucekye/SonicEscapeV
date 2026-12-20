@@ -223,7 +223,7 @@ func _moves(p: Node) -> Array:
 		var up_move = has.get("airup", has.get("airspinup"))
 		if up_move and meter >= _cost(up_move) and not p.flying:
 			out.append(["Up Boost", ["airspin"], false])
-		if not p.get("is_super") and not p.is_in_group("super_form") and Test.chaos_emeralds >= Test.SUPER_EMERALDS and p.my_rings >= Test.SUPER_RINGS:
+		if not p.get("is_super") and not p.is_in_group("super_form") and (Test.chaos_emeralds >= Test.SUPER_EMERALDS or (Test.super_start and p.get_meta("character_id", "") == "Sonic")) and p.my_rings >= Test.SUPER_RINGS:
 			out.append(["Hyper" if Test.super_emeralds >= Test.SUPER_EMERALDS else "Super", ["trick"], false])
 		return out
 	# The jump button's move

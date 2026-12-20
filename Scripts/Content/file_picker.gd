@@ -7,7 +7,7 @@ const IMPORTS := "user://imports/"
 const PICTURES := ["png", "jpg", "jpeg", "webp"]
 const SONGS := ["mp3", "ogg", "wav"]
 const MIME := {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp",
-	"mp3": "audio/mpeg", "ogg": "audio/ogg", "wav": "audio/wav", "zip": "application/zip"}
+	"mp3": "audio/mpeg", "ogg": "audio/ogg", "wav": "audio/wav", "zip": "application/zip", "json": "application/json"}
 
 static var _keep := []        # web callbacks have to stay alive
 static var _dialog: FileDialog

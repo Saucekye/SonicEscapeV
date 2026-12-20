@@ -32,6 +32,13 @@ func _ready():
 	if not listed.is_empty():
 		parallax_scenes = listed
 
+	# A Level Maker level that picked its background
+	var picked := CustomLevel.floor_background()
+	if picked >= 0 and picked < parallax_scenes.size():
+		parallax_index = picked
+		_spawn_parallax()
+		return
+
 	# Every 4th floor uses parallax_6
 	if Test.level % 4 == 0:
 		_spawn_specific(parallax_6, 6)

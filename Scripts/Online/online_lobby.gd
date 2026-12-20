@@ -21,6 +21,7 @@ var _router_line := ""
 var _direct_label: Label    # "Direct connections
 var _slots: Array = []        # [Label, TextureRect] per player slot
 var _start_btn: Button
+var _mode_btn: Button
 var _icons := {}
 var _online_label: Label    # "12 ONLINE"
 var _voice_btn: Button
@@ -211,6 +212,11 @@ func _ready() -> void:
 	buttons.add_child(prev)
 	_start_btn = _button("START", _on_start)
 	buttons.add_child(_start_btn)
+	# what to play: a run, Boss Rush or Salvage mode (the host picks)
+	_mode_btn = _button("RUN", func() -> void:
+		var i := Net.RUN_MODES.find(Net.run_mode)
+		Net.set_run_mode(Net.RUN_MODES[(i + 1) % Net.RUN_MODES.size()]))
+	buttons.add_child(_mode_btn)
 	buttons.add_child(next)
 	var room_set := _button("SETTINGS", func(): pass)
 	room_set.pressed.connect(func(): Pause.open_from_menu(room_set))
@@ -374,6 +380,9 @@ func _refresh() -> void:
 	_direct_label.text = ("Direct connections: " + direct) if direct != "" else ""
 	_start_btn.disabled = not Net.is_host
 	_start_btn.text = "START" if Net.is_host else "1P STARTS"
+	if _mode_btn:
+		_mode_btn.text = "MODE: " + str(Net.RUN_MODE_NAMES.get(Net.run_mode, "RUN"))
+		_mode_btn.disabled = not Net.is_host
 
 
 func _icon(char_name: String) -> Texture2D:

@@ -147,6 +147,9 @@ func _is_valid_target(enemy: Node) -> bool:
 	if not enemy.has_method("dead"):
 		return false
 
+	if enemy.has_meta("psychic"):
+		return false   # being carried (Super Sonic) or held (Silver)
+
 	return true
 
 

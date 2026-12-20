@@ -98,7 +98,7 @@ var aki_hurt: CollisionShape2D
 
 
 func _ready():
-	max_health = Test.boss_health(min(75, max(20, Test.level * 2)))
+	max_health = Test.boss_health(min(75, max(20, Test.boss_floor() * 2)))
 	health = max_health
 	process_priority = 100
 	_build_attack3()

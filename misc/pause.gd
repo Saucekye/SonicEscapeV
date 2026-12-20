@@ -22,6 +22,7 @@ func _ready():
 	add_child(_dim)
 	move_child(_dim, 0)   # behind the menu
 	Test.add_version_label(self)   # shows with the pause menu
+	_add_restart_run()
 	# Initially hidden
 	visible = false
 	
@@ -601,6 +602,11 @@ func _process(delta):
 			var shift := minf(maxf(vp.x * MOVES_ROOM - (vp.x - w) * 0.5, 0.0), maxf(vp.x * 0.98 - (vp.x + w) * 0.5, 0.0))
 			$Panel.position.x += shift
 	_show_moves()
+	if has_node("Panel/Menu/RestartRun"):
+		$Panel/Menu/RestartRun.visible = current_scene in ["Node2D", "Boss", "Salvage"] and not Net.online and not Test.maker_playing and not Test.salvage_mode   # not when trying a Level Maker level or in Salvage mode
+		if not visible:
+			_restart_run_armed = false
+			$Panel/Menu/RestartRun.text = RESTART_RUN_TEXT
 	# Salvage: no Restart
 	if has_node("Panel/Menu/Restart"):
 		$Panel/Menu/Restart.visible = current_scene != "Salvage" and not Net.online   # online it would restart only your copy of the floor
@@ -639,7 +645,7 @@ func _unhandled_input(event):
 		else:
 			close_from_menu()
 		return
-	if event.is_action_pressed("ui_cancel") and (current_scene == "Node2D" or current_scene == "Salvage"):
+	if event.is_action_pressed("ui_cancel") and current_scene in ["Node2D", "Boss", "Salvage"]:   # boss fights too
 		if visible:
 			_on_resume_pressed()
 		else:
@@ -776,6 +782,61 @@ func _on_restart_pressed() -> void:
 	Test.p2_meter = 100
 	Test.p2_rings = 0
 	get_tree().reload_current_scene()
+
+# RESTART RUN: a whole new run from the first floor, same characters. Press twice (so it's never by accident)
+const RESTART_RUN_TEXT := "Restart Run"
+const RESTART_RUN_SURE := "Sure? Press again"
+const RESTART_RUN_WAIT := 3.0   # how long the second press is waited for
+var _restart_run_armed := false
+
+func _add_restart_run() -> void:
+	if not has_node("Panel/Menu/Restart"):
+		return
+	var b := Button.new()
+	b.name = "RestartRun"
+	b.text = RESTART_RUN_TEXT
+	b.focus_mode = Control.FOCUS_ALL
+	b.pressed.connect(_on_restart_run_pressed)
+	$Panel/Menu.add_child(b)
+	$Panel/Menu.move_child(b, $Panel/Menu/Restart.get_index() + 1)
+
+
+func _on_restart_run_pressed() -> void:
+	var b := $Panel/Menu/RestartRun as Button
+	if not _restart_run_armed:
+		_restart_run_armed = true
+		b.text = RESTART_RUN_SURE
+		await get_tree().create_timer(RESTART_RUN_WAIT, true).timeout
+		if _restart_run_armed and is_instance_valid(b):
+			_restart_run_armed = false
+			b.text = RESTART_RUN_TEXT
+		return
+	_restart_run_armed = false
+	b.text = RESTART_RUN_TEXT
+	# Everything back to how a run starts (like picking your characters again)
+	Test.level = 0
+	Test.complete = false
+	Test.current_character_index = 0
+	Test.rings = 0
+	Test.p2_rings = 0
+	Test.meter = 100
+	Test.p2_meter = 100
+	Test.mikus_saved = 0
+	Test.p2_mikus_saved = 0
+	Test.tricks_done = 0
+	Test.p2_tricks_done = 0
+	Test.died_this_run = false
+	Test.elapsed_sesion_time = 0.0
+	Test.back_from_salvage = false
+	Test.boss_rotation_order = []   # bosses shuffled again
+	Test.clear_upgrades()           # (the first floor does this too)
+	Test.super_kept = {}
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # in case it's from Salvage
+	visible = false
+	get_tree().call_group("hidden_while_paused", "show")
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://Scenes/Level/test3.tscn")
+
 
 # Arachnophobia mode: the Spider in Salvage is just the word SPIDER
 var arachnophobia := false
