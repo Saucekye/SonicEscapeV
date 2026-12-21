@@ -3016,10 +3016,11 @@ skid_min_speed = 0.0
 music_color = Color(0.55, 1, 0.92, 1)
 icon_character = ExtResource("6_ljq8j")
 icon_background = ExtResource("6_l05xa")
+trail_ball_position = Vector2(0, 0)
 
 [node name="Fly" parent="." unique_id=338501332 node_paths=PackedStringArray("flymeter") instance=ExtResource("2_q2ouv")]
 flymeter = NodePath("../Flymeter")
-fly_meter_drain = 0.65
+fly_meter_drain = 0.75
 fly_passive_meter_drain = 27.5
 
 [node name="Psychokinesis" type="Node" parent="." unique_id=368288553]
