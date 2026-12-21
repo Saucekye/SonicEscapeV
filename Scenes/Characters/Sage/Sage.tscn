@@ -3019,6 +3019,7 @@ icon_background = ExtResource("6_l05xa")
 
 [node name="Fly" parent="." unique_id=969595260 node_paths=PackedStringArray("flymeter") instance=ExtResource("2_q2ouv")]
 flymeter = NodePath("../Flymeter")
+fly_meter_drain = 0.55
 
 [node name="Psychokinesis" type="Node" parent="." unique_id=1669992600]
 script = ExtResource("3_q3xbi")

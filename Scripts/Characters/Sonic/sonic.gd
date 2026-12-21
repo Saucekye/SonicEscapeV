@@ -26,6 +26,8 @@ func handle_air_actions(is_grounded) -> void:
 	stomp_component.action()
 	trick_component.action()
 
+	# Ground boost needs to be handled in the air as well
+	ground_boost_component.air_handler()
 
 func handle_ground_action() -> void:
 	drop_dash_component.action()

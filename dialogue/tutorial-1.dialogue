@@ -49,6 +49,7 @@ else
 	Miku: Additionally, why you might find some small debris of levels even above existing levels layouts. These areas in the sky will spawn randomly and reward you with even more rings!
 	Miku: While floors might be random, the more you play, the more familiar you will become with the different layouts, and you will find ways to go fast, even with randomized layouts! The spirit of the classic games still resonates here, even with the procedurally generated level design!
 	Miku: Regardless, the goal is always the same: reach the end of the level located on the other side to proceed to the next floor!
+	Miku: Also, you might find me or others while running through the floors! If you find us, bring us to the goal, and you'll be rewarded with extra points at the end of your playthrough. Oh, and please don't toss us around too much...
 	set video.visible = false
 	set video_stream_player.visible = false
 	do video_stream_player.stop()
@@ -58,9 +59,9 @@ else
 	do salvage_video_stream_player.play()
 	Miku: Oooooh, so spoooky!! Welcome to [color=red]SONIC ESCAPE's[/color] main horror attraction!
 	Miku: On its own, or between during your playthroughs, explore the depths of this first-person game mode where you must explore different procedurally generated maze-like levels and reach the elevator as the end goal!
-	Miku: Collect and use rings to purchase any items you find down there to bring back with you in your playthroughs. You'll find plenty of good loot and you can collect way more than you would normally earn in a playthrough without diving down there!
+	Miku: Collect and use rings to purchase any items you find down there to bring back with you in your playthrough. You'll find plenty of good loot and you can collect way more than you would normally earn in a playthrough without diving down there!
 	Miku: You can also find salvage which will be converted into rings alongside the items you buy, but you'll only get to keep them if you make it out of there alive...
-	Miku: Within the darkness lies many hazards to impede your [color=red]ESCAPE[/color] like spikes, pitfalls, landmines, and... some sort animatronic bear among other things. And the layout of can be tricky and scary to navigate. So make sure to steel yourself before jumping down that pit!
+	Miku: Within the darkness lies many hazards to impede your [color=red]ESCAPE[/color] like spikes, pitfalls, landmines, and... some sort animatronic bear among other things. The layout of can be tricky and scary to navigate, so make sure to steel yourself before jumping down that pit!
 	Miku: For players who find themselves having difficulties with the controls, viewing clarity, or with the jumpscares, there are settings to adjust that including a top-down view for the mode too!
 	set video.visible = false
 	set salvage_video_stream_player.visible = false

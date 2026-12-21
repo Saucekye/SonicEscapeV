@@ -7,6 +7,16 @@ extends Components_Action
 @export var meter_cost_inital : float = 5
 @export var meter_cost : float = 0.3
 
+func air_handler() -> void:
+	if !player.inp_pressed("airspin"):
+		player.boost_sprite.visible = false
+		GlobalCanvasLayer.boost = false
+		player.is_boosting = false
+	elif player.is_player and player.is_boosting:
+		player.my_meter -= Test.meter_cost(meter_cost, player)
+		if player.my_meter <= 0:
+			player.my_meter = 0
+			
 func action() -> void:
 	if player.grinding:
 		return   # boosting on a rail is handled by the rail

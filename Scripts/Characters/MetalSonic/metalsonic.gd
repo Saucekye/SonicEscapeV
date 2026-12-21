@@ -27,6 +27,7 @@ func handle_air_actions(is_grounded) -> void:
 	airspin_component.action()
 	stomp_component.action()
 	trick_component.action()
+	ground_boost_component.air_handler()
 
 func handle_ground_action() -> void:
 	drop_dash_component.action()
