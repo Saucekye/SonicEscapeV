@@ -32,28 +32,45 @@ else
 	Miku: Speaking of varying abilities... Each character has a set of different abilities to help them traverse the floors!
 	set character_types.visible = true
 	Miku: Most character fall under [color=light_blue]SPEED[/color], [color=yellow]FLIGHT[/color], and [color=red]POWER[/color] categories!
-	Miku: The [color=light_blue]SPEED[/color] are some of the most versatile, and have the most tools in their moveset. Their grounded speed is the fastest, and they have lots of tricks to get a burst of speed while airborne. While their horizontal speed from these tricks is strong, there's not much else to keep them in the air. So while they have the largest skill expression, they have to deal with all the challenges presented to them.
+	Miku: The [color=light_blue]SPEED[/color] characters are some of the most versatile, and have the most tools in their moveset. They can use their meter to Boost while grounded, and they have multiple abilities to get a burst of speed while airborne. While their horizontal speed from these air abilities are strong, there's not much else to keep them in the air. So while they have the largest skill expression, they have to deal with all the challenges presented to them.
 	Miku: On the other hand, [color=yellow]FLIGHT[/color] characters prefer the air! These characters are able to fly for a limited amount of time based on their remaining flight meter. These characters are slower since they don't have any tricks to get a burst of speed in the air. But by conquering the air, platforming challenges are no longer a threat to them!
-	Miku: Finally, we have [color=red]POWER[/color] characters! Their moveset presents a middle ground between the other types. They have good burst options in the air, and they can overcome obstacles by climbing over them. While their air tricks don't have the most powerful bursts of speed, they're still good options, making them strong all-around characters. 
+	Miku: Finally, we have [color=red]POWER[/color] characters! Their moveset presents a middle ground between the other types. They have good burst options in the air, and they can overcome obstacles by climbing over them. This makes them strong all-around characters. AND, they have a special Miku tracker, making them great allies to bring along if you need help finding ME within each floor!
 	set character_types.visible = false
-	Miku: However, not every character falls under these categories. Metal Sonic, for example, can fly and has two tricks in the air depending on whether you're holding up or not, so this gives a burst of horizontal speed, unlike other [color=yellow]FLIGHT[/color] characters.
+	Miku: However, not every character falls under these categories. Metal Sonic, for example, can [color=yellow]fly[/color] and has most of the abilities that [color=light_blue]speed[/color] have, like a Boost and an Air Boost.
 	Miku: And Sonic has unique abilities such as the Super Peelout and Drop Dash. 
 	Miku: So, it's in your best interest to try out a bunch of characters and find what fits your playstyle best!
 - Floors and Goal
 	set video.visible = true
+	set video_stream_player.visible = true
 	do video_stream_player.play()
 	Miku: During your playthrough, you'll find that no two floors are unique! That's right! Floors in this game are procedurally generated! 
 	Miku: Each floor in this game has a procedurally generated layout based on different smaller chunks of levels. The start and end are always the same, but everything in between will be different!
 	Miku: As you would expect in most 2D games, the bottom paths are slower and present more challenges, while the top paths are more open and quicker. Top paths generally take some extra effort to reach though, while the bottom path is a small punishment for not platforming correctly. Also, the top paths will not only reward you with a faster route, but sometimes with some extra height above the next chunk of level as well!
-	Miku: Even if this is the case, the more you play, the more familiar you will become with the different layouts, and you will find ways to go fast, even with randomized layouts! The spirit of the classic games still resonates here, even with the procedurally generated level design!
+	Miku: Additionally, why you might find some small debris of levels even above existing levels layouts. These areas in the sky will spawn randomly and reward you with even more rings!
+	Miku: While floors might be random, the more you play, the more familiar you will become with the different layouts, and you will find ways to go fast, even with randomized layouts! The spirit of the classic games still resonates here, even with the procedurally generated level design!
 	Miku: Regardless, the goal is always the same: reach the end of the level located on the other side to proceed to the next floor!
 	set video.visible = false
+	set video_stream_player.visible = false
 	do video_stream_player.stop()
+- Salvage
+	set video.visible = true
+	set salvage_video_stream_player.visible = true
+	do salvage_video_stream_player.play()
+	Miku: Oooooh, so spoooky!! Welcome to [color=red]SONIC ESCAPE's[/color] main horror attraction!
+	Miku: On its own, or between during your playthroughs, explore the depths of this first-person game mode where you must explore different procedurally generated maze-like levels and reach the elevator as the end goal!
+	Miku: Collect and use rings to purchase any items you find down there to bring back with you in your playthroughs. You'll find plenty of good loot and you can collect way more than you would normally earn in a playthrough without diving down there!
+	Miku: You can also find salvage which will be converted into rings alongside the items you buy, but you'll only get to keep them if you make it out of there alive...
+	Miku: Within the darkness lies many hazards to impede your [color=red]ESCAPE[/color] like spikes, pitfalls, landmines, and... some sort animatronic bear among other things. And the layout of can be tricky and scary to navigate. So make sure to steel yourself before jumping down that pit!
+	Miku: For players who find themselves having difficulties with the controls, viewing clarity, or with the jumpscares, there are settings to adjust that including a top-down view for the mode too!
+	set video.visible = false
+	set salvage_video_stream_player.visible = false
+	do salvage_video_stream_player.stop()
 - Bosses and Tips
 	set bosses.visible = true
 	Miku: Oh wow! Those are some unique faces that Sonic and co must fight!
 	Miku: Every fourth floor of your playthrough will present you with either a resting room of a boss fight! So make sure to keep the floor number in mind and bring as many rings as possible because you won't be able to get many rings inside the boss arena!
-	Miku: Make sure to learn their pattern because, while they are usually vulnerable to taking damage, some of their attacks will hurt you regardless! These are generally telegraphed, so keep an eye out before going in for the attack!
+	Miku: Make sure to learn their patterns because, while they are usually vulnerable to taking damage, some of their attacks will hurt you regardless! These are generally telegraphed, so keep an eye out before going in for the attack!
+	Miku: If you wanna fight them in a gauntlet or get some practice, the Boss Rush mode is always available to play freely and fight all the bosses!
 	Miku: These bosses all seem to come from worlds of their own and have gone through journeys we might never be able to understand, so it's easy to say that these guys are tough and won't go down without a fight! 
 	Miku: So, if I had some advice for beating up these baddies, I would say that giving them a good "stomping" will take them out quickly!
 	set bosses.visible = false

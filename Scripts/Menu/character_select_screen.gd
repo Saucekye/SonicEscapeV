@@ -8,6 +8,8 @@ extends Control
 @onready var bosses: Control = $TutorialElements/Bosses
 @onready var video: Control = $TutorialElements/Video
 @onready var video_stream_player: VideoStreamPlayer = $TutorialElements/Video/VideoStreamPlayer
+@onready var salvage_video_stream_player: VideoStreamPlayer = $TutorialElements/Video/SalvageVideoStreamPlayer2
+
 @onready var character_types: Control = $TutorialElements/CharacterTypes
 
 const CUSTOM_WINDOW := preload("res://Scripts/Menu/custom_window.gd")
@@ -35,6 +37,9 @@ func _ready():
 	Test.p2_mikus_saved = 0
 	Test.died_this_run = false
 	Test.super_start = false   # the code has to be put in again each time
+	# Make sure to reset the floor count after strating a boss rush
+	if Test.boss_rush:
+		Test.level = 0
 	Test.boss_rush = false     # START is a normal run; BOSS RUSH turns it on
 	Test.salvage_mode = false
 	Test.custom_run = []       # and not one of your own (those start from the Level Maker)
@@ -229,6 +234,7 @@ func _on_start_sprite_clicked(sprite: Sprite2D) -> void:
 	# Prevent multiple clicks during transition
 	#set_process_input(false)
 	#$Start/AudioStreamPlayer2.play()
+	# Reset floor count if player was previously in a boss rush
 	# FIXED: Await the fade and scene change
 	await fade_and_change_scene("res://Scenes/Level/test3.tscn")
 
