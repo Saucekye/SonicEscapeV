@@ -32,6 +32,7 @@ enum State { INACTIVE, INTRO, IDLE, ATTACKING, TRANSITION, DYING }
 # true: health is computed like the other bosses, clamp(Test.level * 2, 15, 50).
 # false: the max_health value below is used as is.
 @export var scale_health_with_level: bool = true
+@export_range(0.1, 1.0) var health_share := 0.65   ## his health vs the other bosses (was 1.0: too long)
 @export var max_health: int = 30
 # Phase 2's health bar, as a fraction of phase 1's max_health. In phase 1 his health never drops below 1:
 # reaching 1 HP starts the middle point (transition).
@@ -62,10 +63,22 @@ enum State { INACTIVE, INTRO, IDLE, ATTACKING, TRANSITION, DYING }
 # Only the text label moves (into its own CanvasLayer above the black); the song is not touched.
 @export var show_lyrics_over_black: bool = true
 
-@export_subgroup("Chase")
-# The player is constantly pushed to the left while the fight is active
-@export var chase_push_speed: float = 100.0
-@export var chase_phase_bonus: float = 0.5 # extra push per phase (0.5 = +50% in phase 2)
+@export_subgroup("Running (like the Sonic Advance 2 bosses)")
+# While the fight is on you're always running: the floor flies by, let go and you keep running in place,
+# hold right to get ahead, left to drop back
+@export var run_speed: float = 600.0 ## how fast the floor goes by
+@export var run_phase_bonus: float = 0.15 ## faster each phase (0.15 = +15%)
+@export var catch_up: bool = true ## between attacks he drops back to you, hangs there (hit him!), then races ahead
+@export var catch_up_gap: float = 120.0 ## how far ahead of you he stops when he drops back
+@export_range(0.0, 1.0, 0.05) var catch_up_drop: float = 1.0 ## how far down toward you he comes (0 = stays up, 1 = right above your head)
+@export var catch_up_extra_time: float = 1.2 ## he waits this much longer when he drops back, so there's time to hit him
+@export var float_px: float = 4.0 ## he floats up and down this many of his pixels, always (never dead still)
+@export var catch_up_hitbox: float = 1.8 ## his hitbox is this much bigger while he's down by you
+# His wind pushes you back like Super Silver's and Super Metal's (running into it you only feel some of it)
+@export var wind_push: float = 370.0 ## how hard it pushes you back toward the wall
+@export var gust_push: float = 1.8 ## a gust pushes this many times harder
+const WIND_COLS := [Color(1.0, 0.62, 0.8, 0.85), Color(1.0, 0.95, 0.75, 0.7), Color(1.0, 1.0, 1.0, 0.6)]   # petal pink, pale gold, white
+var _wind: Node2D
 
 @export_subgroup("Trail")
 # A constant trail behind him, pushed to the left so it looks like he is always moving to the right.
@@ -206,7 +219,7 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 
 @export_subgroup("2. Screen Wipe")
 # The rectangles that cover the screen, then it stays black.
-@export var transition_layer: int = 90 # CanvasLayer index of the black overlay (the lyrics use this + 1, the heart this + 2)
+@export var transition_layer: int = 5 # CanvasLayer index of the black overlay (the lyrics use this + 1, the heart this + 2)
 @export var wipe_start_delay: float = 0.0 # seconds after the surge ends (or after he leaves, if the surge is off)
 @export var wipe_rect_count: int = 5
 @export var wipe_stagger: float = 0.3 # delay between one rectangle and the next
@@ -288,6 +301,9 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 @export_subgroup("3. Heart: Hint")
 # Hint shown on screen (behind the heart) until the first dash. The finale's "Press Z" prompt uses the same font, size and colour.
 @export var dash_hint_text: String = "press and hold Z"
+@export var dash_hint_text_touch: String = "press and hold Jump"   ## on a phone (no Z there)
+@export var dash_hint_text_pad: String = "press and hold A"       ## with a controller
+@export var touch_dead_zone := 0.15     ## phone stick: free 360 movement, this little dead zone (the platforming one is much bigger)
 @export var dash_hint_font: Font # optional
 @export var dash_hint_font_size: int = 28
 @export var dash_hint_color: Color = Color(1, 1, 1, 0.55)
@@ -357,6 +373,7 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 # The landing spot never changes (exactly on the next pad), so a faster jump just lasts less time: the
 # heart rises and falls faster instead of overshooting.
 @export_range(0.05, 1.0, 0.05) var lilypad_first_jump_speed: float = 0.4 # first jump, as a fraction of lilypad_hop_speed
+@export var lilypad_speeds_up := false   ## hopping pad to pad speeds things up (jumps, walking, the stripes, attacks). Off: always the first jump's speed
 @export var lilypad_jump_speed_gain: float = 0.3 # added to that fraction for every consecutive jump
 @export var lilypad_jump_speed_max: float = 2.0 # cap, as a fraction of lilypad_hop_speed
 # Free (up/down/left/right) movement also speeds up with every consecutive jump.
@@ -398,9 +415,10 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 @export var bomb_tick_end_pitch: float = 2.0 # ...rising to this one right before the shot (2 = an octave higher)
 @export var bomb_launch_sound: AudioStream # the noise when the projectile is sent
 @export var bomb_explode_sound: AudioStream
+@export var bullet_sfx_db := -9.0   ## the heart section's bullets (bomb ticks, launches, bursts, deflects): quieter (was 0)
 @export var bomb_explode_volume_db: float = -8.0 # 0 = as loud as the file; -8 dB is about 60% quieter (several burst at once, so keep it low)
 @export var bomb_start_delay: float = 1.0 # pause after the lilypads before the first flower
-@export var bomb_flower_count: int = 8
+@export var bomb_flower_count: int = 4
 @export var bomb_flower_margin: float = 120.0 # distance from the right edge of the screen
 @export_range(0.0, 1.0, 0.05) var bomb_y_min: float = 0.15 # flowers appear at a random height between these (fractions of the screen)
 @export_range(0.0, 1.0, 0.05) var bomb_y_max: float = 0.85
@@ -426,7 +444,7 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 # Some words are blue: a dash breaks them (and gives a ring).
 @export var word_attack_enabled: bool = true
 @export var word_list: Array[String] = ["IMAGE", "DREAM", "QUANTITY", "KNIFE", "DOOR"] # the words that appear
-@export var word_wall_count: int = 6 # how many columns go by before the attack is over
+@export var word_wall_count: int = 3 # how many columns go by before the attack is over
 @export var word_blue_chance: float = 0.2 # chance for each word to be blue
 @export var word_start_delay: float = 1.0 # pause after the last flower, before the first column
 @export var word_wall_speed: float = 240.0 # px/s the columns move left
@@ -483,7 +501,7 @@ enum WallArt { STRETCH, TILE } # STRETCH: art is scaled to fill the block. TILE:
 @export_range(0.0, 1.0, 0.05) var rise_blue_chance: float = 0.2 # chance for each bullet to be blue
 @export var rise_blue_color: Color = Color(0.3, 0.7, 1.0)
 @export var rise_bullet_hit_size: Vector2 = Vector2(28.0, 28.0) # the part of a bullet that hurts (px); x is also the bullet's slot width
-@export var rise_row_count: int = 6 # how many rows go by before the attack is over
+@export var rise_row_count: int = 3 # how many rows go by before the attack is over
 @export var rise_start_delay: float = 1.0 # pause after the last shot of attack 4, before the first row
 @export var rise_speed: float = 240.0 # px/s the rows rise
 @export var rise_row_spacing: float = 380.0 # px from one row to the next
@@ -653,6 +671,11 @@ var _srng := RandomNumberGenerator.new()
 var _shared: bool = false
 var _shared_seed: int = 0
 var _running_stage: int = -1
+var _catch_up_tween: Tween
+var _lunge_ramp := 0.0       # 0..1: how up to speed a lunge is
+var _float_t := 0.0          # his float: he never hangs dead still
+var _float_base := Vector2.INF
+const FloweryRun := preload("res://Scenes/Boss/flowery/flowery_run.gd")
 var _my_ready: int = -1 # the stage we are waiting to start
 var _ready_players: Dictionary = {}
 var _go_stage: int = -1
@@ -1092,7 +1115,7 @@ func _ready() -> void:
 	_srng.randomize()
 	_setup_camera()
 	if scale_health_with_level:
-		max_health = min(75, max(15, Test.level * 2))
+		max_health = maxi(roundi(min(75, max(15, Test.level * 2)) * health_share), 8)
 	max_health = Test.boss_health(max_health)
 	health = max_health
 	timer.one_shot = true
@@ -1117,6 +1140,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	# Safety: never leave the game stuck in slow motion, or the players frozen
 	Engine.time_scale = 1.0
+	FloweryRun.stop(get_tree())
 	_unfreeze_players()
 
 
@@ -1725,7 +1749,7 @@ func play_intro(boss_anim: StringName, voice: AudioStream) -> void:
 		voice_player.stream = voice
 		voice_player.play()
 		length = maxf(length, voice.get_length())
-	await get_tree().create_timer(length).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(length).timeout
 
 
 func _player_entrance(p: Node2D) -> void:
@@ -1858,23 +1882,50 @@ func _update_trail(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_float_t += delta
+	if sprite:
+		if _float_base == Vector2.INF:
+			_float_base = sprite.offset
+		sprite.offset.y = _float_base.y + (0.0 if _lunging else roundf(sin(_float_t * 2.4) * float_px))
 	_push_player_left(delta)
 	_home_in(delta)
+	_keep_off_ceiling()
 	_move_heart(delta)
+
+
+# During the fight he never goes up by the ceiling (his exit into the middle part still flies him off the top)
+@export var ceiling_margin: float = 170.0 ## he stays at least this far below the top of the screen while fighting
+func _keep_off_ceiling() -> void:
+	if sprite == null or not (state == State.IDLE or state == State.ATTACKING):
+		return
+	var view: Rect2 = get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()
+	var top := view.position.y + ceiling_margin
+	if sprite.global_position.y < top:
+		sprite.global_position.y = lerpf(sprite.global_position.y, top, 0.35)
 
 
 # ---------------- CHASE PUSH ----------------
 func _push_player_left(delta: float) -> void:
-	if state == State.INACTIVE or state == State.INTRO or state == State.TRANSITION or state == State.DYING:
+	var speed := run_speed * (1.0 + phase * run_phase_bonus)
+	FloweryRun.floor_speed(get_parent(), speed)
+	if state == State.INACTIVE or state == State.INTRO or state == State.TRANSITION or state == State.DYING \
+			or active_player == null or not is_instance_valid(active_player):
+		FloweryRun.stop(get_tree())
+		if is_instance_valid(_wind):
+			_wind.visible = false
 		return
-	if active_player == null or not is_instance_valid(active_player):
-		return
-	var push_speed := chase_push_speed * (1.0 + phase * chase_phase_bonus)
-	# move_and_collide respects walls, so the player can be pinned against the edge
-	# Online each machine pushes only its own player
-	for p in (_my_players() if _online() else BossTargets.ours(get_tree())):
-		if p is CharacterBody2D:
-			p.move_and_collide(Vector2.LEFT * push_speed * delta)
+	# Online each machine runs only its own players
+	var players: Array = _my_players() if _online() else BossTargets.ours(get_tree())
+	FloweryRun.run(players, speed, delta)
+	# and his wind pushes you back (it eases off while he's dropped back to you)
+	if not is_instance_valid(_wind):
+		_wind = preload("res://Scenes/LevelChunks/psychic_wind.gd").new()
+		_wind.px = 1.125
+		_wind.cols = WIND_COLS
+		add_child(_wind)
+	_wind.visible = true
+	var calm := 0.3 if _catch_up_tween and _catch_up_tween.is_valid() and _catch_up_tween.is_running() else 1.0
+	_wind.push(players, wind_push, gust_push, delta, calm)
 
 
 # ---------------- PLAYER TRACKING ----------------
@@ -1899,8 +1950,8 @@ func _home() -> Vector2:
 
 # Moves the sprite back to the idle point. Stored in _active_tween so _die() can kill it.
 func _return_home() -> void:
-	_active_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_active_tween.tween_property(sprite, "global_position", _home(), home_return_time)
+	_active_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)   # eases into place
+	_active_tween.tween_property(sprite, "global_position", _home(), home_return_time * 1.4)
 	await _active_tween.finished
 
 
@@ -1920,6 +1971,12 @@ func _enter_idle() -> void:
 	hits_while_idle = 0
 	_play_anim(&"Floweridle")
 	timer.start(idle_times[min(phase, idle_times.size() - 1)])
+	if catch_up and not _is_client():
+		var t := timer.wait_time + catch_up_extra_time
+		_catch_up_tween = FloweryRun.catch_up(self, sprite, _home(), active_player, t, catch_up_gap, catch_up_drop,
+				hit_box.get_node_or_null("CollisionShape2D"), catch_up_hitbox)
+		if _catch_up_tween:
+			timer.start(t)
 
 
 func _on_timer_timeout() -> void:
@@ -1947,6 +2004,7 @@ func _pick_next_attack() -> void:
 # ---------------- ATTACK HELPERS ----------------
 func _begin_attack() -> int:
 	timer.stop()
+	_stop_catch_up()
 	state = State.ATTACKING
 	_attack_token += 1
 	return _attack_token
@@ -2032,6 +2090,7 @@ func attack_Jarona() -> void:
 		_lunge_hit_player = false
 		_deflected = false
 		_lunging = true
+		_lunge_ramp = 0.0
 		_lunge_id += 1
 		attack_box.set_deferred("monitoring", true)
 
@@ -2058,7 +2117,7 @@ func attack_Jarona() -> void:
 			speed = min(speed + jarona1SpeedIncrease, jarona1MaxSpeed)
 			telegraphAttack = max(telegraphAttack - 0.08, 0.15)
 
-		await get_tree().create_timer(0.15).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(0.15).timeout
 		if _stale(t): return
 
 	await _play_and_wait(&"Idle")
@@ -2093,6 +2152,7 @@ func attack_Jarona2() -> void:
 		_lunge_hit_player = false
 		_deflected = false
 		_lunging = true
+		_lunge_ramp = 0.0
 		_lunge_id += 1
 		attack_box.set_deferred("monitoring", true)
 
@@ -2120,7 +2180,7 @@ func attack_Jarona2() -> void:
 			speed = min(speed + jarona1SpeedIncrease, jarona1MaxSpeed)
 			telegraphAttack = max(telegraphAttack - 0.08, 0.15)
 
-		await get_tree().create_timer(0.15).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(0.15).timeout
 		if _stale(t): return
 
 	await _play_and_wait(&"recoverJarona")
@@ -2148,7 +2208,7 @@ func attack_Jarona3() -> void:
 		_spawn_wall(dir)
 		if i < jarona3Count - 1:
 			# Every wall moves at the same speed, so a time gap of spacing / speed gives a constant distance
-			await get_tree().create_timer(jarona3Spacing / maxf(jarona3Speed, 1.0)).timeout
+			await (Engine.get_main_loop() as SceneTree).create_timer(jarona3Spacing / maxf(jarona3Speed, 1.0)).timeout
 			if _stale(t): return
 
 	await _play_and_wait(&"recoverJarona")
@@ -2387,7 +2447,8 @@ func _home_in(delta: float) -> void:
 		return
 
 	var to_player := active_player.global_position - sprite.global_position
-	var step := _lunge_speed * delta
+	_lunge_ramp = minf(_lunge_ramp + delta / 0.25, 1.0)   # gets up to speed over a moment
+	var step := _lunge_speed * lerpf(0.35, 1.0, _lunge_ramp * _lunge_ramp) * delta
 	if to_player.length() <= step:
 		sprite.global_position = active_player.global_position
 	else:
@@ -2416,7 +2477,7 @@ func _recoil() -> void:
 	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(sprite, "global_position", sprite.global_position - _lunge_dir * jarona1RecoilDistance, jarona1RecoilTime)
 	await tween.finished
-	await get_tree().create_timer(0.25).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.25).timeout
 
 
 # ---------------- PLAYER DAMAGE ----------------
@@ -2911,7 +2972,8 @@ func _surge_grab() -> void:
 	await tw.finished
 
 	if made_visual:
-		visual.queue_free()
+		if is_instance_valid(visual):   # (may be gone already)
+			visual.queue_free()
 		sprite.visible = true
 
 
@@ -2979,7 +3041,7 @@ func _spawn_stripes() -> void:
 # 1.0 at the normal speed; every consecutive lilypad bounce adds stripes_chain_boost, up to stripes_max_multiplier.
 # It drops back to 1.0 on its own when the chain resets (the heart stops jumping), and the stripes ease towards it.
 func _stripes_speed_multiplier() -> float:
-	return minf(1.0 + stripes_chain_boost * float(lilypad_chain), maxf(stripes_max_multiplier, 1.0))
+	return minf(1.0 + stripes_chain_boost * float(_speed_chain()), maxf(stripes_max_multiplier, 1.0))
 
 
 # ---------------- TRANSITION: PLAYER HEART ----------------
@@ -3141,6 +3203,9 @@ func _move_heart(delta: float) -> void:
 	_update_heart_charge(delta)
 
 	var dir := Input.get_vector(heart_action_left, heart_action_right, heart_action_up, heart_action_down)
+	var touch := _touch_stick()
+	if touch != Vector2.ZERO:
+		dir = touch   # phone: the stick itself, any angle, any amount
 	if _heart_locked:
 		dir = Vector2.ZERO # locked in place until the first lilypad is reached
 
@@ -3415,13 +3480,18 @@ func _shift_world(dx: float) -> void:
 
 
 # Jump speed as a fraction of lilypad_hop_speed: slow on the first jump, faster on each consecutive one.
+# The chain count the speeds go by: none when hopping doesn't speed things up
+func _speed_chain() -> int:
+	return lilypad_chain if lilypad_speeds_up else 0
+
+
 func _jump_speed_factor() -> float:
-	return minf(lilypad_first_jump_speed + lilypad_jump_speed_gain * maxf(float(lilypad_chain - 1), 0.0), lilypad_jump_speed_max)
+	return minf(lilypad_first_jump_speed + lilypad_jump_speed_gain * maxf(float(_speed_chain() - 1), 0.0), lilypad_jump_speed_max)
 
 
 # Walk speed multiplier: 1.0 normally, higher while the heart keeps jumping.
 func get_strafe_multiplier() -> float:
-	return minf(1.0 + lilypad_strafe_gain * lilypad_chain, lilypad_strafe_max)
+	return minf(1.0 + lilypad_strafe_gain * _speed_chain(), lilypad_strafe_max)
 
 
 # Moves the heart along the jump. Size follows a half sine (up, then back down); the dash trail stays on.
@@ -3519,7 +3589,7 @@ func _run_lilypad_attack() -> void:
 		return
 
 	# 2) the pattern, repeated
-	await get_tree().create_timer(lilypad_attack_start_delay).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(lilypad_attack_start_delay).timeout
 	var spacing := _pattern_spacing()
 	_attack_pad_spacing = spacing
 	_last_pad_y = -1.0
@@ -3532,7 +3602,7 @@ func _run_lilypad_attack() -> void:
 			# "spacing" from it. Spacing is measured from the previous pad, not from a timer, so every
 			# pad + cacti combo is the same distance from the next whatever the jumps do to the scroll.
 			while is_instance_valid(prev_pad) and prev_pad.position.x + spacing > spawn_x:
-				await get_tree().process_frame
+				await (Engine.get_main_loop() as SceneTree).process_frame
 				if _lily_over():
 					return
 			if is_instance_valid(prev_pad):
@@ -3543,7 +3613,7 @@ func _run_lilypad_attack() -> void:
 
 	# 3) once the last combo has gone by, the next attack
 	while is_instance_valid(prev_pad):
-		await get_tree().process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
 		if _lily_over():
 			return
 	_attack_pad_spacing = 0.0
@@ -3562,7 +3632,7 @@ func _pattern_spacing() -> float:
 # Uses the same numbers as the jump itself (jump speed and strafe speed for the chain it is likely to be at,
 # the drifting of the pads, the reaction time) and keeps a safety margin.
 func _max_pad_dy(spacing: float) -> float:
-	var chain := lilypad_chain + 2 # chain count when the heart jumps off the previous pad (worst case: later = shorter jumps)
+	var chain := lilypad_chain + 2 if lilypad_speeds_up else 0 # chain count when the heart jumps off the previous pad (worst case: later = shorter jumps)
 	var factor := minf(lilypad_first_jump_speed + lilypad_jump_speed_gain * float(maxi(chain - 1, 0)), lilypad_jump_speed_max)
 	var jump_speed := maxf(lilypad_hop_speed * factor, 1.0)
 	var strafe := heart_speed * minf(1.0 + lilypad_strafe_gain * float(chain), lilypad_strafe_max)
@@ -3655,7 +3725,7 @@ func _bomb_flowers_sequence() -> void:
 		var angle_offset := float(i) * TAU / float(maxi(bomb_bullet_count, 1)) * 0.5
 		_run_bomb_flower(y, fuse, proj_speed, bullet_speed, angle_offset) # runs on its own
 		if i < count - 1:
-			await get_tree().create_timer(interval).timeout
+			await (Engine.get_main_loop() as SceneTree).create_timer(interval).timeout
 		# Faster and faster
 		interval = maxf(interval * bomb_interval_factor, bomb_min_interval)
 		fuse = maxf(fuse * bomb_fuse_factor, bomb_min_fuse)
@@ -3663,7 +3733,7 @@ func _bomb_flowers_sequence() -> void:
 		bullet_speed *= bomb_bullet_speed_gain
 	# Done once the last flower has exploded
 	while _bomb_flowers_alive > 0:
-		await get_tree().process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
 		if _attacks_over():
 			return
 
@@ -3716,7 +3786,7 @@ func _bomb_flower_body(y: float, fuse: float, proj_speed: float, bullet_speed: f
 				reticle.queue_free()
 			return
 		var progress := elapsed / maxf(fuse, 0.01)
-		_play_heart_sfx(bomb_tick_sound, lerpf(bomb_tick_start_pitch, bomb_tick_end_pitch, progress))
+		_play_heart_sfx(bomb_tick_sound, lerpf(bomb_tick_start_pitch, bomb_tick_end_pitch, progress), bullet_sfx_db)
 		var wait := lerpf(bomb_tick_start_interval, bomb_tick_end_interval, progress)
 		wait = minf(maxf(wait, 0.02), fuse - elapsed) # never longer than what is left of the fuse
 		await get_tree().create_timer(wait).timeout
@@ -3727,7 +3797,7 @@ func _bomb_flower_body(y: float, fuse: float, proj_speed: float, bullet_speed: f
 		return
 
 	# The noise, then the projectile flies in from outside the screen
-	_play_heart_sfx(bomb_launch_sound)
+	_play_heart_sfx(bomb_launch_sound, 1.0, bullet_sfx_db)
 	var from := _ray_to_screen_edge(flower.position, bomb_projectile_from, rect) + bomb_projectile_from.normalized() * 60.0
 	var proj := _make_art(bomb_projectile_texture, bomb_projectile_scale, 12.0, Color(1.0, 0.9, 0.3))
 	proj.position = from
@@ -3748,7 +3818,7 @@ func _bomb_flower_body(y: float, fuse: float, proj_speed: float, bullet_speed: f
 func _explode_flower(flower: Node2D, bullet_speed: float, angle_offset: float) -> void:
 	var pos := flower.position
 	flower.queue_free()
-	_play_heart_sfx(bomb_explode_sound, 1.0, bomb_explode_volume_db)
+	_play_heart_sfx(bomb_explode_sound, 1.0, bomb_explode_volume_db + bullet_sfx_db)
 	var count := maxi(bomb_bullet_count, 1)
 	var bounds := _screen_rect().grow(260.0)
 	var rng := _srng
@@ -3820,7 +3890,7 @@ func _run_word_attack() -> void:
 		if prev != null:
 			# Same idea as the lilypads: each column is placed exactly "spacing" after the one before
 			while is_instance_valid(prev) and prev.get_x() + word_wall_spacing > spawn_x:
-				await get_tree().process_frame
+				await (Engine.get_main_loop() as SceneTree).process_frame
 				if _attacks_over():
 					return
 			if is_instance_valid(prev):
@@ -3831,7 +3901,7 @@ func _run_word_attack() -> void:
 
 	# The attack is over once the last column has gone by
 	while is_instance_valid(prev):
-		await get_tree().process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
 		if _attacks_over():
 			return
 
@@ -3931,14 +4001,14 @@ func _run_ricochet_attack() -> void:
 			return
 		_spawn_ricochet(speed)
 		if i < count - 1:
-			await get_tree().create_timer(interval).timeout
+			await (Engine.get_main_loop() as SceneTree).create_timer(interval).timeout
 		# Faster and faster
 		interval = maxf(interval * ricochet_interval_factor, ricochet_min_interval)
 		speed = minf(speed * ricochet_speed_gain, ricochet_max_speed)
 
 	# The attack is over once every shot has left the screen
-	while not get_tree().get_nodes_in_group("heart_ricochet").is_empty():
-		await get_tree().process_frame
+	while not (Engine.get_main_loop() as SceneTree).get_nodes_in_group("heart_ricochet").is_empty():
+		await (Engine.get_main_loop() as SceneTree).process_frame
 		if _attacks_over():
 			return
 
@@ -3967,7 +4037,7 @@ func _spawn_ricochet(speed: float) -> void:
 func _deflect_ricochet(h: Node) -> void:
 	if h.has_method("fly_off"):
 		h.fly_off(ricochet_flyoff_direction, ricochet_flyoff_speed)
-	_play_heart_sfx(ricochet_deflect_sound)
+	_play_heart_sfx(ricochet_deflect_sound, 1.0, bullet_sfx_db)
 	_pushback_heart(true) # runs on its own
 
 
@@ -3987,7 +4057,7 @@ func _run_rising_attack() -> void:
 		if prev != null:
 			# Same idea as the word walls: each row is placed exactly "spacing" after the one before
 			while is_instance_valid(prev) and prev.position.y + rise_row_spacing > spawn_y:
-				await get_tree().process_frame
+				await (Engine.get_main_loop() as SceneTree).process_frame
 				if _attacks_over():
 					return
 			if is_instance_valid(prev):
@@ -3998,7 +4068,7 @@ func _run_rising_attack() -> void:
 
 	# The attack is over once the last row has gone by
 	while is_instance_valid(prev):
-		await get_tree().process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
 		if _attacks_over():
 			return
 
@@ -4146,7 +4216,7 @@ func _run_finale_body() -> void:
 		voice_player.play()
 		await get_tree().create_timer(finale_voice.get_length()).timeout
 	else:
-		await get_tree().create_timer(finale_voice_pause).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(finale_voice_pause).timeout
 	if not _finale_alive():
 		return
 
@@ -4212,7 +4282,8 @@ func _run_finale_body() -> void:
 	if clasher == _heart:
 		clasher.visible = false
 	else:
-		clasher.queue_free()
+		if is_instance_valid(clasher):   # (may be gone already)
+			clasher.queue_free()
 
 	# 5) he has stopped and the video covers the frame: it plays, then a quick fade to white
 	await _finale_video_and_white()
@@ -4245,7 +4316,7 @@ func _prepare_finale_video() -> void:
 	# A paused player that never ran shows nothing, so it runs for two frames (silently), then stops on the frame
 	video.play()
 	await get_tree().process_frame
-	await get_tree().process_frame
+	await (Engine.get_main_loop() as SceneTree).process_frame
 	if is_instance_valid(video):
 		video.paused = true
 	_finale_video_ready = true
@@ -4281,14 +4352,14 @@ func _finale_video_and_white() -> void:
 		video.position = Vector2.ZERO # exactly covering the frame, whatever the slide left it at
 
 		if finale_video_start_delay > 0.0:
-			await get_tree().create_timer(finale_video_start_delay).timeout
+			await (Engine.get_main_loop() as SceneTree).create_timer(finale_video_start_delay).timeout
 			if not _finale_alive() or not is_instance_valid(video):
 				return
 
 		# Now it plays for real, from the frame it was paused on
 		video.volume_db = finale_video_volume_db
 		video.paused = false
-		await get_tree().process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
 
 		# Length of the video: typed in, or asked from the stream (Theora can't report it, so this is usually 0)
 		var length := finale_video_length
@@ -4307,7 +4378,7 @@ func _finale_video_and_white() -> void:
 			# The white fade starts so that it ends together with the video
 			if white_tween == null and length > 0.0 and video.get_stream_position() >= length - fade:
 				white_tween = _start_white_fade(white, fade)
-			await get_tree().process_frame
+			await (Engine.get_main_loop() as SceneTree).process_frame
 		if not _finale_alive():
 			return
 
@@ -4660,7 +4731,7 @@ func _finale_timing_meter(center: Vector2) -> float:
 	var elapsed := 0.0
 	var closeness := 0.0
 	while elapsed < total:
-		await get_tree().process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
 		if not is_inside_tree():
 			return 0.0
 		elapsed += get_process_delta_time()
@@ -4679,7 +4750,7 @@ func _finale_timing_meter(center: Vector2) -> float:
 		else:
 			var waited := 0.0
 			while _press < 0.0 and waited < 3.0 and is_inside_tree():
-				await get_tree().process_frame
+				await (Engine.get_main_loop() as SceneTree).process_frame
 				waited += get_process_delta_time()
 			closeness = maxf(_press, 0.0)
 
@@ -4781,7 +4852,7 @@ func _set_chain(count: int) -> void:
 # 1.0 normally; grows with every consecutive jump until the heart stops jumping. For later attacks:
 # multiply their speed (or divide their delays) by this.
 func get_chain_speed_multiplier() -> float:
-	return minf(1.0 + lilypad_chain_speed_step * lilypad_chain, lilypad_chain_speed_max)
+	return minf(1.0 + lilypad_chain_speed_step * _speed_chain(), lilypad_chain_speed_max)
 
 
 # ---------------- TRANSITION: HEART vs ATTACKS ----------------
@@ -4841,12 +4912,34 @@ func _spawn_test_hazard() -> void:
 
 # ---------------- TRANSITION: DASH HINT ----------------
 # Faded text on the screen that stays until the first dash.
+# The phone's on-screen controls (null on PC)
+func _touch_controls() -> Node:
+	if not Test.mobile:
+		return null
+	return get_tree().get_first_node_in_group("touch_controls")
+
+
+# Where the phone stick is pushed, -1..1, with only a small dead zone (ZERO if not touched)
+func _touch_stick() -> Vector2:
+	var tc := _touch_controls()
+	if tc == null:
+		return Vector2.ZERO
+	var v: Vector2 = tc.get("_stick_vec")
+	if v.length() < touch_dead_zone:
+		return Vector2.ZERO
+	return v.normalized() * inverse_lerp(touch_dead_zone, 1.0, minf(v.length(), 1.0))
+
+
 func _spawn_dash_hint() -> void:
 	if _dash_hint_done or dash_hint_text.is_empty():
 		return
 	var rect := _screen_rect()
 	_dash_hint = Label.new()
 	_dash_hint.text = dash_hint_text
+	if _touch_controls():
+		_dash_hint.text = dash_hint_text_touch
+	elif not Input.get_connected_joypads().is_empty():
+		_dash_hint.text = dash_hint_text_pad
 	_dash_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_dash_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_dash_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4965,7 +5058,16 @@ func _unfreeze_players() -> void:
 
 
 # ---------------- DEATH ----------------
+func _stop_catch_up() -> void:
+	if _catch_up_tween and _catch_up_tween.is_valid():
+		_catch_up_tween.kill()
+	var shape := hit_box.get_node_or_null("CollisionShape2D") as Node2D
+	if shape:
+		shape.scale = Vector2.ONE
+
+
 func _die() -> void:
+	_stop_catch_up()
 	if halfway_transition:
 		return # phase 1 only ends through the finale (phase1_finished); it is never a defeat
 	state = State.DYING

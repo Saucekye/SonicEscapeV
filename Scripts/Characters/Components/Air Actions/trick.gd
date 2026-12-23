@@ -23,11 +23,7 @@ func action() -> void:
 		if not player.insta_used:
 			player.insta_shield()
 		player.my_meter += Test.trick_meter(2, player)
-		GlobalCanvasLayer.tricks += 1
-		if player.input_prefix == "p2_":
-			Test.p2_tricks_done += 1   # co-op: Player 2's own score
-		else:
-			Test.tricks_done += 1   # run total, scored on the results screen
+		player.count_tricks(1)   # the chain and the run total (shared in co-op)
 		player.boost_sprite.visible = false
 		
 	var tricks = ["trick1", "trick2", "trick3", "trick4"]

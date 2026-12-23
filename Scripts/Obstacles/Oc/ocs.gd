@@ -61,6 +61,8 @@ func _ready():
 		$Label.text = item_labels[idx] if idx < item_labels.size() else ""
 
 	$Label.visible = false
+	$Sprite2D.flip_h = false   # never flipped: the way their artist drew them
+	$Area2DFacePlayer.monitoring = false
 	$Attackbox.monitorable = false
 	$Attackbox.monitoring = false
 
@@ -84,6 +86,9 @@ var spawn_safe := SPAWN_SAFE_TIME
 var knocked_off := false
 
 func _physics_process(delta):
+	if knocked_off:
+		_fall_off_screen(delta)
+		return
 	if spawn_safe > 0.0:
 		spawn_safe -= delta
 		# Blink while invincible, in boss fights only
@@ -210,8 +215,7 @@ func _physics_process(delta):
 	# --------------------------------------------------
 	# SPRITE FACES PLAYER (LABEL STAYS STATIC)
 	# --------------------------------------------------
-	if current_player:
-		$Sprite2D.flip_h = not(current_player.global_position.x > global_position.x)
+	pass   # (they don't turn to face you: always drawn the way their artist drew them)
 
 
 func _in_ground() -> bool:
@@ -315,10 +319,7 @@ func disable_physics(by = null):
 	if by != null:
 		set_meta("by_p2", by.get("input_prefix") == "p2_")   # whose score she counts for
 
-	if not can_be_picked_up:
-		return
-
-	is_being_held = true
+	is_being_held = true   # (the player only finds her by her pickup area now, so she always goes with them)
 	_carrier = by
 	_z_before = z_index
 	if by != null and by is CanvasItem:
@@ -381,3 +382,38 @@ func _on_area_2d_face_player_area_entered(area: Area2D) -> void:
 func _on_area_2d_face_player_area_exited(area: Area2D) -> void:
 	if area.is_in_group("Player"):
 		current_player = null
+
+
+# Hit while carrying her: she's knocked off and tumbles off the screen, like Miku
+const KNOCK_SIDE := 320.0
+const KNOCK_UP := -620.0
+const KNOCK_GRAVITY := 1800.0
+
+func knock_off(dir_x: float) -> void:
+	if knocked_off or spawn_safe > 0.0:
+		return
+	knocked_off = true
+	set_meta("lost", true)
+	if dir_x == 0.0:
+		dir_x = [-1.0, 1.0].pick_random()
+	is_being_held = false
+	is_spinning = false
+	set_item_group(false)
+	collision_layer = 0
+	collision_mask = 0
+	$CollisionShape2D.set_deferred("disabled", true)
+	for a in [$Area2D2Pickup, $Area2DFacePlayer, $Attackbox]:
+		a.set_deferred("monitoring", false)
+		a.set_deferred("monitorable", false)
+	$Label.visible = false
+	z_index = 60
+	velocity = Vector2(dir_x * KNOCK_SIDE, KNOCK_UP)
+	spin_speed = dir_x * 14.0
+	GlobalSignals.emit_signal("camerashake")
+	get_tree().create_timer(3.0, false).timeout.connect(queue_free)
+
+
+func _fall_off_screen(delta: float) -> void:
+	velocity.y += KNOCK_GRAVITY * delta
+	global_position += velocity * delta
+	rotation += spin_speed * delta

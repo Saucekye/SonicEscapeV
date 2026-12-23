@@ -163,36 +163,198 @@ static func _spark_texture() -> Texture2D:
 	return _spark_tex
 
 
-# The transformation: the emeralds circle him, close in, and he bursts gold
-func transform_show(duration: float = 0.8, slow: float = 0.3) -> void:
+# The transformation, like a cutscene: time stops, black bars, the world goes dark round him and the camera
+# pushes in; the 7 emeralds appear one by one and circle him, faster and closer, while he flickers between
+# his normal and super colours; then a flash, the burst, and everything comes back
+@export var cine_dim := 0.72            ## how dark the world goes round him
+@export var cine_bars := 0.11           ## black bars, part of the screen height each
+@export var cine_push := 1.5            ## camera push-in (rounded to whole pixels)
+@export var cine_gem_gap := 0.11        ## seconds between each emerald appearing
+@export var cine_spin := 0.85           ## seconds they spin in
+@export var cine_radius := 78.0         ## how far round him they start
+
+func transform_show(_duration: float = 0.8, _slow: float = 0.3) -> void:
+	var tree := get_tree()
+	var spr: Sprite2D = player.get_node("Sprite2D")
+	var gold_tex: Texture2D = spr.texture
+	var plain_tex = player.get("_texture_before")
+	var gold_mat: Material = spr.material
+	var plain_mat = player.get("_fx_before").get("sprite", null) if player.get("_fx_before") is Dictionary else null
+	player.set("super_showing", true)
+	if plain_tex:
+		spr.texture = plain_tex   # still himself until the flash
+		spr.material = plain_mat
+	visible = false
+	var frozen := not Net.online
+	if frozen:
+		Engine.time_scale = 0.0001   # everything stops but the show
+	# Bars, the dark, the push-in
+	var bars := _cine_bars()
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0)
+	dim.size = Vector2(8000, 6000)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.z_index = player.z_index - 1
+	get_parent().add_child(dim)
+	dim.global_position = player.global_position - dim.size * 0.5
+	_real(dim.create_tween()).tween_property(dim, "color:a", cine_dim, 0.3)
+	var cam := get_viewport().get_camera_2d()
+	var zoom_before := cam.zoom if cam else Vector2.ONE
+	if cam:
+		_real(cam.create_tween()).tween_property(cam, "zoom", _pixel_zoom(cam, cine_push), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_tone(0.7)
+	await _wait(tree, 0.35)
+	# The emeralds, one by one, each with a note
 	var gems: Array[Sprite2D] = []
 	for i in EMERALDS.size():
 		var g := Sprite2D.new()
 		g.texture = EMERALDS[i]
 		g.hframes = EMERALD_FRAMES
-		g.frame = i % EMERALD_FRAMES
-		g.scale = Vector2.ONE * emerald_size / (EMERALDS[i].get_height() * 0.4)   # the gem fills about 40% of its frame
-		g.z_index = 6
-		add_child(g)
+		g.scale = Vector2.ONE * emerald_size / (EMERALDS[i].get_height() * 0.4)
+		g.z_index = player.z_index + 2
+		get_parent().add_child(g)
+		var a := TAU * i / EMERALDS.size() - PI / 2.0
+		g.global_position = player.global_position + Vector2(cos(a), sin(a) * 0.6) * cine_radius
+		g.modulate.a = 0.0
+		_real(g.create_tween()).tween_property(g, "modulate:a", 1.0, 0.08)
 		gems.append(g)
-	Engine.time_scale = slow
+		_tone(0.9 + i * 0.1)
+		await _wait(tree, cine_gem_gap)
+	await _wait(tree, 0.15)
+	# Spin in, faster and closer; he flickers between himself and super
 	var t := 0.0
-	while t < duration and is_inside_tree():
-		var k := t / duration
-		var radius := lerpf(95.0, 0.0, k * k)
+	var start := Time.get_ticks_msec()
+	var last := start
+	var spun := 0.0
+	while t < cine_spin and is_instance_valid(player):
+		var k := t / cine_spin
+		var now := Time.get_ticks_msec()
+		spun += (1.5 + 10.0 * k * k) * (now - last) / 1000.0   # real time: the game's is stopped
+		last = now
+		var radius := lerpf(cine_radius, 6.0, k * k)
 		for i in gems.size():
-			var a := TAU * i / gems.size() + k * TAU * 1.6
-			gems[i].position = Vector2(cos(a), sin(a) * 0.6) * radius
-			gems[i].frame = (int(t * emerald_spin_fps) + i) % EMERALD_FRAMES
-			gems[i].modulate.a = 1.0 - maxf(0.0, k - 0.8) * 5.0
-		await get_tree().process_frame
-		t += get_process_delta_time() / maxf(Engine.time_scale, 0.01)
+			var a := TAU * i / gems.size() - PI / 2.0 + spun
+			gems[i].global_position = player.global_position + Vector2(cos(a), sin(a) * 0.6) * radius
+			gems[i].frame = (int(t * emerald_spin_fps * (1.0 + 2.0 * k)) + i) % EMERALD_FRAMES
+		if plain_tex:
+			var rate := lerpf(5.0, 22.0, k)   # flicker, quicker and quicker
+			var on := int(t * rate) % 2 == 1 and k > 0.25
+			spr.texture = gold_tex if on else plain_tex
+			spr.material = gold_mat if on else plain_mat
+		await tree.process_frame
+		t = (Time.get_ticks_msec() - start) / 1000.0
 	for g in gems:
-		g.queue_free()
-	Engine.time_scale = 1.0
+		if is_instance_valid(g):   # (may be gone already)
+			g.queue_free()
+	# The flash: he's super
+	if is_instance_valid(player):
+		spr.texture = gold_tex
+		spr.material = gold_mat
+	visible = true
+	if is_instance_valid(player):
+		player.set("super_showing", false)
+	_flash()
+	_tone(1.0, true)
+	if frozen:
+		Engine.time_scale = 1.0
 	burst()
-	vfx("spark", global_position, get_parent(), VFX_TRANSFORM_SIZE)
-	impact(global_position, get_parent())
+	vfx("spark", global_position, get_parent(), 1.125)   # same pixels as the characters
+	var c := get_viewport().get_camera_2d()
+	if c and c.has_method("kick"):
+		c.kick(14.0, 0.4)
+	# Back to the game
+	var out := dim.create_tween()
+	out.tween_property(dim, "color:a", 0.0, 0.4)
+	out.tween_callback(dim.queue_free)
+	if cam and is_instance_valid(cam):
+		cam.create_tween().tween_property(cam, "zoom", zoom_before, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_bars_out(bars)
+
+
+# Tweens that run while time is stopped
+func _real(tw: Tween) -> Tween:
+	tw.set_ignore_time_scale(true)
+	return tw
+
+
+func _wait(tree: SceneTree, time: float) -> Signal:
+	return tree.create_timer(time, true, false, true).timeout
+
+
+# The camera pushed in by about "by", landing on whole screen pixels per art pixel
+func _pixel_zoom(cam: Camera2D, by: float) -> Vector2:
+	var apws: float = cam.get("art_pixel_world_size") if cam.get("art_pixel_world_size") else 1.125
+	var stretch: float = cam.call("_screen_stretch") if cam.has_method("_screen_stretch") else 1.0
+	var n: float = maxf(1.0, roundf(cam.zoom.x * apws * stretch))
+	var n2: float = maxf(n + 1.0, roundf(n * by))
+	return Vector2.ONE * n2 / (apws * stretch)
+
+
+func _cine_bars() -> CanvasLayer:
+	var layer := CanvasLayer.new()
+	layer.layer = 85
+	for top in [true, false]:
+		var r := ColorRect.new()
+		r.color = Color.BLACK
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.anchor_right = 1.0
+		r.anchor_top = 0.0 if top else 1.0
+		r.anchor_bottom = r.anchor_top
+		r.offset_top = 0.0
+		r.offset_bottom = 0.0
+		r.set_meta("top", top)
+		layer.add_child(r)
+	get_tree().current_scene.add_child(layer)
+	var h: float = get_viewport().get_visible_rect().size.y * cine_bars
+	for r in layer.get_children():
+		var tw := _real(r.create_tween())
+		if r.get_meta("top"):
+			tw.tween_property(r, "offset_bottom", h, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		else:
+			tw.tween_property(r, "offset_top", -h, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	return layer
+
+
+func _bars_out(layer: CanvasLayer) -> void:
+	for r in layer.get_children():
+		var tw := r.create_tween()
+		tw.tween_property(r, "offset_bottom" if r.get_meta("top") else "offset_top", 0.0, 0.35).set_delay(0.25)
+	var done := layer.create_tween()
+	done.tween_interval(0.7)
+	done.tween_callback(layer.queue_free)
+
+
+# Whole screen flash: gold, red for Super 2, white then the rainbow for Hyper
+func _flash() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	var r := ColorRect.new()
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r.color = Color(1, 1, 1, 0.95) if white else tint(Color(1.0, 0.93, 0.6, 0.9))
+	layer.add_child(r)
+	get_tree().current_scene.add_child(layer)
+	var tw := r.create_tween()
+	if white:
+		for c in [Color(0.6, 1.0, 0.6, 0.6), Color(1.0, 0.9, 0.4, 0.5), Color(1.0, 0.45, 0.4, 0.4), Color(0.6, 0.7, 1.0, 0.3)]:
+			tw.tween_property(r, "color", c, 0.07)
+	tw.tween_property(r, "color:a", 0.0, 0.45)
+	tw.tween_callback(layer.queue_free)
+
+
+# A note for each emerald (the sparkle sound, pitched)
+func _tone(pitch: float, big := false) -> void:
+	if not is_instance_valid(player):
+		return
+	var a := AudioStreamPlayer.new()
+	a.stream = preload("res://Sounds/SonicSFX/sparklesfx.MP3")
+	a.pitch_scale = pitch
+	a.volume_db = 0.0 if big else -8.0
+	a.bus = &"SFX" if AudioServer.get_bus_index("SFX") >= 0 else &"Master"
+	a.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(a)
+	a.play()
+	a.finished.connect(a.queue_free)
 
 
 func burst() -> void:

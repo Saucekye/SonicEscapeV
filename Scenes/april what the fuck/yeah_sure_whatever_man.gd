@@ -397,7 +397,7 @@ func _play(line: DialogueLines, interrupt: bool) -> void:
 		audio_player.play()
 	else:
 		# No audio assigned: end the line after a time based on text length.
-		get_tree().create_timer(total).timeout.connect(
+		(Engine.get_main_loop() as SceneTree).create_timer(total).timeout.connect(
 			func() -> void:
 				if this_id == _line_id:
 					_on_audio_finished()

@@ -226,7 +226,7 @@ func _on_node_added(n: Node) -> void:
 	_check_added.call_deferred(n)
 
 
-func _check_added(n: Node) -> void:
+func _check_added(n) -> void:   # (untyped: it can be freed by the time this runs)
 	if not is_instance_valid(n) or not n.is_inside_tree() or _arena == null:
 		return
 	if "health" in n and "max_health" in n and _arena.is_ancestor_of(n):

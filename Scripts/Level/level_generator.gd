@@ -64,13 +64,11 @@ func _ready():
 		Test.salvage_done_level = -1
 		Test.market_done_level = -1
 		Test.clear_upgrades()
+		Test.boss_rotation_order = []   # bosses shuffled fresh each run (not what was left of the last one)
+		if Test.has_meta("coop_mvp"):
+			Test.remove_meta("coop_mvp")   # co-op race wins / saves / steals, for this run
 	else:
-		if Test.full_meter_each_floor:
-			Test.meter = Test.maxmeter
-		if Test.p2_up.full_meter_each_floor:   # co-op: Player 2's own
-			Test.p2_meter = Test.max_meter_p2()
-	Test.shields_left = maxi(Test.shields_left, Test.shields_each_floor)
-	Test.p2_up.shields_left = maxi(int(Test.p2_up.shields_left), int(Test.p2_up.shields_each_floor))
+		pass   # (no more full meter / free shield every floor: shields are a number you have)
 	Test.rest = false  # default; set to true only when a rest chunk spawns
 	Test.in_rest_area = false   # set below for rest areas
 	GlobalCanvasLayer.tricks = 0   # a combo doesn't carry into the next floor (it could summon 2011X there)
@@ -245,7 +243,8 @@ func _spawn_next_boss_level():
 	var bosses := Content.bosses()
 	# A boss that owns this floor (Neo Metal Sonic on 16) always comes here
 	for e in bosses:
-		if e.only_floor > 0 and e.only_floor == Test.level:
+		# (carrying on after the run: it comes back on the same floor of every 20, Neo Metal Sonic on 36, 56...)
+		if e.only_floor > 0 and (e.only_floor == Test.level or (Test.level > 20 and Test.level % 20 == e.only_floor % 20)):
 			_add_boss_miku(_spawn_single_chunk(e.arena))
 			return
 	if Test.boss_rotation_order.is_empty():
@@ -259,17 +258,23 @@ func _spawn_next_boss_level():
 			pick = i
 			break
 	if pick < 0:
-		for i in Test.boss_rotation_order.size():   # nothing allowed yet: any shuffled one
-			if bosses[Test.boss_rotation_order[i] % bosses.size()].only_floor == 0:
+		# none left in the rotation that's allowed this early: shuffle again and take one that is
+		# (never a boss before its floor - the Deltarune fight, Surge: after level 8)
+		Test.build_boss_rotation()
+		for i in Test.boss_rotation_order.size():
+			var e2: BossEntry = bosses[Test.boss_rotation_order[i] % bosses.size()]
+			if e2.only_floor == 0 and Test.level > e2.after_level:
 				pick = i
 				break
 	if pick < 0:
-		Test.build_boss_rotation()   # all used up: shuffle again
-		pick = 0
+		# still nothing allowed: the one that unlocks earliest
+		var best := INF
 		for i in Test.boss_rotation_order.size():
-			if bosses[Test.boss_rotation_order[i] % bosses.size()].only_floor == 0:
+			var e3: BossEntry = bosses[Test.boss_rotation_order[i] % bosses.size()]
+			if e3.only_floor == 0 and e3.after_level < best:
+				best = e3.after_level
 				pick = i
-				break
+		pick = maxi(pick, 0)
 	var index: int = Test.boss_rotation_order.pop_at(pick)
 	var boss_chunk := _spawn_single_chunk(bosses[index % bosses.size()].arena)
 	_add_boss_miku(boss_chunk)
@@ -552,70 +557,6 @@ func _add_sky_route(base: Node2D, index: int) -> bool:
 	var room := be.x - bs.x
 	# The longest sky routes that fit, then one of them at random
 	var fits := []
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
-	print(sky_routes.size())
 	for sc in sky_routes:
 		var length := _sky_length(sc)
 		if length + 12.0 * TILE <= room:

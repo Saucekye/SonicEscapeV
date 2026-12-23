@@ -6,6 +6,7 @@ extends Components_Action
 ## Flying straight after an airspin keeps the airspin animation
 @export var keep_airspin : bool = false
 @export var sparkle := true    ## little stars while you use it
+@export var meter_drain := 8.0   ## meter a second while flying (the meter holds 100)
 
 const SPARKLES := preload("res://Scripts/Effects/ability_sparkles.gd")
 const X_SPEED_MAX : int = 1000
@@ -19,7 +20,9 @@ func _process(delta):
 	if player.flying and abs(player.motion.x) > 200:
 		x_speed_flight_drain = fly_passive_meter_drain if abs(player.motion.x) >= X_SPEED_MAX else abs(player.motion.x) / 1000
 		player.flymeter_current_amount -= x_speed_flight_drain * Test.fly_drain_scale(player) * delta
-		print(player.motion.x)
+	# flying uses your meter too
+	if player.flying and player.is_player and not player.is_on_floor() and player.my_meter > 0.0:
+		player.my_meter = maxf(player.my_meter - Test.meter_cost(meter_drain * delta, player), 0.0)
 		
 
 func action() -> void:

@@ -4,7 +4,8 @@ extends Components_Action
 # round him. Next press throws it at the nearest other enemy (or boss), homing in. Nothing to grab: a swipe.
 # Enemies he defeats are caught too, so he can hold a few and throw them one after another
 # (not the ones a thrown enemy knocks out, those blow up).
-# Bosses' energy balls (Goku Black's, Super Silver's) can be grabbed and thrown back too.
+# Bosses' energy balls (Goku Black's, Super Silver's) can be grabbed and thrown back too, and their other
+# small projectiles marked "psychic_ok" (Super Silver's rocks, Super Metal's fireballs).
 
 @export var grab_range := 500.0        ## how far he can grab, like the homing attack's reach
 @export var throw_range := 900.0       ## how far a thrown enemy looks for something to hit
@@ -38,11 +39,51 @@ func _ready() -> void:
 	_line.points = [Vector2.ZERO, Vector2.ZERO]
 	_line.visible = false
 	get_tree().current_scene.add_child.call_deferred(_line)
+	if keep_between_floors:
+		_bring_held()
 
 
 func _exit_tree() -> void:
 	if is_instance_valid(_line):
 		_line.queue_free()
+	_keep_held()
+
+
+# What he's holding comes with him to the next floor, rest area and boss fight (enemies, not boss shots)
+@export var keep_between_floors := true
+
+func _who() -> String:
+	return str(player.get_meta("character_id", player.get("character_id"))) if player else ""
+
+func _keep_held() -> void:
+	if not keep_between_floors or player == null or not player.is_player or Net.online:
+		return
+	var paths: Array = []
+	for e in held:
+		if is_instance_valid(e) and not _is_ball(e) and not (e is Area2D) and e.scene_file_path != "":
+			paths.append(e.scene_file_path)
+	if paths.is_empty():
+		Test.psychic_carry.erase(_who())
+	else:
+		Test.psychic_carry[_who()] = paths
+
+func _bring_held() -> void:
+	await get_tree().create_timer(0.6, false).timeout   # the floor's set up first
+	if not is_inside_tree() or player == null or not player.is_player or Net.online:
+		return
+	var paths: Array = Test.psychic_carry.get(_who(), [])
+	Test.psychic_carry.erase(_who())
+	for path in paths:
+		if held.size() >= max_held or not ResourceLoader.exists(path):
+			continue
+		var e = (load(path) as PackedScene).instantiate()
+		if not (e is Node2D):
+			e.free()
+			continue
+		(Engine.get_main_loop() as SceneTree).current_scene.add_child(e)
+		e.global_position = player.global_position + Vector2(orbit_radius, 0).rotated(randf() * TAU)
+		e.set_meta("hit_by", player)
+		_grab(e, false)
 
 
 func action() -> void:
@@ -136,6 +177,12 @@ func _grab(e: Node2D, pose := true) -> void:
 		if timer:
 			timer.stop()                  # doesn't fade away while he holds it
 		e.remove_from_group("EnemyProjectile")   # the boss clearing its balls doesn't take this one
+		if e is Area2D:   # a boss's small projectile: it can't hurt anyone while he holds it
+			e.remove_from_group("enemyattack")
+			e.remove_from_group("hurts_super")
+			e.remove_from_group("psychic_ok")
+			e.set_deferred("monitorable", false)
+			e.set_deferred("monitoring", false)
 	else:
 		e.collision_layer = 0
 		e.collision_mask = 0
@@ -180,7 +227,7 @@ func _swipe() -> void:
 	player.crouch = false
 	player.ap.play("swipe")
 	shake_a_little()
-	await get_tree().create_timer(0.25).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.25).timeout
 	player.dashed = false
 	player.falling = false
 	player.swipe = false
@@ -200,7 +247,7 @@ func _pose() -> void:
 	if not player.is_on_floor() and not on_rail:
 		player.motion.y = minf(player.motion.y, -250.0)
 	player.spinaudio()
-	await get_tree().create_timer(SWIPE_TIME).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(SWIPE_TIME).timeout
 	player.swipe = false
 	player.dashed = false
 	player.fall_gravity = player.default
@@ -222,7 +269,7 @@ func _closest(from: Vector2, reach: float, skip: Node, need_clear: bool, taken: 
 			best_rank = rank
 			best = e
 	if need_clear:   # grabbing: a boss's ball, if it's nearer
-		for b in get_tree().get_nodes_in_group("EnemyProjectile"):
+		for b in get_tree().get_nodes_in_group("EnemyProjectile") + get_tree().get_nodes_in_group("psychic_ok"):
 			if _is_ball(b) and not b.has_meta("psychic") and _alive(b):
 				var d := from.distance_to(b.global_position)
 				if d < reach and d < best_rank and _on_screen(b.global_position):
@@ -249,6 +296,8 @@ func _aimed_at() -> Array:
 
 # A boss's energy ball (Goku Black's, Super Silver's): moves itself, hurts with its Attackbox
 func _is_ball(n) -> bool:
+	if n is Area2D and n.has_meta("psychic_ok"):
+		return true   # a boss's small projectile (the boss lets go of it once he has it)
 	return n is Node2D and not (n is CharacterBody2D) and n.is_in_group("EnemyProjectile") \
 			and n.get_node_or_null("Attackbox") is Area2D and "heading" in n
 

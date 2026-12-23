@@ -57,6 +57,7 @@ func _ready() -> void:
 		_size_row.modulate.a = 1.0 if d.window_mode == 0 else 0.4   # full screen uses the screen's own
 	_toggle(page, "VSync", d.vsync, func(on: bool) -> void: d.save("vsync", on))
 	_toggle(page, "Move Prompts", d.move_prompts, func(on: bool) -> void: d.save("move_prompts", on))
+	_toggle(page, "Lively Chats", d.lively_chats, func(on: bool) -> void: d.save("lively_chats", on))
 	var fps_names: Array = DS.FPS.map(func(f: int) -> String: return "Unlimited" if f == 0 else str(f))
 	_choice(page, "Max FPS", fps_names, maxi(0, DS.FPS.find(d.max_fps)), func(i: int) -> void: d.save("max_fps", DS.FPS[i]))
 	_slider(page, "Brightness", d.brightness, 0.5, 2.0, func(v: float) -> void: d.save("brightness", v))

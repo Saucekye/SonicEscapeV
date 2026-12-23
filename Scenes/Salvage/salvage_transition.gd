@@ -90,9 +90,9 @@ func _run() -> void:
 	t.parallel().tween_property(title_sprite, "modulate:a", 0.0, 0.5)
 	await t.finished
 	anim_time = -1.0
-	get_tree().paused = false
+	(Engine.get_main_loop() as SceneTree).paused = false
 	Pause.current_scene = "Salvage"
-	get_tree().change_scene_to_packed(_loaded())
+	(Engine.get_main_loop() as SceneTree).change_scene_to_packed(_loaded())
 	await _wait(0.25)
 	t = create_tween()
 	t.tween_property(black, "color:a", 0.0, 0.8)

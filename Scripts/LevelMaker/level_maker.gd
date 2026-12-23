@@ -79,7 +79,7 @@ func _ready() -> void:
 	data = Test.maker_data if not Test.maker_data.is_empty() else CustomLevel.blank()
 	Test.maker_data = data
 	Test.maker_playing = false
-	RenderingServer.set_default_clear_color(Color(0.07, 0.08, 0.16))
+	RenderingServer.set_default_clear_color(Color(0.07, 0.08, 0.16))   # (put back when you leave: _exit_tree)
 	_preview = CustomLevel.build(data, true)
 	_preview.process_mode = Node.PROCESS_MODE_DISABLED   # things sit still while you build
 	add_child(_preview)
@@ -100,6 +100,21 @@ func _ready() -> void:
 
 
 # --- Input -----------------------------------------------------------------------
+
+# Leaving the level maker (playing it, or quitting): the game's usual background colour again, or rest areas
+# and boss fights come out blue
+func _exit_tree() -> void:
+	RenderingServer.set_default_clear_color(ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color", Color.BLACK))
+
+
+var _hover := Vector2.ZERO   # where the pointer is (the mouse, or the controller's cursor)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion or event is InputEventMouseButton:
+		_hover = event.position
+		if _overlay:
+			_overlay.queue_redraw()
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(_window) and _window.visible:
@@ -383,7 +398,7 @@ func _draw_overlay() -> void:
 	if _rail_from.x >= 0:
 		_overlay.draw_line((_rail_from + Vector2(0.5, 0.5)) * cell, (_rail_to + Vector2(0.5, 0.5)) * cell, Color(0.9, 0.9, 1.0), 6.0)
 	# where the tool will go
-	var c := _cell_at(get_viewport().get_mouse_position())
+	var c := _cell_at(_hover)
 	if not Test.mobile:
 		var w := 2 if tool in ["up", "down"] else 1
 		_overlay.draw_rect(Rect2(Vector2(c) * cell, Vector2(w, 1) * cell), Color(1, 1, 1, 0.35), false, 2.0 / _cam.zoom.x)

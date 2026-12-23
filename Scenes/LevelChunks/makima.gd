@@ -14,7 +14,7 @@ func _on_area_2d_area_entered(area: Area2D) -> void:
 	var TWEEN_TIME : float = 0.5
 	var sprite_tween : Tween = get_tree().create_tween()
 	has_interacted = true
-	area_2d.monitoring = false
+	area_2d.set_deferred("monitoring", false)   # (can't switch it off in the middle of its own signal)
 	sprite_tween.tween_property(animated_sprite_2d, "modulate:a", 0, TWEEN_TIME)
 	await sprite_tween.finished
 	makima_intro_done.emit()

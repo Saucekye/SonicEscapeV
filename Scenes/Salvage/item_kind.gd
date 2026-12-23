@@ -47,7 +47,7 @@ func says() -> String:
 		Effect.LESS_METER:
 			return "Moves use less meter"
 		Effect.SHIELD:
-			return "Shield" if amount <= 1 else "%d shields" % amount
+			return "Shield"   # always one (more of them stack)
 		Effect.LONGER_FLIGHT:
 			return "Fly %d%% longer" % amount
 		Effect.TRICK_METER:
@@ -101,10 +101,9 @@ func give() -> void:
 		Effect.SURVIVE:
 			Test.salvage_saves += maxi(amount, 1)   # used up when a hunter gets you
 		Effect.SHIELD:
-			# One shield to keep till it's hit
+			# This many shields, each one used up when you're hit (no more free one every floor)
 			Test.shield_items += 1
-			Test.shields_left += maxi(amount, 1)
-			Test.shields_each_floor = 1 if Test.shield_items >= 2 else 0
+			Test.shields_left += 1   # one each, whatever its amount says (getting more stacks them)
 
 
 # Undo give(): traded away at Rewrite's market
@@ -141,8 +140,7 @@ func take_back() -> void:
 			Test.salvage_saves = maxi(Test.salvage_saves - maxi(amount, 1), 0)
 		Effect.SHIELD:
 			Test.shield_items = maxi(Test.shield_items - 1, 0)
-			Test.shields_each_floor = 1 if Test.shield_items >= 2 else 0
-			Test.shields_left = maxi(Test.shields_left - maxi(amount, 1), 0)
+			Test.shields_left = maxi(Test.shields_left - 1, 0)
 
 
 # Can it still be traded away?

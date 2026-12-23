@@ -344,24 +344,24 @@ func wait_for_input() -> bool:
 				if leaving_scene or not is_inside_tree():
 					return false
 
-				await get_tree().process_frame
+				await (Engine.get_main_loop() as SceneTree).process_frame
 
 			return true
 
 		# Left mouse click.
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			Net.dialogue_advanced(_net_key())
-			await get_tree().process_frame
+			await (Engine.get_main_loop() as SceneTree).process_frame
 
 			while Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 				if leaving_scene or not is_inside_tree():
 					return false
 
-				await get_tree().process_frame
+				await (Engine.get_main_loop() as SceneTree).process_frame
 
 			return true
 
-		await get_tree().process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
 
 	return false
 

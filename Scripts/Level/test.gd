@@ -32,8 +32,32 @@ var full_meter_each_floor := false    # start every floor with a full meter
 var boost_bonus := 0                  # % faster boost
 var boss_hits := 1                    # how much each hit takes off a boss
 const SUPER_BOSS_HITS := 2            # super forms hit bosses this many times harder
+const SWIPE_BOSS_HITS := 2            # a swipe hits bosses this many times harder
 var boss_damage: int:                 # what a hit takes off right now
-	get: return boss_hits * (SUPER_BOSS_HITS if anyone_super() else 1)
+	get: return boss_hits * (SUPER_BOSS_HITS if anyone_super() else 1) * (STRONG_BOSS_HITS if strong_hitter() else (SWIPE_BOSS_HITS if anyone_swiping() else 1))
+
+const STRONG := ["Knuckles", "Amy"]     # these hit bosses harder by default
+const STRONG_BOSS_HITS := 2             # this many times (a swipe doesn't add to it)
+# Is it Knuckles or Amy hitting? (whoever's attacking right now; if nobody is, whoever's playing)
+func strong_hitter() -> bool:
+	var playing: Array = []
+	var attacking: Array = []
+	for c in get_tree().get_nodes_in_group("all_characters"):
+		if not c.get("is_player") or c.get("is_player_dead"):
+			continue
+		playing.append(c)
+		if c.get("ball") or c.get("swipe") or c.get("is_spinningdash") or c.get("is_boosting"):
+			attacking.append(c)
+	for c in (attacking if not attacking.is_empty() else playing):
+		if STRONG.has(str(c.get_meta("character_id", c.get("character_id")))):
+			return true
+	return false
+
+func anyone_swiping() -> bool:
+	for c in get_tree().get_nodes_in_group("all_characters"):
+		if c.get("is_player") and c.get("swipe"):
+			return true
+	return false
 var boss_health_per_player := 0.75    # each extra player
 var pit_y := INF                      # falling below this is a bottomless pit
 var extra_lives := 0                  # dying with one of these left starts the floor over instead
@@ -49,6 +73,30 @@ var salvage_stuns := 0                # Stun items: stuns you have each Salvage 
 var salvage_saves := 0                # Survive items
 var chaos_emeralds := 0               # Chaos Emeralds got out of Salvage this run
 var super_emeralds := 0               # then the Super Emeralds, like Sonic 3 & Knuckles
+var runs_beaten := 0                  # how many times you've beaten the final boss and carried on this run
+
+# Carrying on after beating the run: beating Super Metal Sonic or Super Silver gives an emerald
+# (a Chaos Emerald, then the Super Emeralds once you've all seven)
+func award_emerald(tree: SceneTree) -> void:
+	if runs_beaten <= 0 or tree == null:
+		return
+	var text := ""
+	if chaos_emeralds < SUPER_EMERALDS:
+		chaos_emeralds += 1
+		text = "Chaos Emerald!  %d/7" % chaos_emeralds
+	elif super_emeralds < SUPER_EMERALDS:
+		super_emeralds += 1
+		text = "Super Emerald!  %d/7" % super_emeralds + ("  HYPER!" if super_emeralds >= SUPER_EMERALDS else "")
+	else:
+		return
+	preload("res://Scripts/Level/boss_perk.gd")._note(tree, text)
+	var s := AudioStreamPlayer.new()
+	s.stream = preload("res://Sounds/SonicSFX/sparklesfx.MP3")
+	s.bus = &"SFX"
+	s.process_mode = Node.PROCESS_MODE_ALWAYS
+	tree.root.add_child(s)
+	s.play()
+	s.finished.connect(s.queue_free)
 var shield_items := 0                 # Shield items you have
 var shields_each_floor := 0           # shields you're given fresh on every floor
 var shields_left := 0                 # shields you have right now
@@ -68,8 +116,25 @@ func boss_health(base: int) -> int:
 	return maxi(roundi(base * (1.0 + boss_health_per_player * (player_count() - 1))), base)
 
 
+# One of your items, at random, gone (and what it gave you): caught out in Salvage, or by 2011X.
+# Emeralds aren't items. Returns what it was ("" if you had none)
+func lose_random_item() -> String:
+	var mine: Array = owned_items.filter(func(path): return ResourceLoader.exists(path))
+	mine.shuffle()
+	for path in mine:
+		var item = load(path)
+		if item and item.has_method("take_back") and (not item.has_method("tradeable") or item.tradeable()):
+			item.take_back()
+			salvage_items = maxi(salvage_items - 1, 0)
+			return item.says() if item.has_method("says") else "an item"
+	return ""
+
+
 # A new run: none of the Salvage upgrades
+var psychic_carry := {}   # Silver / Sage: character id -> the enemies they were holding (scene paths), into the next floor
+
 func clear_upgrades() -> void:
+	psychic_carry.clear()
 	salvage_items = 0
 	owned_items.clear()
 	set_meter_bonus(0)
@@ -87,6 +152,9 @@ func clear_upgrades() -> void:
 	shields_left = 0
 	chaos_emeralds = 0
 	super_emeralds = 0
+	runs_beaten = 0
+	if has_meta("banter_heard"):
+		remove_meta("banter_heard")   # a new run: the chatter's all new again
 	salvage_stuns = 0
 	salvage_saves = 0
 	fly_bonus = 0
@@ -198,8 +266,21 @@ func boost_scale(p = null) -> float:
 
 
 # Rings lost from this many when hit, after Lose Fewer Rings
+# Boss hits hurt more the further down you are (rings and meter you lose), x1 on the first boss floor
+var boss_hurt_per_floor := 0.04   # more each floor past the first boss
+var boss_hurt_max := 1.6          # at most this much
+
+func boss_hurt_scale() -> float:
+	var tree := get_tree()
+	if tree == null or tree.get_first_node_in_group("boss_arena") == null:
+		return 1.0
+	return clampf(1.0 + boss_hurt_per_floor * maxf(boss_floor() - 4, 0), 1.0, boss_hurt_max)
+
 func rings_lost(loss: int, p = null) -> int:
-	return roundi(loss * float(upv(p, "ring_loss_scale")))
+	if loss <= 0:
+		return 0
+	# at least one: "lose fewer rings" on 1 or 2 rings used to round down to none, so hits did nothing
+	return maxi(1, roundi(loss * float(upv(p, "ring_loss_scale"))))
 
 func set_meter_bonus(bonus: int) -> void:
 	meter_bonus = bonus
@@ -321,6 +402,15 @@ func save_top_down(on: bool) -> void:
 
 # Local co-op
 var coop_enabled := false
+var coop_ring_steal := true   # boosting into your partner knocks a few of their rings to you
+
+func save_coop_ring_steal(on: bool) -> void:
+	coop_ring_steal = on
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	cfg.set_value("controls", "coop_ring_steal", on)
+	cfg.save(SETTINGS_PATH)
+
 var coop_test_pads: Array = []	# automated tests only
 
 func save_coop(on: bool) -> void:
@@ -640,6 +730,7 @@ func _load_touch_style() -> void:
 		var to = cfg.get_value("controls", "touch_opts", {})
 		touch_opts = to if to is Dictionary else {}
 		coop_enabled = bool(cfg.get_value("controls", "coop", false))
+		coop_ring_steal = bool(cfg.get_value("controls", "coop_ring_steal", true))
 		salvage_top_down = bool(cfg.get_value("controls", "salvage_top_down", false))
 		salvage_look = clampf(float(cfg.get_value("controls", "salvage_look", 1.0)), 0.2, 3.0)
 		voice_mode = int(cfg.get_value("controls", "voice_mode", 1))
@@ -759,7 +850,7 @@ var boss_rush := false
 var rush_step := 0           # which boss you're on
 var rush_rested := -1        # the boss you've had the rest area before
 # The order, easiest first (by their arena). Bosses not listed here come after these, before Neo Metal Sonic
-const RUSH_ORDER := ["Chunk_Boss1.tscn", "Chunk_Boss3.tscn", "Chunk_Boss2.tscn", "Chunk_Boss_DeltaRune.tscn"]
+const RUSH_ORDER := ["Chunk_Boss1.tscn", "Chunk_Boss3.tscn", "Chunk_Boss2.tscn", "Chunk_Boss_DeltaRune.tscn", "Chunk_Boss4.tscn", "Chunk_BossSurge.tscn"]   # Surge last: right before Neo Metal Sonic
 const RUSH_FLOOR := 12       # the floor number the rotation bosses are fought on (all of them allowed by then)
 
 const RUSH_HEALTH_FLOOR := 38   # bosses' health goes by the floor (2 a floor, up to 75): in a boss rush they're all at the most
@@ -851,6 +942,7 @@ func _ready() -> void:
 	display = preload("res://Scripts/UI/display_settings.gd").new()
 	display.name = "Display"
 	add_child(display)
+	add_child(preload("res://Scripts/UI/pad_cursor.gd").new())   # a controller works the mouse-made screens
 	_reset_audio_once()
 	_apply_playtest()
 	_load_touch_style()
@@ -979,7 +1071,7 @@ func wait_for_resources() -> void:
 	if has_node("SomeSprite"):
 		var sprite = $SomeSprite
 		while sprite.texture == null:
-			await get_tree().process_frame
+			await (Engine.get_main_loop() as SceneTree).process_frame
 	"""
 
 # Initialize scene after everything is loaded
@@ -1017,7 +1109,7 @@ func _input(event: InputEvent) -> void:
 func simple_ready() -> void:
 	# Just wait a couple frames to ensure everything is loaded
 	await get_tree().process_frame
-	await get_tree().process_frame
+	await (Engine.get_main_loop() as SceneTree).process_frame
 	
 	# Initialize variables
 	meter = 100
@@ -1065,12 +1157,12 @@ func fade_and_change_scene() -> void:
 	await tween.finished
 	
 	# Scene change will automatically clean up the overlay
-	get_tree().paused = false
+	(Engine.get_main_loop() as SceneTree).paused = false
 	_leaving = false
 	if maker_playing:
-		get_tree().change_scene_to_file(MAKER_SCENE)   # back to the level maker
+		(Engine.get_main_loop() as SceneTree).change_scene_to_file(MAKER_SCENE)   # back to the level maker
 		return
-	get_tree().change_scene_to_file("uid://dwkxx7a6fwjqv")
+	(Engine.get_main_loop() as SceneTree).change_scene_to_file("uid://dwkxx7a6fwjqv")
 
 
 # 100 rings: an extra life, like the classics

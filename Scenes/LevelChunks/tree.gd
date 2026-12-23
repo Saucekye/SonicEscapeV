@@ -58,6 +58,8 @@ func _ready():
 	if nights:
 		_add_market()
 		_market_page()
+	elif not use_alt and Test.level != 0 and Test.level != 20 and Test.level != 24:
+		_add_roulette()   # the regular rest tree's market: Ring Roulette
 
 
 func _process(delta):
@@ -424,7 +426,7 @@ func _on_button_pressed() -> void:
 		label.visible = false
 		$CanvasLayer/Button.visible = false
 		await get_tree().create_timer(3.0).timeout
-		get_tree().change_scene_to_file("res://FinalCutscene/vision.tscn")
+		(Engine.get_main_loop() as SceneTree).change_scene_to_file("res://FinalCutscene/vision.tscn")
 )
 
 
@@ -687,6 +689,32 @@ func _head_start_to(floor_level: int, cost: int) -> void:
 
 
 # The items Salvage can have, from its scene
+# Ring Roulette, on the regular rest tree
+func _add_roulette() -> void:
+	_add_market()
+	_market_button.name = "RingRoulette"
+	_market_button.text = "Ring\nRoulette"
+	_market_button.disabled = false
+	_market_button.focus_mode = Control.FOCUS_ALL
+	_market_button.pressed.disconnect(_open_market)
+	_market_button.pressed.connect(_open_roulette)
+
+
+func _open_roulette() -> void:
+	if _market_open:
+		return
+	_market_open = true
+	$CanvasLayer/Label.self_modulate.a = 0.0   # the page stays open behind it
+	$CanvasLayer/Button.visible = false
+	var r = preload("res://Scripts/Level/ring_roulette.gd").new()
+	r.who = _shopper if is_instance_valid(_shopper) else null
+	r.closed.connect(_close_market)
+	_market = r
+	$CanvasLayer.add_child(r)
+	r.resized.connect(_center_market)
+	_center_market.call_deferred()
+
+
 func _market_items() -> Array:
 	return preload("res://Scripts/Level/boss_perk.gd").salvage_items().duplicate()   # just the items, not all of Salvage
 
@@ -747,7 +775,7 @@ func _center_market() -> void:
 func _close_market() -> void:
 	_market_open = false
 	_shop_as(false)
-	if Test.coop_enabled and is_instance_valid(_market_button):
+	if Test.coop_enabled and is_instance_valid(_market_button) and _market_button.name != "RingRoulette":
 		_market_button.disabled = _market_used_up()
 		_market_button.focus_mode = Control.FOCUS_NONE if _market_button.disabled else Control.FOCUS_ALL
 	if is_instance_valid(_market):

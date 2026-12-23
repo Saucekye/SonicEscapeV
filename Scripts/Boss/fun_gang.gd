@@ -88,7 +88,7 @@ var _kon_sfx: AudioStreamPlayer
 var aki_hurt: CollisionShape2D
 
 @onready var sprite = $Sprite2D
-@onready var lightning_anim = $Node/LightningEffect/AnimationTree
+@onready var lightning_anim = get_node_or_null("Node/LightningEffect/AnimationTree")   # (not in every arena)
 @onready var sprite_mat = $Sprite2D.material as ShaderMaterial
 @onready var hitsfx: AudioStreamPlayer = $hitsfx
 @onready var flash_animation_player: AnimationPlayer = $DefeatFlashScreen/FlashAnimationPlayer
@@ -154,7 +154,7 @@ func _start():
 	state = BossState.IDLE
 	anim.play("Idle")
 
-	await get_tree().create_timer(IDLE_AFTER_INTRO_TIME, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(IDLE_AFTER_INTRO_TIME, false).timeout
 
 	if dying:
 		return
@@ -269,7 +269,7 @@ func attack_line():
 	anim.play("Attack1")
 
 	var wait_time: float = randf_range(1.5, 2.0)
-	await get_tree().create_timer(wait_time, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(wait_time, false).timeout
 
 	if dying:
 		return
@@ -304,7 +304,7 @@ func attack_line_create_collision() -> void:
 	line_attack.disabled = false
 	line_2d.visible = true
 
-	await get_tree().create_timer(line_attack_duration, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(line_attack_duration, false).timeout
 
 	line_attack.disabled = true
 	line_2d.visible = false
@@ -336,7 +336,7 @@ func attack_axe_throw():
 			anim.seek(AXE_SPIN_FROM, true)
 			time_left = anim.current_animation_length - anim.current_animation_position
 		axe_chase_x = time_left > AXE_LOCK_TIME
-		await BossTargets.frame(get_tree())
+		await BossTargets.frame(Engine.get_main_loop())
 		chased += get_process_delta_time()
 
 	axe_chase_x = false
@@ -368,7 +368,7 @@ func attack_kon():
 		return
 
 	anim.play("Attack3")   # charging
-	await get_tree().create_timer(kon_charge_time, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(kon_charge_time, false).timeout
 
 	if dying:
 		return
@@ -619,7 +619,7 @@ func _phase2_buildup() -> void:
 			await get_tree().process_frame
 			if not is_inside_tree():
 				return
-		await get_tree().create_timer(phase2_rumble_time if last else phase2_line_time, true, false, true).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(phase2_rumble_time if last else phase2_line_time, true, false, true).timeout
 		if not is_inside_tree():
 			return
 	_to_phase2()

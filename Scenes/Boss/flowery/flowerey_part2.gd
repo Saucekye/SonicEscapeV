@@ -47,8 +47,13 @@ enum State { INACTIVE, INTRO, IDLE, ATTACKING, DYING }
 @export var arena_camera: Camera2D
 @export var hide_side_walls_on_wide_screens: bool = true
 
-@export_group("Chase")
-@export var chase_push_speed: float = 100.0 # 0 = no push
+@export_group("Running (like the Sonic Advance 2 bosses)")
+@export var run_speed: float = 600.0 ## how fast the floor goes by; let go and you keep running in place at this speed
+@export var catch_up: bool = true ## between attacks he drops back to you, hangs there (hit him!), then races ahead
+@export var catch_up_gap: float = 120.0 ## how far ahead of you he stops when he drops back
+@export_range(0.0, 1.0, 0.05) var catch_up_drop: float = 1.0 ## how far down toward you he comes (0 = stays up, 1 = right above your head)
+@export var catch_up_extra_time: float = 1.2 ## he waits this much longer when he drops back, so there's time to hit him
+@export var catch_up_hitbox: float = 1.8 ## his hitbox is this much bigger while he's down by you
 
 @export_group("Trail")
 @export var trail_enabled: bool = true
@@ -138,6 +143,8 @@ var _trail_timer := 0.0
 var _sync: Node = null
 var _start_position := Vector2.ZERO
 var _trail_hue := 0.0
+var _catch_up_tween: Tween
+const FloweryRun := preload("res://Scenes/Boss/flowery/flowery_run.gd")
 var _background: CanvasLayer
 var _video: VideoStreamPlayer # stays paused as the background; "_video.paused = false" resumes it
 
@@ -198,6 +205,7 @@ func _ready() -> void:
 		attack_box.body_entered.connect(_on_attack_box_body_entered)
 	_setup_camera()
 	_setup_background()
+	FloweryRun.floor_speed(get_parent(), run_speed)
 	var level := get_parent()
 	if level and level.has_method("_on_node_2d_end"):
 		var handler := Callable(level, "_on_node_2d_end")
@@ -219,10 +227,10 @@ func begin_fight() -> void:
 	_fight_requested = true
 	# Give the new ground two physics frames to exist before the intro looks for it
 	await get_tree().physics_frame
-	await get_tree().physics_frame
+	await (Engine.get_main_loop() as SceneTree).physics_frame
 	_resync_player()
 	while active_player == null:
-		await get_tree().process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
 		_resync_player()
 
 	_start_position = sprite.global_position
@@ -328,7 +336,7 @@ func _play_video_intro() -> void:
 
 	# is_playing() turns false if the video ends before the pause time
 	while video.is_playing() and video.stream_position < video_pause_time:
-		await get_tree().process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
 	video.paused = true
 
 	if lyrics:
@@ -358,11 +366,10 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if state != State.IDLE and state != State.ATTACKING:
+		FloweryRun.stop(get_tree())
 		return
 	_home_in(delta)
-	for p in (_my_players() if _online() else BossTargets.ours(get_tree())):
-		if p is CharacterBody2D:
-			p.move_and_collide(Vector2.LEFT * chase_push_speed * delta)
+	FloweryRun.run(_my_players() if _online() else BossTargets.ours(get_tree()), run_speed, delta)
 
 
 func _resync_player() -> void:
@@ -387,6 +394,12 @@ func _enter_idle() -> void:
 	state = State.IDLE
 	_play_anim(&"Floweridle")
 	timer.start(idle_time)
+	if catch_up and not _is_client():
+		var t := timer.wait_time + catch_up_extra_time
+		_catch_up_tween = FloweryRun.catch_up(self, sprite, _home(), active_player, t, catch_up_gap, catch_up_drop,
+				hit_box.get_node_or_null("CollisionShape2D"), catch_up_hitbox)
+		if _catch_up_tween:
+			timer.start(t)
 
 
 func _on_timer_timeout() -> void:
@@ -420,9 +433,18 @@ func _run_attack(attack: StringName) -> void:
 func _begin_attack() -> int:
 	_log("attack starts: %s" % _last_attack)
 	timer.stop()
+	_stop_catch_up()
 	state = State.ATTACKING
 	_attack_token += 1
 	return _attack_token
+
+
+func _stop_catch_up() -> void:
+	if _catch_up_tween and _catch_up_tween.is_valid():
+		_catch_up_tween.kill()
+	var shape := hit_box.get_node_or_null("CollisionShape2D") as Node2D
+	if shape:
+		shape.scale = Vector2.ONE
 
 
 func _stale(token: int) -> bool:
@@ -457,7 +479,7 @@ func attack_bounce_sprites() -> void:
 		if i < total - 1:
 			var gap := maxf(bounce_spawn_interval + _rng.randf_range(-bounce_spawn_jitter, bounce_spawn_jitter), 0.0)
 			if gap > 0.0:
-				await get_tree().create_timer(gap).timeout
+				await (Engine.get_main_loop() as SceneTree).create_timer(gap).timeout
 				if _stale(token):
 					return
 	if bounce_recover_anim != &"":
@@ -468,12 +490,12 @@ func attack_bounce_sprites() -> void:
 	if bounce_wait_for_clear:
 		var waited := 0.0
 		while waited < 15.0 and spawned.any(func(b): return is_instance_valid(b)):
-			await get_tree().process_frame
+			await (Engine.get_main_loop() as SceneTree).process_frame
 			if _stale(token):
 				return
 			waited += get_process_delta_time()
 	if bounce_end_delay > 0.0:
-		await get_tree().create_timer(bounce_end_delay).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(bounce_end_delay).timeout
 	_end_attack(token)
 
 
@@ -585,7 +607,7 @@ func attack_Jarona() -> void:
 			speed = minf(speed + jarona_speed_increase, jarona_max_speed)
 			telegraph = maxf(telegraph - 0.08, 0.15)
 
-		await get_tree().create_timer(0.15).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(0.15).timeout
 		if _stale(t):
 			return
 
@@ -679,7 +701,7 @@ func _recoil() -> void:
 	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(sprite, "global_position", sprite.global_position - _lunge_dir * jarona_recoil_distance, jarona_recoil_time)
 	await tween.finished
-	await get_tree().create_timer(0.25).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.25).timeout
 
 
 func _return_home() -> void:
@@ -976,7 +998,7 @@ func play_intro() -> void:
 		voice_player.stream = intro_voice
 		voice_player.play()
 		length = maxf(length, intro_voice.get_length())
-	await get_tree().create_timer(length).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(length).timeout
 
 
 func _player_entrance(p: Node2D) -> void:
@@ -1169,6 +1191,8 @@ func _play_and_wait(anim_name: StringName) -> void:
 
 func _die() -> void:
 	state = State.DYING
+	_stop_catch_up()
+	FloweryRun.stop(get_tree())
 	_attack_token += 1
 	_lunging = false
 	attack_box.set_deferred("monitoring", false)
@@ -1202,9 +1226,9 @@ func _die() -> void:
 	white.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(white)
 	white.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	get_tree().root.add_child(layer)   # outlives him and the arena
+	(Engine.get_main_loop() as SceneTree).root.add_child(layer)   # outlives him and the arena
 	sprite.visible = false
-	await get_tree().create_timer(white_hold, true, false, true).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(white_hold, true, false, true).timeout
 	defeated.emit()
 	end.emit()
 	var fade := white.create_tween()
@@ -1216,6 +1240,7 @@ func _die() -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	FloweryRun.stop(get_tree())
 
 
 # ---------------- ONLINE (basic: intro and health only) ----------------

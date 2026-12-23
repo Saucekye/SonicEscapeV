@@ -546,7 +546,7 @@ func _apply(e: Dictionary) -> void:
 		"intro":
 			state = S.INTRO
 			_show_menu_buttons(-1)
-			_say("* Chainsaw Man revs into view.\n* The smell of gasoline fills the air.")
+			_say("* Chainsaw Man revs into view.\n* The smell of blood fills the air.")
 			_later(3.2, tok, func(): _event({"k": "menu"}))
 		"menu":
 			_turn = int(e.get("t", _turn))
@@ -592,7 +592,7 @@ func _open_menu() -> void:
 	await _tween_box(MENU_BOX, 0.2)
 	if state != S.MENU:
 		return
-	var lines := ["* Chainsaw Man revs his chainsaws.", "* Smells like gasoline and jam.",
+	var lines := ["* Chainsaw Man revs his chainsaws.", "* Smells like blood.",
 			"* Chainsaw Man is thinking about bread.", "* The chains rattle.", "* Chainsaw Man grins with too many teeth."]
 	if _spare >= spare_needed:
 		lines = ["* Chainsaw Man seems tired of fighting."]
@@ -979,7 +979,8 @@ func _slash() -> void:
 	for i in 12:
 		s.texture = _tex("slash_%02d.png" % i)
 		await get_tree().create_timer(0.04, false).timeout
-	s.queue_free()
+	if is_instance_valid(s):   # (may be gone already)
+		s.queue_free()
 
 
 func _shake_enemy() -> void:
@@ -1127,7 +1128,7 @@ func _start_attack(kind: String, seed_value: int, lv: int, tok: int) -> void:
 	_let_out_players()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	await get_tree().create_timer(0.4, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.4, false).timeout
 	if tok != _token:
 		return
 	match kind:
@@ -1142,7 +1143,7 @@ func _start_attack(kind: String, seed_value: int, lv: int, tok: int) -> void:
 		"mix":
 			_saw_rain(rng, maxi(lv - 2, 0), tok, ATTACK_TIME)
 			_sweeps(rng, maxi(lv - 2, 0), tok, ATTACK_TIME, 1.6)
-	await get_tree().create_timer(ATTACK_TIME, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(ATTACK_TIME, false).timeout
 	if tok != _token:
 		return
 	for b in _bullets.get_children():
@@ -1173,7 +1174,8 @@ func _warn(at: Vector2, time := 0.5) -> void:
 	tw.tween_property(l, "modulate:a", 0.2, 0.05)
 	tw.tween_property(l, "modulate:a", 1.0, 0.05)
 	await get_tree().create_timer(time, false).timeout
-	l.queue_free()
+	if is_instance_valid(l):   # (may be gone already)
+		l.queue_free()
 
 
 func _wait(t: float, tok: int) -> bool:
@@ -1321,7 +1323,7 @@ func _win() -> void:
 	await tw.finished
 	_hp_back.visible = false
 	_say("* YOU WON!\n* Chainsaw Man was torn apart.")
-	await get_tree().create_timer(3.0, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(3.0, false).timeout
 	_finish()
 
 

@@ -44,8 +44,6 @@ func _list() -> Array:
 		return out
 	if Test.meter_bonus > 0:
 		out.append(["+%d max meter" % Test.meter_bonus, true])
-	if Test.full_meter_each_floor:
-		out.append(["Full meter every floor", true])
 	if Test.boost_bonus > 0:
 		out.append(["Boost +%d%%" % Test.boost_bonus, true])
 	if Test.speed_bonus > 0:
@@ -72,11 +70,8 @@ func _list() -> Array:
 	if Test.super_emeralds > 0:
 		out.append(["Super Emeralds %d/7" % Test.super_emeralds + ("  HYPER!" if Test.super_emeralds >= Test.SUPER_EMERALDS else ""), true])
 		out.append(["@supergems", true, Test.super_emeralds])
-	if Test.shields_left > 0 or Test.shields_each_floor > 0:
-		var what := "Shield" if Test.shields_left <= 1 else "%d shields" % Test.shields_left
-		if Test.shields_each_floor > 0:
-			what += " (one every floor)"
-		out.append([what, Test.shields_left > 0])
+	if Test.shields_left > 0:
+		out.append(["Shield" if Test.shields_left == 1 else "%d shields" % Test.shields_left, true])
 	return out
 
 

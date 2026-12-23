@@ -15,7 +15,7 @@ const COLORS := {
 	"Sonic": Color(0.35, 0.65, 1.0), "Tails": Color(1.0, 0.7, 0.3), "Knuckles": Color(1.0, 0.35, 0.35),
 	"Amy": Color(1.0, 0.5, 0.75), "Rouge": Color(0.9, 0.75, 1.0), "Blaze": Color(0.75, 0.45, 1.0),
 	"Cream": Color(1.0, 0.8, 0.6), "MetalSonic": Color(1.0, 0.3, 0.3), "Silver": Color(0.5, 1.0, 0.95),
-	"Sage": Color(0.3, 0.85, 1.0),
+	"Sage": Color(0.3, 0.85, 1.0), "Surge": Color(0.6, 0.85, 1.0),
 }
 const DEFAULT_COLOR := Color(0.6, 0.85, 1.0)
 
@@ -44,7 +44,7 @@ func _ready() -> void:
 		t.height = 128
 		_glow_tex = t
 	await get_tree().process_frame
-	var scene := get_tree().current_scene
+	var scene := (Engine.get_main_loop() as SceneTree).current_scene
 	_lines = scene.get_node_or_null("CanvasLayer/TextureRect") as CanvasItem
 	if _lines and _lines.material is ShaderMaterial:
 		_lines_mat = _lines.material

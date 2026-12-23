@@ -144,3 +144,7 @@ static func _red_when_bar_shows(rect: Control, mat: ShaderMaterial, water: Node)
 			tw.tween_property(water, "surface_color", Color(1.0, 0.55, 0.47), RED_FADE)
 	state.fn = check
 	tree.process_frame.connect(check)
+	# the arena going (next floor) stops the checks before they'd run with it gone
+	rect.tree_exiting.connect(func() -> void:
+		if tree.process_frame.is_connected(state.fn):
+			tree.process_frame.disconnect(state.fn), CONNECT_ONE_SHOT)

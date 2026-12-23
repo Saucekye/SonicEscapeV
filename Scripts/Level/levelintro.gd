@@ -73,7 +73,7 @@ func animate_title_entrance():
 		subtitle_tween.tween_property(subtitle_label, "modulate:a", 1.0, 0.5)
 	
 	# Start screen flashes
-	await get_tree().create_timer(0.6).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.6).timeout
 	start_flash_sequence()
 
 func pulse_glow_effect():

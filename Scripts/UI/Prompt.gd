@@ -93,14 +93,14 @@ func _process(delta: float) -> void:
 		$CanvasLayer/Label2.visible = false
 		$CanvasLayer/TextureRect.modulate.a = 0
 		$CanvasLayer/TextureRect2.modulate.a = 0
-		AudioServer.set_bus_volume_db(music_bus_index, Pause.music_db)   # the Music slider
+		AudioServer.set_bus_volume_db(music_bus_index, (Pause.music_db + Pause.mix_music_db))   # the Music slider
 		texture_change = false
 	else:
 		$CanvasLayer/Label2.visible = true
 		
 	var exe_ok := Test.exe_allowed()   # not in rest areas or boss fights
 	if not exe_ok:
-		AudioServer.set_bus_volume_db(music_bus_index, Pause.music_db)   # the Music slider
+		AudioServer.set_bus_volume_db(music_bus_index, (Pause.music_db + Pause.mix_music_db))   # the Music slider
 		$CanvasLayer/TextureRect.modulate.a = 0
 		$CanvasLayer/TextureRect2.modulate.a = 0
 	if GlobalCanvasLayer.tricks > 20 and exe_ok:
@@ -124,7 +124,7 @@ func _process(delta: float) -> void:
 	elif GlobalCanvasLayer.tricks > 15 and exe_ok:
 		$CanvasLayer/TextureRect2.modulate.a = min(GlobalCanvasLayer.tricks / 22.0, 1.0)
 		var new_volume = max(-GlobalCanvasLayer.tricks * 1.25, -80)
-		AudioServer.set_bus_volume_db(music_bus_index, Pause.music_db + new_volume)
+		AudioServer.set_bus_volume_db(music_bus_index, (Pause.music_db + Pause.mix_music_db) + new_volume)
 		
 	elif GlobalCanvasLayer.tricks > 9:
 		$CanvasLayer/Label2.modulate = Color(1, 1, 0) 

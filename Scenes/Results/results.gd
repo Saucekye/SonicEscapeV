@@ -40,11 +40,25 @@ func _calculate_score() -> void:
 	var miku_bonus_amount : int = sc.mikus
 	var trick_bonus_amount : int = sc.tricks
 	var total_score_amount : int = sc.total
-	_add_bonus_rows([
+	var rows := [
 		["Miku Bonus", str(Test.mikus_saved, " x ", Test.MIKU_SCORE, " = ", miku_bonus_amount)],
 		["Trick Bonus", str(Test.tricks_done, " x ", Test.TRICK_SCORE, " = ", trick_bonus_amount)],
 		["Item Bonus", str(Test.owned_items.size(), " x ", Test.ITEM_SCORE, " = ", sc.items)],
-	])
+	]
+	# Co-op: who won the races, saved the other, stole the most rings, and the MVP
+	if Test.coop_enabled and Test.has_meta("coop_mvp"):
+		var m: Dictionary = Test.get_meta("coop_mvp")
+		var a: Dictionary = m.get("p1", {"wins": 0, "saves": 0, "steals": 0})
+		var b: Dictionary = m.get("p2", {"wins": 0, "saves": 0, "steals": 0})
+		rows.append(["Race Wins", "P1 %d   P2 %d" % [a.wins, b.wins]])
+		rows.append(["Saves", "P1 %d   P2 %d" % [a.saves, b.saves]])
+		rows.append(["Rings Stolen", "P1 %d   P2 %d" % [a.steals, b.steals]])
+		var pts := 0
+		for k in [["wins", 1], ["saves", 1]]:
+			pts += signi(int(a[k[0]]) - int(b[k[0]]))
+		pts += signi(Test.tricks_done - Test.p2_tricks_done)
+		rows.append(["MVP", "P1" if pts > 0 else ("P2" if pts < 0 else "Both!")])
+	_add_bonus_rows(rows)
 	# Display the time as MINUTES : SECONDS : MILISECONDS
 	time_display.text = "%01d : %02d : %02d" % [minutes, seconds, miliseconds]
 	time_score.text = str(time_bonus_amount)
@@ -139,6 +153,7 @@ func change_scene():
 	if Test.level == 24:
 		Test.final = false
 		Test.end = false
+		Test.runs_beaten += 1   # from here on Super Metal Sonic and Super Silver give emeralds
 		Net.endless_continue()   # online: the host takes everyone along
 		get_tree().change_scene_to_file("res://Scenes/Level/test3.tscn")
 		return

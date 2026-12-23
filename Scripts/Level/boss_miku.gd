@@ -48,7 +48,14 @@ func _all_beaten() -> bool:
 	for b in bosses:
 		if is_instance_valid(b) and float(b.max_health) > 0.0 and float(b.health) > 0.0:
 			return false
+		if is_instance_valid(b) and b.has_method("net_more_phases") and b.net_more_phases():
+			return false   # out of health, but there's another phase coming
 	return true
+
+
+# Is the Miku that dropped in still with you (not knocked off and lost)
+func miku_alive() -> bool:
+	return dropped and is_instance_valid(miku) and miku.is_inside_tree() and not miku.has_meta("lost")
 
 
 func _drop_miku() -> void:

@@ -25,6 +25,11 @@ var coop: Node = null   # set when local co-op is running
 
 func _ready() -> void:
 	GlobalSignals.connect("black", black)
+	var chat = preload("res://Scripts/Level/banter.gd").new()
+	add_child.call_deferred(chat)   # the team chats when you stand still
+	var you = preload("res://Scripts/Level/you_marker.gd").new()   # which one's you, in rest areas and boss fights
+	you.banter = chat
+	add_child.call_deferred(you)
 	var character_order = [Test.characterone, Test.charactertwo, Test.characterthree, Test.characterfour]
 	
 	for name in character_order:

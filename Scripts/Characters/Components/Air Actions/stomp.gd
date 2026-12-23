@@ -51,6 +51,8 @@ func action() -> void:
 	player.time_elapsed = 0
 	player.motion.y = speed_y
 	player.ap.play("stomp")
+	if player.get("trail"):
+		player.trail.visible = true   # the trail streaks behind the slam
 	player.fall_gravity = fall_gravity     # Very high fall gravity for a fast, snappy slam
 	player.sfx.pitch_scale = 2
 	player.sfx.stream = load("res://Sounds/SonicSFX/Spiked.wav")

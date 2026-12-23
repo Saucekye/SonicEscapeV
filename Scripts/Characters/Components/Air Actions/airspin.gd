@@ -13,11 +13,16 @@ func action() -> void:
 	if not (player.is_player == true and player.my_meter >= Test.meter_cost(meter_cost, player) and not player.inp_pressed("ui_down") and (not player.inp_pressed("ui_up") or player.inp_pressed("ui_down")) and player.inp_just_pressed("airspin") and player.direction != 0 and ((can_when_flying and not player.inp_pressed("dash")) or not player.flying)):
 		return
 	
-	# Prevent from doing action while on wall
-	if player.wall_cast.is_colliding() or player.wall_cast_2.is_colliding():
-		return
+	# Hanging on a wall, only away from it (just being next to one used to block it without a word)
+	if player.hanging_on_wall:
+		var away := 1.0 if player.wall_cast.is_colliding() else -1.0
+		if signf(player.direction) != away:
+			return
+		player.hanging_on_wall = false
+		player.position += Vector2(away * 25.0, 0.0).rotated(player.rot)   # off the wall, so it doesn't grab you straight back
 		
 	player.finished_in_air = false   # an airspin move lets you trick, and finish, again
+	player.count_airspin()   # airspin moves count as tricks: 2, then 4, 8... in one go
 	player.ap.play("airspin")
 	player.time_elapsed = max_speed_startup
 	player.max_speed = max_speed_startup

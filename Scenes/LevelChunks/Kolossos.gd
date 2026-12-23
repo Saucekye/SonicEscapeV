@@ -52,6 +52,9 @@ var gravity := 900
 
 func _ready():
 	randomize()
+	var bg = preload("res://Scripts/Level/flesh_background.gd").new()   # a flesh wall and a metal floor
+	bg.arena = get_parent()
+	get_parent().add_child.call_deferred(bg)
 	max_health = Test.boss_health(int(round(min(75, max(10, Test.boss_floor() * 2))/2 * health_boost)))
 	health = max_health
 	point_sprite = Sprite2D.new()
@@ -117,11 +120,11 @@ func start_attack_loop():
 
 		# Wait until boss is idle
 		if state != BossState.IDLE:
-			await BossTargets.frame(get_tree())
+			await BossTargets.frame(Engine.get_main_loop())
 			continue
 
 		# Delay before attack
-		await get_tree().create_timer(randf_range(1.0, 2.0), false).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(randf_range(1.0, 2.0), false).timeout
 
 		if state == BossState.DEAD:
 			break
@@ -245,7 +248,7 @@ func do_spike_rain():
 		sp.global_position = Vector2(left + i * spike_spacing + randf_range(-20, 20), top - 10.0)   # tip just out of sight
 		_spikes.add_child(sp)
 		spikes.append(sp)
-	_spike_sound("res://Sounds/BossSFX/Fleetway & Kolossos/charge up.MP3", -10.0)
+	pass   # no sound for the spikes (_spike_sound("res://Sounds/BossSFX/Fleetway & Kolossos/charge up.MP3", -10.0))
 	# Poke into view and shake
 	var tw := _spikes.create_tween().set_parallel()
 	for sp in spikes:
@@ -259,7 +262,7 @@ func do_spike_rain():
 		for sp in spikes:
 			sp.get_child(0).position.x = randf_range(-3.0, 3.0)
 		t += get_process_delta_time()
-		await BossTargets.frame(get_tree())
+		await BossTargets.frame(Engine.get_main_loop())
 	# Down they come, stopping just over the floor
 	for sp in spikes:
 		sp.get_child(0).position.x = 0.0
@@ -271,16 +274,24 @@ func do_spike_rain():
 	if state == BossState.DEAD or not is_instance_valid(_spikes):
 		_spikes_gone()
 		return
-	_spike_sound("res://Sounds/BossSFX/Fleetway & Kolossos/release.MP3", -6.0)
-	await get_tree().create_timer(spike_stay, false).timeout
+	pass   # no sound for the spikes (_spike_sound("res://Sounds/BossSFX/Fleetway & Kolossos/release.MP3", -6.0))
+	await (Engine.get_main_loop() as SceneTree).create_timer(spike_stay, false).timeout
 	if state == BossState.DEAD or not is_instance_valid(_spikes):
 		_spikes_gone()
 		return
-	# And back up
+	# And back up, while his arm comes back down (the point played backwards) into his idle
 	tw = _spikes.create_tween().set_parallel()
 	for sp in spikes:
 		tw.tween_property(sp, "global_position:y", top - 20.0, spike_rise_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw.finished
+	var back := spike_rise_time / 9.0
+	for f in range(8, -1, -1):
+		point_sprite.frame = f
+		await (Engine.get_main_loop() as SceneTree).create_timer(back, false).timeout
+		if state == BossState.DEAD:
+			_spikes_gone()
+			return
+	if tw.is_valid() and tw.is_running():
+		await tw.finished
 	_spikes_gone()
 	if state == BossState.DEAD:
 		return
@@ -348,8 +359,9 @@ func _on_hitbox_area_entered(area: Area2D):
 		await flash_sprite()
 
 		if is_instance_valid(area) and is_instance_valid(area.get_parent()):
-			area.get_parent().can_stomp = true
-			area.get_parent().bounce = 0
+			if "can_stomp" in area.get_parent():   # not every attack belongs to a character (Amy's hammer pound)
+				area.get_parent().can_stomp = true
+				area.get_parent().bounce = 0
 
 # DEATH
 

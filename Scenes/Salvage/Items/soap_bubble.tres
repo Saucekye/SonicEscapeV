@@ -7,6 +7,6 @@ script = ExtResource("1_kind")
 display_name = "Soap Bubble"
 cost = 20
 effect = 11
-amount = 1
+amount = 3
 shape = "circle"
 color = Color(0.6, 0.85, 1, 1)

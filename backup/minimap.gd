@@ -34,15 +34,15 @@ func _ready():
 	overlay2.modulate.a = 0.0
 
 
+var _was_holding := false
+
 func _process(delta):
 	var holding = Input.is_action_pressed("toggle_map")
 
-	# 🕒 Slow down game when holding map
-	if not Net.online:
-		if holding:
-			Engine.time_scale = 0.25   # 30% speed (adjust as you like)
-		else:
-			Engine.time_scale = 1.0   # Normal speed
+	# 🕒 Slow down game when holding map (only when it's pressed / let go, so other slow-mo and freezes work)
+	if not Net.online and holding != _was_holding:
+		Engine.time_scale = 0.25 if holding else 1.0
+	_was_holding = holding
 
 	# Smooth fade target
 	var target = 1.0 if holding else 0.0

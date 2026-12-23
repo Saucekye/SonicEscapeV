@@ -30,6 +30,8 @@ var step_i := 0
 var beats := {}              # run animation -> when its feet land
 var _beat_t := 0.0           # how far through the run animation, for the steps
 const ECHO_BUS := "SalvageEcho"
+const REF_CELL := 64.0      # a normal sheet cell
+const REF_SCALE := 0.009    # and its sprite scale in the levels
 
 
 # Load the character's sheet and frames
@@ -44,6 +46,8 @@ func setup(character: String) -> bool:
 		inst.free()
 		return false
 	texture = spr.texture
+	var spr_scale: float = absf(spr.scale.y)
+	var spr_offset: float = spr.offset.y
 	hframes = spr.hframes
 	vframes = spr.vframes
 	if ap:
@@ -69,14 +73,15 @@ func setup(character: String) -> bool:
 		step_player.max_distance = 30.0
 		add_child(step_player)
 	frame = stance_frames[0]
-	# Size: one sheet cell becomes height metres tall
-	var cell_h := float(texture.get_height()) / vframes
-	pixel_size = height / cell_h
+	# Size: same pixels as in the levels, a 64 cell becomes height metres tall
+	# (bigger sheets like Surge's keep their pixel size and their sprite offset)
+	var px: float = spr_scale / REF_SCALE if spr_scale > 0.0 else 1.0
+	pixel_size = height / REF_CELL * px
 	billboard = BaseMaterial3D.BILLBOARD_FIXED_Y   # turns to face you, stays upright
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	shaded = false
 	alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	offset = Vector2(0, cell_h * 0.5)   # feet on the floor
+	offset = Vector2(0, REF_CELL * 0.5 - spr_offset)   # feet on the floor
 	return true
 
 

@@ -225,7 +225,7 @@ func fade_and_change_scene(scene) -> void:
 	
 	MusicManager.stop()
 	# FIXED: Call the scene change function directly
-	get_tree().change_scene_to_file(scene)
+	(Engine.get_main_loop() as SceneTree).change_scene_to_file(scene)
 
 # FIXED: Make the click handler properly await the fade
 func _on_start_sprite_clicked(sprite: Sprite2D) -> void:

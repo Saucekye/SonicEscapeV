@@ -53,7 +53,8 @@ func _ready():
 	$Arrow.visible = false
 	$Attackbox.monitorable = false
 	$Attackbox.monitoring = false
-	_add_help()
+	if not _in_rest_area():   # no "HELP!" in rest areas
+		_add_help()
 
 # --------------------------------------------------
 # GROUP CONTROL (ITEM ONLY WHEN THROWN)
@@ -257,6 +258,15 @@ func start_spinning(throw_direction: Vector2):
 # "HELP!" over her head till someone first picks her up, so new players know to carry her to the goal
 var _help: Label
 const HELP_BLINK := 0.8   # seconds per blink
+
+func _in_rest_area() -> bool:
+	var n := get_parent()
+	while n:
+		if n.scene_file_path.contains("Chunk_Rest"):
+			return true
+		n = n.get_parent()
+	return false
+
 
 func _add_help() -> void:
 	_help = Label.new()

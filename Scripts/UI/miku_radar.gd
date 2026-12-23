@@ -32,6 +32,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	# fades with the rest of the HUD when you've been standing still a while
+	var hud_a = GlobalCanvasLayer.get("_hud_alpha")
+	modulate.a = float(hud_a) if hud_a != null and not distance_fn.is_valid() else 1.0
 	var p := controller.get("current_character") as Node2D if controller else null
 	_show = false
 	if distance_fn.is_valid():

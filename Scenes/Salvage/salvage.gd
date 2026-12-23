@@ -335,7 +335,8 @@ const TAG_COLORS := [Color(0.25, 0.55, 1.0), Color(1.0, 0.18, 0.18), Color(0.25,
 @export var caught_fade_time := 1.2          ## seconds from that flash to black
 @export_subgroup("If everyone is caught")
 @export var wipe_out_loses_rings := true     ## back at the rest area with 0 rings
-@export var wipe_out_loses_items := true     ## and no items or their upgrades
+@export var wipe_out_loses_items := true     ## and an item (one at random, not all of them)
+@export var wipe_out_items_lost := 1         ## how many items each player loses
 @export var wipe_out_delay := 2.5            ## seconds before you're sent back
 @export_group("Bracken")
 @export var bracken_neck_snap := true        ## it gets you by snapping your neck
@@ -716,7 +717,7 @@ func _ready() -> void:
 			_first_talk(t)
 		else:
 			await _first_talk(t)
-	get_tree().create_timer(doors_open_after).timeout.connect(_open_doors)
+	(Engine.get_main_loop() as SceneTree).create_timer(doors_open_after).timeout.connect(_open_doors)
 
 
 func _first_talk(fade_in: Tween) -> void:
@@ -883,7 +884,7 @@ func _hide_ceilings_from_above() -> void:
 
 
 # From above, upright DOOM-style sprites would be edge-on
-func _face_up(n: Node) -> void:
+func _face_up(n) -> void:   # (untyped: it can be freed by the time this runs)
 	if not is_instance_valid(n):
 		return
 	if n is SpriteBase3D and n.billboard != BaseMaterial3D.BILLBOARD_ENABLED:
@@ -6398,6 +6399,12 @@ func _check_all_out() -> void:
 	_wipe_out()
 
 
+# Takes wipe_out_items_lost of your items away at random (their upgrades with them). Emeralds aren't items
+func _lose_items() -> void:
+	for i in wipe_out_items_lost:
+		Test.lose_random_item()
+
+
 # Everyone was caught
 func _wipe_out() -> void:
 	if _all_out:
@@ -6412,10 +6419,10 @@ func _wipe_out() -> void:
 		Test.rings = 0
 		Test.p2_rings = 0
 	if wipe_out_loses_items:
-		# you keep your Chaos / Super Emeralds
-		var chaos := Test.chaos_emeralds
-		var supers := Test.super_emeralds
-		Test.clear_upgrades()
-		Test.chaos_emeralds = chaos
-		Test.super_emeralds = supers
+		# one random item gone (each player in co-op loses one of theirs), not everything
+		_lose_items()
+		for p in players:
+			if Test.is_p2(p):
+				Test.as_player(p, _lose_items)
+				break
 	get_tree().create_timer(wipe_out_delay).timeout.connect(_leave)

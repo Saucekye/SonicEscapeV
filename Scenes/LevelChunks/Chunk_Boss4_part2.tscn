@@ -55,7 +55,6 @@ size = Vector2(128.0239, 765.8023)
 
 [node name="Node2D" type="Node2D" unique_id=139127787]
 script = ExtResource("1_0v1nw")
-intro_dialogue = ExtResource("2_ibosv")
 portraits = {
 "Flowery": ExtResource("3_0iwks"),
 "Flowery_blush": ExtResource("4_h7kk6"),
@@ -115,7 +114,6 @@ video_volume_db = -6.0
 level_fade_nodes = Array[NodePath]([NodePath("../Ring Strand"), NodePath("../Level"), NodePath("../Node2D")])
 intro_anim = &"EmanatorFlowery"
 intro_voice = ExtResource("22_22or8")
-chase_push_speed = 100.0
 debug_log_animations = false
 bounce_sprites = Array[Texture2D]([ExtResource("23_waiqh"), ExtResource("24_llurm"), ExtResource("25_cow7i"), ExtResource("26_c5674"), ExtResource("27_m2udq"), ExtResource("28_gi22l"), ExtResource("29_wl08k"), ExtResource("30_hcxyn"), ExtResource("31_svkaq"), ExtResource("32_6a1xy"), ExtResource("33_ksjwm"), ExtResource("34_f6a40"), ExtResource("35_wvvj5"), SubResource("AtlasTexture_st480")])
 bounce_count = 8
@@ -185,7 +183,7 @@ position = Vector2(1274, 637)
 position = Vector2(0, -600)
 script = ExtResource("23_gqgi8")
 song = ExtResource("41_cow7i")
-song_volume_db = 0.0
+song_volume_db = -10.0
 lyrics_file = "res://phase2_lyrics.txt"
 untimed_line_spacing = 3.0
 instrumental_clear_after = 4.0

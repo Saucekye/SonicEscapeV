@@ -37,6 +37,7 @@
 [ext_resource type="Texture2D" uid="uid://cjr4dukic68mv" path="res://Sprites/Characters/Knuckles/knucklesheet.png" id="29_xlc5t"]
 [ext_resource type="VideoStream" uid="uid://bsn1ohtu7m1rv" path="res://Videos/tutorial - salvage video.ogv" id="36_h6cti"]
 [ext_resource type="Texture2D" uid="uid://cog30eq5mawwy" path="res://Sprites/Characters/Sage/icon.png" id="40_sage"]
+[ext_resource type="Texture2D" path="res://Sprites/Characters/Surge/icon.png" id="42_surge"]
 [ext_resource type="Texture2D" uid="uid://dday5ja045cnm" path="res://Sprites/UI/Icon/UI Icon Dark Neon.png" id="41_sage_icon"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_cmxlk"]
@@ -600,10 +601,16 @@ sprite2_texture = ExtResource("13_dhxux")
 hover_color = Color(0.62, 1, 0.93, 1)
 
 [node name="Sage" parent="Charborder" unique_id=1635988817 instance=ExtResource("2_d8uyd")]
-position = Vector2(-352, 576)
+position = Vector2(-352, 600)
 texture = ExtResource("41_sage_icon")
 sprite2_texture = ExtResource("40_sage")
 hover_color = Color(0.55, 1, 0.92, 1)
+
+[node name="Surge" parent="Charborder" unique_id=1635988818 instance=ExtResource("2_d8uyd")]
+position = Vector2(-512, 600)
+texture = ExtResource("4_0van7")
+sprite2_texture = ExtResource("42_surge")
+hover_color = Color(1, 0.92, 0.35, 1)
 
 [node name="Rouge" parent="Charborder" unique_id=606043377 instance=ExtResource("2_d8uyd")]
 position = Vector2(-336, 150)

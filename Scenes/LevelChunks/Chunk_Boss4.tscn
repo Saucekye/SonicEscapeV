@@ -103,7 +103,7 @@ void fragment() {
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_jkcnm"]
 shader = SubResource("Shader_m0inr")
 shader_parameter/region = Vector4(0, 1855, 1120, 70)
-shader_parameter/scroll_speed = Vector2(0.01, 0)
+shader_parameter/scroll_speed = Vector2(0.02, 0)
 shader_parameter/key_color = Color(0.475, 0.902, 0.918, 1)
 shader_parameter/key_tolerance = 0.5
 
@@ -131,7 +131,7 @@ void fragment() {
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_wlc76"]
 shader = SubResource("Shader_od4oe")
 shader_parameter/region = Vector4(589, 1236, 520, 23)
-shader_parameter/scroll_speed = Vector2(0.04, 0)
+shader_parameter/scroll_speed = Vector2(0.08, 0)
 shader_parameter/key_color = Color(0.475, 0.902, 0.918, 1)
 shader_parameter/key_tolerance = 0.5
 
@@ -159,7 +159,7 @@ void fragment() {
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_rwmsk"]
 shader = SubResource("Shader_jxl6r")
 shader_parameter/region = Vector4(589, 1260, 520, 52)
-shader_parameter/scroll_speed = Vector2(0.02, 0)
+shader_parameter/scroll_speed = Vector2(0.04, 0)
 shader_parameter/key_color = Color(0.475, 0.902, 0.918, 1)
 shader_parameter/key_tolerance = 0.5
 
@@ -187,7 +187,6 @@ void fragment() {
 [node name="Node2D" type="Node2D" unique_id=139127787]
 script = ExtResource("1_kknbe")
 dark_room_intro = true
-intro_dialogue = ExtResource("2_wlc76")
 portraits = {
 "Flowery": ExtResource("10_oqs0q"),
 "Flowery_blush": ExtResource("12_oo6dy"),
@@ -254,9 +253,14 @@ jarona3MiddleHeightMin = 240.0
 jarona3MiddleHeightMax = 350.0
 surge_texture = ExtResource("11_p4bxd")
 surge_sound = ExtResource("12_wua6y")
-lilypad_attack_count = 15
+lilypad_attack_count = 5
 lilypad_jump_speed_gain = 0.07
-ricochet_count = 16
+bomb_flower_count = 6
+bomb_bullet_count = 10
+word_wall_count = 4
+ricochet_count = 5
+rise_row_count = 2
+phase2_health_fraction = 0.35
 ricochet_start_speed = 700.0
 ricochet_max_speed = 1400.0
 

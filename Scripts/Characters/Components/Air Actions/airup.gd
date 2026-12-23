@@ -11,6 +11,7 @@ func action() -> void:
 	if player.wall_cast.is_colliding() or player.wall_cast_2.is_colliding():
 		return
 		
+	player.count_airspin()   # airspin moves count as tricks: 2, then 4, 8... in one go
 	player.can_dash = true
 	player.can_dash = true
 	player.can_stomp = true
@@ -29,7 +30,7 @@ func action() -> void:
 	shake_a_little()
 	await get_tree().create_timer(0.13).timeout
 	player.fall_gravity = player.default
-	await get_tree().create_timer(0.3).timeout  # Small delay before entering "falling" state
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout  # Small delay before entering "falling" state
 	player.falling = true
 	# The awaits can interrupt the death animation,
 	# Only enter falling animation if last animation was airup

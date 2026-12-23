@@ -8,7 +8,7 @@ var state = BossState.IDLE
 var dash_direction = 0
 var attackstaken = 0
 var max_health: int 
-@export var health_boost := 1.5   ## more health than the floor alone gives (1 = as before)
+@export var health_boost := 1.0   ## health vs the floor's (was 1.5: too long)
 var health: int
 var start = false
 var begin = false
@@ -61,6 +61,9 @@ func _start():
 
 
 func _ready():
+	var lz0 := get_node_or_null("Node/LightningEffect/Area2D")
+	if lz0:
+		lz0.add_to_group("electric_attack")   # his lightning: Surge doesn't feel it
 	self.process_mode = Node.PROCESS_MODE_DISABLED
 	max_health = Test.boss_health(int(round(min(75, max(15, Test.boss_floor() * 2)) * health_boost)))
 	health = max_health
@@ -134,8 +137,32 @@ func _process(delta):
 
 
 	if health <= 0 and not dying:
-		start_death()
+		if _super == null:
+			_go_super()   # phase 2: Super Metal Sonic
+		elif _super.get("_active"):
+			_super.defeat()
 
+
+
+# ---------------- PHASE 2: SUPER METAL SONIC (super_metal.gd) ----------------
+var _super: Node2D
+
+func _go_super() -> void:
+	begin = false   # can't be hurt while he transforms
+	timer.stop()
+	state = BossState.ATTACK3   # nothing of Neo's runs from here
+	lightning_anim.stop()
+	$Node/LightningEffect.visible = false
+	var lz := get_node_or_null("Node/LightningEffect/Area2D") as Area2D
+	if lz:
+		lz.set_deferred("monitorable", false)
+	_super = preload("res://Scripts/Boss/super_metal.gd").new()
+	add_child(_super)
+
+
+# Online: Neo running out isn't the end
+func net_more_phases() -> bool:
+	return _super == null or not bool(_super.get("_dead"))   # (his health is 0 while he transforms)
 
 
 # ---------------- DEATH ----------------
@@ -323,8 +350,11 @@ func _on_hit_box_area_entered(area: Area2D) -> void:
 		update_health_bar.emit(health - Test.boss_damage, max_health)
 		await flash_sprite()
 		if is_instance_valid(area) and area.is_in_group("Player") and is_instance_valid(area.get_parent()):
-			area.get_parent().can_stomp = true
-			area.get_parent().bounce = 0
+			if "can_stomp" in area.get_parent():   # not every attack belongs to a character (Amy's hammer pound)
+				area.get_parent().can_stomp = true
+				area.get_parent().bounce = 0
+		if _super != null:
+			return   # Super Metal Sonic picks his own moves
 
 
 		attackstaken += 1

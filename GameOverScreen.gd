@@ -18,6 +18,8 @@ func _ready():
 	add_child(fade_rect)  # Add on top
 	
 	balloon = $ExampleBalloon
+	# this scene moves the lines on itself (advance()): the box taking clicks too moved it on twice, a line got skipped
+	balloon.balloon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	balloon.dialogue_resource = new_dialogue
 	balloon.start(new_dialogue, "start")
 
@@ -37,15 +39,14 @@ func _ready():
 
 	# Wait 5 seconds before the final dialogue
 	$AnimationPlayer.play("play1")
-	await get_tree().create_timer(4).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(4).timeout
 	
 	# Show the next dialogue
 	emit_signal("next")
 	$AnimationPlayer.play("play")
 # Player controls the next 7 dialogue advances
 	for i in range(73):
-		await wait_for_input()
-		emit_signal("next")
+		await advance()
 		if i == 21:
 			$AnimationPlayer.play("play2")
 		if i == 35:
@@ -69,8 +70,7 @@ func _ready():
 		
 	for i in range(21):
 		$AudioStreamPlayer.stop()
-		await wait_for_input()
-		emit_signal("next")
+		await advance()
 		
 	new_dialogue = load("res://dialogue/4.dialogue")
 	balloon.dialogue_resource = new_dialogue
@@ -80,9 +80,13 @@ func _ready():
 	$AnimationPlayer.play("play4")
 	
 		
-	for i in range(15):
-		await wait_for_input()
-		emit_signal("next")
+	for i in range(20):
+		if balloon.dialogue_line == null:
+			break
+		if balloon.dialogue_line.responses.size() > 0:
+			await wait_for_promise()   # "I PROMISE": you have to actually press it
+		else:
+			await advance()
 		if i == 1:
 			$AnimationPlayer.play("play5")
 		if i == 8:
@@ -96,23 +100,50 @@ func _ready():
 	
 	
 			
+# An answer on screen: it waits till you press it (click it, or A / Enter on it), it doesn't move on by itself
+func wait_for_promise() -> void:
+	var line = balloon.dialogue_line
+	var menu = balloon.responses_menu
+	await get_tree().process_frame
+	var items: Array = menu.get_menu_items()
+	if not items.is_empty():
+		items[0].grab_focus()   # so a controller or keyboard can press it
+	while is_inside_tree() and balloon.dialogue_line == line:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	# let go of the button first, so the same press doesn't move the next line on too
+	while Input.is_action_pressed("ui_accept") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+
+# A press: finishes the line if it's still being typed out, otherwise on to the next line
+func advance() -> void:
+	while is_inside_tree():
+		await wait_for_input()
+		var label = balloon.dialogue_label
+		if label and label.is_typing:
+			label.skip_typing()
+			continue
+		emit_signal("next")
+		return
+
+
 func wait_for_input():
 		while true:
 			if Input.is_action_just_pressed("ui_accept"):
 				# Wait until the key is released
 				await get_tree().process_frame
 				while Input.is_action_pressed("ui_accept"):
-					await get_tree().process_frame
+					await (Engine.get_main_loop() as SceneTree).process_frame
 				return
 
 			if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 				# Wait until the mouse button is released
-				await get_tree().process_frame
+				await (Engine.get_main_loop() as SceneTree).process_frame
 				while Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-					await get_tree().process_frame
+					await (Engine.get_main_loop() as SceneTree).process_frame
 				return
 
-			await get_tree().process_frame
+			await (Engine.get_main_loop() as SceneTree).process_frame
 			
 func fade_and_change_scene():
 	var tween = create_tween()

@@ -19,3 +19,4 @@ horizontal_alignment = 1
 
 [node name="AudioStreamPlayer2D" type="AudioStreamPlayer2D" parent="." unique_id=1464887811]
 stream = ExtResource("2_2lhyy")
+volume_db = -10.0

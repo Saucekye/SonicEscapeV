@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://d21krroxcvkcp"
+path="res://.godot/imported/Final5.dialogue-c6c5609c3c334d4b48c863c4d661d5f7.tres"
+
+[deps]
+
+source_file="res://FinalCutscene/Final5.dialogue"
+dest_files=["res://.godot/imported/Final5.dialogue-c6c5609c3c334d4b48c863c4d661d5f7.tres"]
+
+[params]
+
+defaults=true

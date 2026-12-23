@@ -1,0 +1,4 @@
+Flesh wall from a Sonic.exe-style sprite sheet.
+Sprites by: Shadowtoad16
+Copyright by: Crimsom the bat
+Used for the Kolossos & Fleetway fight (Scripts/Level/flesh_background.gd).

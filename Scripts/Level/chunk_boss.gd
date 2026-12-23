@@ -1,5 +1,10 @@
 extends Node2D
 
+@export_group("Sound mix")
+@export var music_mix_db: float = 2.0    ## the music this much louder in this fight (on top of the slider)
+@export var sfx_mix_db: float = -5.0     ## the sounds this much quieter, so the music comes through
+@export var final_music_mix_db: float = 0.0   ## Super Silver's fight: the music (on top of the slider)
+@export var final_sfx_mix_db: float = -2.5    ## Super Silver's fight: the sounds (was +3: too loud)
 @export_group("Intro Cutscene")
 @export var intro_cutscene: bool = false
 @export var intro_dialogue: DialogueResource      # the .dialogue file
@@ -25,6 +30,10 @@ extends Node2D
 ## Starts as a dark room with the boss hidden. When a player gets to the middle the intro cutscene
 ## (if any) plays, then the boss comes in with its intro and the dark fades away
 @export var dark_room_intro: bool = false
+## The background's black when you arrive; when the boss's intro starts (its health bar comes up) the arena's
+## own background steps in. The floor, walls and everyone stay lit the whole time
+@export var black_backdrop: bool = true
+@export var backdrop_fade := 0.8          ## how long the background takes to step in (4 hard steps)
 ## Where the middle is, between the Start (0) and End (1) markers
 @export_range(0.0, 1.0) var dark_trigger_at: float = 0.5
 @export var dark_fade_time: float = 1.5
@@ -57,6 +66,7 @@ func _ready() -> void:
 	GlobalSignals.disable_music_player.emit(true)
 	Test.music_locked = true   # also hides the pause menu's Song row and Teto
 	add_to_group("boss_arena")   # Miku and the OCs only blink in here
+	_mix()
 	# Speedrun timer
 	if Test.level % 20 != 0:
 		for n in find_children("*", "", true, false):
@@ -66,6 +76,8 @@ func _ready() -> void:
 		_arrival_video.call_deferred()
 	else:
 		load("res://Scripts/Level/level_generator.gd").boss_video_pending = false   # some other boss: nothing waiting
+	if black_backdrop:
+		_start_black_backdrop()
 	if dark_room_intro:
 		_start_dark_room()
 	elif intro_cutscene and intro_dialogue:
@@ -74,9 +86,21 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Test.music_locked = false
+	Pause.set_mix(0.0, 0.0)
+
+
+# The music and the sounds balanced for the fight. Super Silver's the other way round: his music's loud
+# already, so the sounds come up instead
+func _mix() -> void:
+	if scene_file_path.contains("FinalBoss"):
+		Pause.set_mix(final_music_mix_db, final_sfx_mix_db)
+	else:
+		Pause.set_mix(music_mix_db, sfx_mix_db)
 
 
 func _process(_delta: float) -> void:
+	if _backdrop:
+		_backdrop_check()
 	if _dark_waiting and _someone_past(_dark_x):
 		_dark_waiting = false
 		_dark_go()
@@ -107,7 +131,7 @@ func _play_intro_cutscene() -> void:
 	await box.finished
 
 	# So the press that closed the dialogue doesn't also make you jump
-	await get_tree().create_timer(0.15).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.15).timeout
 	_end_intro_cutscene()
 
 
@@ -207,7 +231,7 @@ func play_video(stream: VideoStream, stay_black := false, from_black := false) -
 	add_child(box)
 	await box.finished
 	_video_on = false
-	await get_tree().create_timer(0.15).timeout   # the skip press doesn't also jump
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.15).timeout   # the skip press doesn't also jump
 	if sfx >= 0:
 		AudioServer.set_bus_mute(sfx, sfx_was_muted)
 	for p in _stopped:
@@ -220,6 +244,48 @@ func play_video(stream: VideoStream, stay_black := false, from_black := false) -
 	if paused_music:
 		MusicManager.stream_paused = false
 	_end_intro_cutscene()
+
+
+# ---------------- BLACK BACKDROP ----------------
+var _backdrop: CanvasLayer
+var _backdrop_t := 0
+
+func _start_black_backdrop() -> void:
+	_backdrop = CanvasLayer.new()
+	_backdrop.name = "BlackBackdrop"
+	_backdrop.layer = -1    # over every background (the sky, Surge's lab, the flesh wall, Silver's castle), under the level
+	var r := ColorRect.new()
+	r.color = Color.BLACK
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.add_child(r)
+	add_child.call_deferred(_backdrop)   # after everything already here, so it's drawn over their backgrounds
+
+
+# Called every frame till it's done: the boss's bar up means the intro's on
+func _backdrop_check() -> void:
+	_backdrop_t += 1
+	if _backdrop_t % 6 != 0:
+		return
+	var bars := get_tree().root.find_children("BossUIContainer", "", true, false)
+	var shown := false
+	for b in bars:
+		if b is CanvasItem and (b as CanvasItem).is_visible_in_tree():
+			shown = true
+	# Super Silver: his intro's on as soon as he starts it
+	for ss in get_tree().get_nodes_in_group("super_silver"):
+		if is_ancestor_of(ss) and ss.get("start"):
+			shown = true
+	if not shown and not (bars.is_empty() and _backdrop_t > 180):
+		return
+	var r := _backdrop.get_child(0) as ColorRect
+	var layer := _backdrop
+	_backdrop = null
+	var tw := r.create_tween()
+	for a in [0.66, 0.33, 0.0]:   # steps, not a smooth fade
+		tw.tween_interval(backdrop_fade / 4.0)
+		tw.tween_callback(r.set.bind("color", Color(0, 0, 0, a)))
+	tw.tween_callback(layer.queue_free)
 
 
 # ---------------- DARK ROOM INTRO ----------------
@@ -277,15 +343,22 @@ var _perk_given := false
 var _after_played := false
 
 func _on_node_2d_end() -> void:
+	if not is_inside_tree():
+		return   # the floor's already gone
+	# Kept the Miku who dropped in alive through the fight? Two items instead of one
+	var watcher := get_tree().current_scene.find_child("BossMiku", true, false) if get_tree().current_scene else null
+	var miku_kept: bool = watcher != null and watcher.has_method("miku_alive") and watcher.miku_alive()
 	if after_video and _video_floor_ok() and not _after_played:
 		_after_played = true
 		await play_video(after_video, Test.level == 16)   # the final cutscene comes right after
 		if not is_inside_tree():
 			return
-	# Beat it: a random perk (once, and not for the last boss, the run's over)
+	# Beat it: pick a perk (once, and not for the last boss, the run's over)
 	if not _perk_given and Test.level != 20:
 		_perk_given = true
-		preload("res://Scripts/Level/boss_perk.gd").give(get_tree())
+		await preload("res://Scripts/Level/boss_perk.gd").choose(get_tree(), 2 if miku_kept else 1)   # pick 1 of 3
+		if not is_inside_tree():
+			return
 	Test.floor_done = true   # stops the boss timer
 	if Net.online and not Net.is_host:
 		Net.show_waiting()   # online: the host's fight decides when the floor ends
@@ -316,9 +389,9 @@ func _on_node_2d_end() -> void:
 			if levelover == false:
 				Test.level += 4
 				Test.final = true
-				await get_tree().create_timer(1).timeout
+				await (Engine.get_main_loop() as SceneTree).create_timer(1).timeout
 				Net.host_goes_to("res://FinalCutscene/vision.tscn")   # online: everyone watches it
-				get_tree().change_scene_to_file("res://FinalCutscene/vision.tscn")
+				(Engine.get_main_loop() as SceneTree).change_scene_to_file("res://FinalCutscene/vision.tscn")
 				levelover = true
 				
 				if Test.level % 4 == 0:

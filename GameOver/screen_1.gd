@@ -9,3 +9,6 @@ func _ready() -> void:
 
 func _on_animation_player_animation_finished(anim_name: StringName) -> void:
 	Test.quit = true
+	# then back to character select (nothing picked up Test.quit: it sat on a black screen forever)
+	await get_tree().create_timer(0.6).timeout
+	(Engine.get_main_loop() as SceneTree).change_scene_to_file("res://Scenes/Menu/character_select_screen.tscn")

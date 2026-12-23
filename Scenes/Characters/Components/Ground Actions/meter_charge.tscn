@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Characters/Components/Ground Actions/meter_charge.gd" id="1_mc"]
+
+[node name="MeterCharge" type="Node"]
+script = ExtResource("1_mc")

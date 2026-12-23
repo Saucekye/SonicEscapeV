@@ -415,7 +415,7 @@ func _finish_airspin_async() -> void:
 func _finish_airup_async() -> void:
 	await get_tree().create_timer(0.13).timeout
 	fall_gravity = default
-	await get_tree().create_timer(0.3).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
 	if current_state == State.AIRUP:
 		falling = true
 		ap.play("falling")

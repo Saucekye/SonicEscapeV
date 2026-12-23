@@ -8,7 +8,8 @@ extends Player
 # THE TORNADO: in the air, up + airspin and Tails jumps into his plane
 const TORNADO := preload("res://Scenes/Characters/Tails/tornado.tscn")
 const TORNADO_METER := 50          # meter you need to get in
-const TORNADO_DRAIN := 25.0        # meter a second while climbing straight up
+const TORNADO_DRAIN := 25.0        # extra meter a second while climbing straight up
+const TORNADO_FLY_DRAIN := 10.0    # meter a second just being in the plane (empty: you hop out)
 const TORNADO_FLASH := 0.35        # the white flash, seconds
 const TORNADO_HIT := 25.0          # a hit in the plane costs this much meter instead of rings
 const TORNADO_SAFE := 1.0          # seconds after a hit before the next one counts
@@ -83,7 +84,8 @@ func _ride_tornado(delta: float) -> void:
 		_leave_tornado()
 		return
 	global_position = tornado.global_position
-	# Climbing burns meter
+	# Flying burns meter, climbing more
+	my_meter = maxf(my_meter - TORNADO_FLY_DRAIN * delta, 0.0)
 	if tornado.velocity.y < 0.0:
 		my_meter = maxf(my_meter - TORNADO_DRAIN * delta * (-tornado.velocity.y / tornado.MAX_SPEED), 0.0)
 	var out := Time.get_ticks_msec() / 1000.0 - _boarded_at > 0.3 and inp_pressed("ui_up") and inp_just_pressed("airspin")

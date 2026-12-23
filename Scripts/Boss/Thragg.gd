@@ -32,10 +32,12 @@ signal update_health_bar(boss_health : int, boss_max_health : int)
 
 # READY
 
+@export var health_share := 0.7   ## his health, times the usual boss health for the floor (was 1)
+
 func _ready():
 	$TextureRect2.visible = false
 	sprite_mat = sprite.material as ShaderMaterial
-	max_health = Test.boss_health(min(75, max(15, Test.boss_floor() * 2)))
+	max_health = Test.boss_health(int(round(min(75, max(15, Test.boss_floor() * 2)) * health_share)))
 	health = max_health # Update the boss HP bar immediately update_health_bar.emit
 # FIND ACTIVE PLAYER
 
@@ -110,10 +112,10 @@ func start_attack_loop():
 	while state != BossState.DEAD:
 
 		if state != BossState.FLY:
-			await BossTargets.frame(get_tree())
+			await BossTargets.frame(Engine.get_main_loop())
 			continue
 
-		await get_tree().create_timer(randf_range(1.5, 3), false).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(randf_range(1.5, 3), false).timeout
 
 		if state != BossState.FLY:
 			continue
@@ -172,7 +174,7 @@ func move_to_position(target_pos: Vector2, speed: float) -> void:
 			speed * get_process_delta_time()
 		)
 
-		await BossTargets.frame(get_tree())
+		await BossTargets.frame(Engine.get_main_loop())
 
 # FACE PLAYER
 
@@ -199,7 +201,7 @@ func start_punch_attack() -> void:
 	elif marker.name == "Marker2D1":
 		sprite.flip_h = false
 		$TextureRect2/AnimationPlayer.play("right")
-	await get_tree().create_timer(0.15, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.15, false).timeout
 
 	# attack1 START
 	anim.play("attack1")
@@ -235,7 +237,7 @@ func start_punch_attack() -> void:
 		BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())   # every player, online too
 
 		t += get_process_delta_time()
-		await BossTargets.frame(get_tree())
+		await BossTargets.frame(Engine.get_main_loop())
 
 	# attack1end (KEEP SUCKING UNTIL ANIMATION ENDS)
 	anim.play("attack1end")
@@ -247,7 +249,7 @@ func start_punch_attack() -> void:
 		if active_player != null and is_instance_valid(active_player):
 			BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())   # every player, online too
 
-		await BossTargets.frame(get_tree())
+		await BossTargets.frame(Engine.get_main_loop())
 		
 		# If boss is defeathed the sucking animation is happening,
 		# make sure to set their state to dead
@@ -285,7 +287,7 @@ func start_follow_attack() -> void:
 		)
 
 		t += get_process_delta_time()
-		await BossTargets.frame(get_tree())
+		await BossTargets.frame(Engine.get_main_loop())
 
 	var locked_pos = global_position
 
@@ -298,7 +300,7 @@ func start_follow_attack() -> void:
 		if active_player != null and is_instance_valid(active_player):
 			face_player()
 
-		await BossTargets.frame(get_tree())
+		await BossTargets.frame(Engine.get_main_loop())
 
 	anim.play("idle")
 	state = BossState.FLY
@@ -331,8 +333,9 @@ func _on_hitbox_area_entered(area: Area2D) -> void:
 		update_health_bar.emit(health - Test.boss_damage, max_health)
 		await flash_sprite()
 		if is_instance_valid(area) and area.is_in_group("Player") and is_instance_valid(area.get_parent()):
-			area.get_parent().can_stomp = true
-			area.get_parent().bounce = 0
+			if "can_stomp" in area.get_parent():   # not every attack belongs to a character (Amy's hammer pound)
+				area.get_parent().can_stomp = true
+				area.get_parent().bounce = 0
 
 # PLAYER DETECTION
 

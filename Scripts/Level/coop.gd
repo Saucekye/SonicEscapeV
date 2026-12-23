@@ -69,6 +69,10 @@ func assign_followers(place := false) -> void:
 
 
 func _ready() -> void:
+	var team := preload("res://Scripts/Level/coop_team.gd").new()   # team throw, revive, race, ring steal...
+	team.name = "CoopTeam"
+	team.setup(self)
+	(controller if controller else get_parent()).add_child.call_deferred(team)
 	if split:
 		_build_split()
 	else:

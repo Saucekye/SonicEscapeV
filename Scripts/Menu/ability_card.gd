@@ -10,11 +10,12 @@ const FONT_SIZE := 30
 const MOVES := {
 	"spin_dash": ["Spin Dash", "Hold {down}, tap {jump}", "ground"],
 	"peelout": ["Peel Out", "Hold {up}, tap {jump}", "ground"],
+	"meter_charge": ["Charge Meter", "Hold {up}, hold {jump}", "ground"],
 	"ground_boost": ["Boost", "Hold {dash} while running", "ground"],
 	"homing_attack": ["Homing Attack", "{jump} near an enemy", "air"],
 	"flick": ["Air Dash", "{jump}", "air"],
 	"double_jump": ["Double Jump", "{jump}", "air"],
-	"fly": ["Fly", "{jump}, keep tapping", "air"],
+	"fly": ["Fly", "{jump}, hold to keep flying", "air"],
 	"glide": ["Glide", "Hold {jump}", "air"],
 	"hover": ["Hover", "Hold {jump}", "air"],
 	"drop_dash": ["Drop Dash", "Hold {jump} as you land", "air"],
@@ -26,12 +27,30 @@ const MOVES := {
 	"trick": ["Tricks", "{trick}", "air"],
 	"wall_jump": ["Wall Jump", "{jump} off a wall", "other"],
 	"wall_climb": ["Wall Climb", "Glide into a wall", "other"],
-	"psychokinesis": ["Psychokinesis", "Catch beaten enemies, throw them", "other"],
+	"psychokinesis": ["Psychokinesis", "{dash} to grab, again to throw", "air"],
+	"third_jump": ["Third Jump", "{jump} after the double jump", "air"],
+	"tornado": ["Tornado", "{up} + {dash}", "air"],
+	"drill": ["Drill", "Hold {dash} into the ground", "other"],
+	"flight": ["Flight", "{up} + {dash}", "air"],
+	"super_flight": ["Super Flight", "{dash} in the air", "super"],
 }
-const GROUPS := [["ground", "ON THE GROUND"], ["air", "IN THE AIR"], ["other", "ALSO"]]
+const GROUPS := [["ground", "ON THE GROUND"], ["air", "IN THE AIR"], ["other", "ALSO"], ["super", "WHEN SUPER"]]
+
+# Moves that aren't their own part of the character's scene, and ones a character's scene has but they don't use
+const EXTRA := {
+	"Amy": ["third_jump"],
+	"Tails": ["tornado"],
+	"Knuckles": ["drill"],
+	"Silver": ["flight", "super_flight"],
+	"Sonic": ["super_flight"],
+	"Blaze": ["super_flight"],
+	"MetalSonic": ["super_flight"],
+}
+const SKIP := {"Surge": ["drop_dash"]}
 # Order they're listed in (spin_dash: everyone has it)
-const ORDER := ["spin_dash", "peelout", "ground_boost", "homing_attack", "flick", "double_jump", "fly", "glide", "hover",
-	"drop_dash", "airspin", "airup", "airspinup", "swipe_attack", "stomp", "trick", "wall_jump", "wall_climb", "psychokinesis"]
+const ORDER := ["spin_dash", "peelout", "meter_charge", "ground_boost", "homing_attack", "flick", "double_jump", "fly", "glide", "hover",
+	"drop_dash", "airspin", "airup", "airspinup", "swipe_attack", "third_jump", "tornado", "flight", "psychokinesis", "stomp", "trick",
+	"wall_jump", "wall_climb", "drill", "super_flight"]
 
 const GAME_FONT := preload("res://Fonts/diest64.ttf")   # the game's font,
 const TIGHTER := -3          # with the letters a little closer so it reads easier
@@ -76,7 +95,7 @@ func show_player(p: Node, rooms: Array) -> void:
 		_panel.visible = false
 		return
 	var id := _id_for(p)
-	_fill(Content.display_name(id) if id != "" else str(p.name), _abilities_in_node(p), rooms[0].position)
+	_fill(Content.display_name(id) if id != "" else str(p.name), _adjust(id, _abilities_in_node(p)), rooms[0].position)
 	_fit_into.call_deferred(rooms)
 
 
@@ -178,7 +197,7 @@ func _refresh() -> void:
 	var scene := Content.character_scene(id)
 	var vp := get_viewport().get_visible_rect().size
 	var room := Rect2(vp * ROOM.position, vp * ROOM.size)
-	_fill(Content.display_name(id), _abilities_in_scene(scene), room.position)
+	_fill(Content.display_name(id), _adjust(id, _abilities_in_scene(scene)), room.position)
 	_fit_into.call_deferred([room])
 
 
@@ -249,6 +268,17 @@ static func _abilities_in_node(p: Node) -> Array:
 			found[c.scene_file_path.get_file().get_basename()] = true
 		if c.get_script():
 			found[c.get_script().resource_path.get_file().get_basename()] = true
+	return _ordered(found)
+
+
+static func _adjust(id: String, keys: Array) -> Array:
+	var found := {}
+	for k in keys:
+		found[k] = true
+	for k in EXTRA.get(id, []):
+		found[k] = true
+	for k in SKIP.get(id, []):
+		found.erase(k)
 	return _ordered(found)
 
 

@@ -197,6 +197,7 @@ var reverse_to_right = false    ## Unused reverse direction flag
 var reverse_to_left = true      ## Unused reverse direction flag
 var jump_velocity : float = ((2.0 * jump_height) / jump_time_to_peak) * -1.0  ## Initial upward velocity on jump
 var direction = 0               ## Current horizontal input: -1, 0, or 1
+var treadmill := 0.0            ## Set by running bosses (Flowery): the floor goes by this fast, so letting go keeps you running in place
 var just_wall_jumped = false    ## Prevents double-triggering wall jump logic
 var has_jumped = false          ## Prevents coyote jump after a real jump
 var hanging_on_wall : bool = false
@@ -237,6 +238,11 @@ var grinding = false                ## True while grinding on a rail
 @export_group("Misc")
 @export var player_path: NodePath   ## Path to the player node this AI character should follow
 @export var follow_offset: Vector2 = Vector2.ZERO   ## Formation offset behind the leader; assigned at spawn from Test.FORMATION_OFFSETS, x auto-flips with leader facing
+var chat_x := NAN          # while the team's chatting: where this follower walks to (NAN = their usual place)
+var chat_anim := ""        # while chatting: an animation to show standing there (a reaction)
+const CHAT_WALK := 230.0   ## how fast followers walk over to someone while chatting
+const FOLLOW_SIDE_SPEED := 150.0   ## the leader moving faster than this decides which side followers line up on
+var _follow_side := 1.0
 @export var trail_position : Vector2 = Vector2.ZERO		## Default trail  position when running
 @export var trail_ball_position : Vector2 = Vector2(0, 15)	## Trail position for rolling
 @export var trail_dash_max_position : Vector2 = trail_position	## Trail position when running with top speed animation (If you want this and trail_positoin to be the same, keep it as the zero vector)
@@ -271,6 +277,9 @@ func _ready():
 	if not is_player:
 		add_to_group("AICharacters")
 		assign_formation_slot()
+	else:
+		add_child(CHAR_FX.new())   # the character's own look (speedster, powerhouse, fire...)
+		add_child(preload("res://Scripts/Characters/signature_moves.gd").new())   # Amy's hammer pound, Blaze's fire trail
 
 func assign_formation_slot():
 	# Determine which formation slot this character occupies based on selection order
@@ -346,6 +355,7 @@ func _physics_process(delta):
 	was_on_floor = is_grounded
 	
 	if is_grounded and not prev_grounded:
+		_airspins = 0   # the airspin multiplier starts over
 		# Just landed - reset flying state and hide the fly arrow indicator
 		if motion.y > 500 and not grinding:
 			landing_dust(motion.y)  # dust burst on hard landings
@@ -394,7 +404,7 @@ func _physics_process(delta):
 	if is_on_floor():
 		finished_in_air = false
 		insta_used = false
-		if is_player == true and held_item == null:	
+		if is_player == true and held_item == null and not team_chain_alive():	
 			if GlobalCanvasLayer.tricks > 0:
 				tricknumber()   # landing on 3+ tricks
 			GlobalCanvasLayer.tricks = 0
@@ -514,8 +524,16 @@ func _physics_process(delta):
 			pass
 		elif player and ((not is_on_floor() and ball == true) or ball == false):
 			# Formation slot behind the leader; x flips with leader facing so followers trail correctly
-			var facing_sign := -1.0 if player.sprite.flip_h else 1.0
+			# which side they line up on follows the way the leader is going, not which way they're facing:
+			# just turning round on the spot doesn't send everyone running over to the other side
+			if absf(player.motion.x) > FOLLOW_SIDE_SPEED:
+				_follow_side = signf(player.motion.x)
+			var facing_sign := _follow_side
 			var desired_position = player.global_position + Vector2(follow_offset.x * facing_sign, follow_offset.y)
+			var chatting := not is_nan(chat_x)
+			if chatting:
+				desired_position = Vector2(chat_x, global_position.y)   # walking over to someone
+			var apart: float = 40.0 if chatting else Test.FORMATION_SEPARATION_DISTANCE
 			
 			# Push apart from other AI followers so they don't stack on top of each other
 			for other in get_tree().get_nodes_in_group("AICharacters"):
@@ -523,26 +541,29 @@ func _physics_process(delta):
 					continue
 				var away = global_position - other.global_position
 				var dist = away.length()
-				if dist > 0.001 and dist < Test.FORMATION_SEPARATION_DISTANCE:
-					var push_amount = (Test.FORMATION_SEPARATION_DISTANCE - dist) * Test.FORMATION_SEPARATION_STRENGTH
+				if dist > 0.001 and dist < apart:
+					var push_amount = (apart - dist) * Test.FORMATION_SEPARATION_STRENGTH
 					desired_position.x += sign(away.x) * push_amount
 			
 			var to_target = desired_position - global_position
 			var actual_distance = to_target.length()
-			var max_possible_speed = 2000
-			var speed_ramp_distance = 200 # Distance over which speed ramps up
+			var max_possible_speed = CHAT_WALK if chatting else 2000
+			var speed_ramp_distance = 60 if chatting else 200 # Distance over which speed ramps up
 			var speed_change_rate = 10500
 			
-			if actual_distance > Test.FORMATION_STOP_RANGE:
+			var stop_range: float = 4.0 if chatting else Test.FORMATION_STOP_RANGE
+			if actual_distance > stop_range:
 				direction = sign(to_target.x)  # Chase the formation slot horizontally
-				var distance_factor = clamp((actual_distance - Test.FORMATION_STOP_RANGE) / speed_ramp_distance, 0.0, 1.0)
+				var distance_factor = clamp((actual_distance - stop_range) / speed_ramp_distance, 0.0, 1.0)
+				if chatting:
+					distance_factor = maxf(distance_factor, 0.35)   # a short step still gets there
 				var target_speed = max_possible_speed * distance_factor
 				max_speed = move_toward(max_speed, target_speed, speed_change_rate * delta)
 			else:
 				# Close enough to formation slot — decelerate to stop
 				direction = 0
 				max_speed = move_toward(max_speed, 0, speed_change_rate * delta)
-				if is_on_floor() and absf(motion.x) < 60.0 and sprite.flip_h != player.sprite.flip_h:
+				if not chatting and is_on_floor() and absf(motion.x) < 60.0 and sprite.flip_h != player.sprite.flip_h:
 					sprite.flip_h = player.sprite.flip_h
 	else:
 		# ── Player Input ───────────────────────────────────────────────
@@ -568,6 +589,7 @@ func _physics_process(delta):
 							control_lock = false
 
 	handle_movement_input(delta)
+	_run_in_place(delta)
 
 	# ── Apply Velocity (rotated to match slope) ────────────────────────
 	if is_grounded and (abs(time_elapsed) > 60 or abs(motion.x) > 500):
@@ -790,7 +812,8 @@ func update_held_item_position():
 		if held_item.has_node("Sprite2D"):
 			var item_sprite = held_item.get_node("Sprite2D")
 			item_sprite.rotation = sprite.rotation
-			item_sprite.flip_h = sprite.flip_h
+			if not held_item.get_script() or not held_item.get_script().resource_path.ends_with("ocs.gd"):
+				item_sprite.flip_h = sprite.flip_h   # (OCs never flip)
 		
 		# Kill item velocity so it doesn't drift
 		if held_item.has_method("set") and held_item.get("velocity") != null:
@@ -975,9 +998,11 @@ func find_flying_player_nearby():
 	# Search overlapping hitbox areas for a flying player while holding ui_up
 	var areas = $Hitbox.get_overlapping_areas()
 	for area in areas:
-		if area.is_in_group("Player") and inp_pressed("ui_up"):
+		if area.is_in_group("Player") and inp_pressed("ui_up") and not hanging_on_wall:
 			var player_node = area.get_parent()
-			if player_node != self and player_node.has_method("get") and player_node.get("flying"):
+			# only someone a person is playing (co-op): never a computer teammate flying along with you,
+			# or climbing / jumping past them you'd get grabbed and dragged about
+			if player_node != self and player_node.has_method("get") and player_node.get("flying") and player_node.get("is_player"):
 				return player_node
 		# Online: another player's character who is flying or gliding
 		if area.is_in_group("net_grab") and inp_pressed("ui_up"):
@@ -1056,7 +1081,7 @@ func handle_movement_input(delta):
 			time_elapsed = 30
 
 	else:
-		if not is_boosting:
+		if not is_boosting and treadmill <= 0.0:   # running in place (Flowery) keeps your speed
 			apply_friction(delta)
 
 func apply_friction(delta):
@@ -1365,9 +1390,39 @@ func is_coyote_time_active():
 	return time_since_grounded < coyote_time and motion.y >= 0 and not was_on_floor
 
 # Animation
+# Running bosses (Flowery), like Sonic Advance 2: you always face right and run. Let go and you run
+# in place at the floor's speed, right gets you ahead, left drops you back.
+const TREADMILL_AHEAD := 380.0   ## holding right: how fast you move up the screen
+const TREADMILL_BACK := 420.0    ## holding left: how fast you drop back
+func _run_in_place(delta: float) -> void:
+	if treadmill <= 0.0 or ouch or is_spinningdash or grinding or hang:
+		return
+	var on_ground := is_on_floor()
+	var want := treadmill
+	if not (ball and on_ground):
+		if direction > 0:
+			want = treadmill + TREADMILL_AHEAD
+		elif direction < 0:
+			want = treadmill - TREADMILL_BACK
+	if motion.x < want:
+		# never let the floor drag you backwards, or the wall would pin you
+		motion.x = maxf(move_toward(motion.x, want, (5000.0 if on_ground else 2200.0) * delta), want * 0.6 if on_ground else motion.x)
+	elif direction <= 0 and on_ground:
+		motion.x = move_toward(motion.x, want, 1800.0 * delta)   # a boost wears off back to running speed
+	if sprite.flip_h:
+		sprite.flip_h = false
+		boost_sprite.flip_h = false
+
+
 func update_animations():
 	# doturn is a 0–2 scale representing how close to max speed the character is (used for anim speed)
 	var doturn = abs(((abs(motion.x)/max_speed)*2))
+	# a reaction while chatting, standing there
+	if chat_anim != "" and not ouch and is_on_floor() and absf(motion.x) < 30.0 and ap.has_animation(chat_anim):
+		ap.speed_scale = 1
+		if ap.current_animation != chat_anim:
+			ap.play(chat_anim)
+		return
 	if not ouch:
 		# Don't override the climb animation while on a wall
 		if (wall_cast.is_colliding() or wall_cast_2.is_colliding()) and (not raycast.is_colliding()) and rot == 0:
@@ -1377,7 +1432,7 @@ func update_animations():
 				ap.speed_scale = 1
 				ap.play("ball")
 			
-			if direction == 0 and not grinding:
+			if direction == 0 and not grinding and not (treadmill > 0.0 and motion.x > 0.0):
 				handle_idle_animations()
 			else:
 				handle_movement_animations(doturn)
@@ -1415,6 +1470,8 @@ func handle_movement_animations(doturn):
 		if ball != true and grinding == false and swipe == false:
 			# Choose animation tier based on current speed
 			ap.play("Dash max" if abs(motion.x) > 1100 else "Dash" if time_elapsed > 50 or abs(motion.x) > 500 else "run")
+			if not is_nan(chat_x):
+				ap.speed_scale = minf(ap.speed_scale, 1.0)   # strolling over, not running
 			if abs(motion.x) > 500:
 				runsmoke()
 
@@ -1643,8 +1700,18 @@ func _on_hitbox_area_entered(area: Area2D) -> void:
 		# Show the directional arrow when near a player while flying
 		$Arrow.visible = true
 		
-	if area.is_in_group("enemyattack") and ouch == false:
+	if area.is_in_group("enemyattack") and ouch == false and not immune_to(area):
 		hurt(area)
+
+
+# Blaze doesn't burn and Surge doesn't get shocked: fire attacks ("fire_attack") and electric ones
+# ("electric_attack") go straight through them
+const IMMUNE := {"Blaze": "fire_attack", "Surge": "electric_attack"}
+func immune_to(area: Node) -> bool:
+	var g: String = IMMUNE.get(get_meta("character_id", ""), "")
+	if g == "" or area == null:
+		return false
+	return area.is_in_group(g) or (area.get_parent() != null and area.get_parent().is_in_group(g))
 
 func attach_item(item):
 	# Reparent an item directly to the player (alternative to the held_item system)
@@ -1685,6 +1752,8 @@ func player_death():
 		$DeathRings.play()
 	Test.died_this_run = true
 	_down_dying = Net.online   # (so going online's spectator view doesn't hide you before the death plays)
+	if Net.online:
+		_down_before = _death_changes()   # so someone can bring you back (net_revive_at)
 	if Net.player_died(self):
 		_play_down_death()   # online, others still playing: they see you go down
 		return
@@ -1727,7 +1796,7 @@ func _use_extra_life() -> void:
 	await get_tree().create_timer(EXTRA_LIFE_WAIT).timeout
 	if is_inside_tree():
 		load("res://Scripts/Level/level_generator.gd").rest_done_level = Test.level
-		get_tree().change_scene_to_file("res://Scenes/Level/test3.tscn")
+		(Engine.get_main_loop() as SceneTree).change_scene_to_file("res://Scenes/Level/test3.tscn")
 
 
 # Down a bottomless pit: the floor starts over, losing a life (if you have one) and
@@ -1801,7 +1870,7 @@ func _fell_in_pit() -> void:
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(black)
-	get_tree().root.add_child(layer)
+	(Engine.get_main_loop() as SceneTree).root.add_child(layer)
 	var tree := get_tree()
 	var t := black.create_tween()
 	t.tween_property(black, "color:a", 1.0, PIT_FADE).set_ease(Tween.EASE_IN)
@@ -1817,7 +1886,7 @@ func _fell_in_pit() -> void:
 const SHIELD_SHEET := preload("res://Sprites/Effects/Shield/green_shield.png")   # six frames across
 const SHIELD_FRAMES := 6
 const SHIELD_FPS := 15.0
-const SHIELD_ALPHA := 0.65
+const SHIELD_ALPHA := 0.45   ## how see-through the green shield is (lower = more)
 var _shield: Node2D
 
 func _update_shield() -> void:
@@ -1845,9 +1914,11 @@ func _update_shield() -> void:
 
 
 func _shield_radius() -> float:
+	# the same for everyone: sized off the usual 64-pixel frame (Surge's frames are bigger, she isn't)
 	var spr: Sprite2D = $Sprite2D
-	var cell := spr.get_rect().size * spr.scale.abs()
-	return maxf(cell.x, cell.y) * 0.42
+	return SHIELD_CELL * absf(spr.scale.y) * 0.42
+
+const SHIELD_CELL := 64.0   ## the character frame size shields and the instashield are sized from
 
 
 # It takes the hit
@@ -1988,7 +2059,8 @@ var _texture_before: Texture2D
 # SUPER FLIGHT: super, in the air, airspin takes off straight into an air boost; airup takes off with no boost. It moves like swimming in Rayman:
 # floaty, you glide on and drift to a hover; airspin is a stroke, a quick burst the way you push.
 # Flying uses meter; run out and you drop and can't fly again till you have SUPER_FLY_METER again. Jump, or land, to stop
-const SUPER_FLY_FRAMES := {"Sonic": [88, 89]}   # the flying frames in their super sheet
+const NATURAL_FLIERS := ["Silver"]   # these fly like super forms do without going super (up + airspin takes off)
+const SUPER_FLY_FRAMES := {"Sonic": [88, 89], "Silver": [76, 77, 78, 79, 80, 81, 78, 77], "MetalSonic": [75, 76, 77], "Blaze": [80, 81]}   # the flying frames in their super sheet (Silver: his levitating)
 @export var super_fly_speed := 950.0        ## flying speed
 @export var super_fly_accel := 1700.0       ## how quickly you get up to speed and turn (low: floaty, like swimming)
 @export var super_fly_drag := 1100.0        ## how quickly you drift to a stop / ease off a stroke
@@ -1996,8 +2068,8 @@ const SUPER_FLY_FRAMES := {"Sonic": [88, 89]}   # the flying frames in their sup
 @export var super_fly_stroke := 2000.0      ## airspin in flight: boost speed
 @export var super_fly_boost_turn := 5000.0  ## how sharply you steer while boosting
 @export var super_fly_boost_frame_time := 0.06
-const SUPER_FLY_BOOST_FRAMES := {"Sonic": [48, 49, 50]}   # the top speed frames, while boosting in flight
-const SUPER_FLY_RUN_FRAMES := {"Sonic": [21, 22, 23, 24, 25, 26, 27, 28]}   # his run, while flying at full speed (not boosting)
+const SUPER_FLY_BOOST_FRAMES := {"Sonic": [48, 49, 50], "Silver": [47, 48, 49], "MetalSonic": [48, 49, 50], "Blaze": [48, 49, 50]}   # the top speed frames, while boosting in flight
+const SUPER_FLY_RUN_FRAMES := {"Sonic": [21, 22, 23, 24, 25, 26, 27, 28], "Silver": [21, 22, 23, 24, 26, 27, 28], "MetalSonic": [21, 22, 23, 24, 26, 27, 28], "Blaze": [21, 22, 23, 24, 26, 27, 28]}   # his run, while flying at full speed (not boosting)
 const SUPER_GRIND_ANIM := {"Sonic": "Dash"}   # super forms that grind in their run instead of the skid
 func grind_anim() -> String:
 	if is_super:
@@ -2009,8 +2081,9 @@ var _fly_boosting := false
 var _fly_no_boost := false   # took off with airup: no boost until airspin is let go and pressed again
 const SUPER_FLY_STROKE_METER := 6.0   # meter to start a boost in flight
 @export var super_fly_frame_time := 0.25    ## the flying frames swap this fast
-const SUPER_FLY_METER := 25.0     # meter you need to take off
+const SUPER_FLY_METER := 50.0     # meter taking off costs, and you need (everyone who flies like this: Super forms, Silver)
 const SUPER_FLY_DRAIN := 12.0     # meter a second while flying
+const SUPER_FLY_UP_DRAIN := 2.0   # flying up (or up and to the side) drains it this many times faster
 var _fly_started := 0.0
 # Super effects are gold, not blue
 const SUPER_TRAIL := Color(1.0, 0.82, 0.2, 0.47)
@@ -2037,6 +2110,7 @@ func _super2_ok(id: String) -> bool:
 	return SUPER2_WITH in [Test.characterone, Test.charactertwo, Test.characterthree, Test.characterfour]
 var _fx_before := {}
 const SUPER_FX := preload("res://Scripts/Characters/super_fx.gd")
+const CHAR_FX := preload("res://Scripts/Effects/char_fx.gd")
 const SUPER_SPEED_GHOST := 1100.0    # faster than this, gold afterimages trail him
 const SUPER_FLY_TILT := 0.22         # how far he leans into flying
 var _super_fx_node: Node2D
@@ -2050,6 +2124,7 @@ const HYPER_SPEED := 1.6
 const HYPER_JUMP := 1.3
 const HYPER_AFTERIMAGE_EVERY := 0.045   # seconds between afterimages while moving
 var is_hyper := false
+var super_showing := false   # during the transformation cutscene
 var _after_t := 0.0
 var _super_frame := -1
 
@@ -2217,7 +2292,9 @@ func _check_super(delta: float) -> void:
 		if _super_drain >= 1.0:
 			_super_drain -= 1.0
 			my_rings = maxi(my_rings - 1, 0)
-		if is_hyper:
+		if super_showing:
+			pass   # the transformation is still playing: still himself till the flash
+		elif is_hyper:
 			_hyper_look(delta)
 		elif is_super:
 			var gold := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 90.0)
@@ -2258,7 +2335,8 @@ func _check_super(delta: float) -> void:
 func _super_fly(delta: float) -> bool:
 	var id: String = get_meta("character_id", "")
 	if not super_flying:
-		if not is_super or not SUPER_FLY_FRAMES.has(id) or not is_player or is_player_dead or is_on_floor() or grinding or hang:
+		var natural: bool = NATURAL_FLIERS.has(id) and not is_super   # (Silver flies like this without going super)
+		if (not is_super and not natural) or not SUPER_FLY_FRAMES.has(id) or not is_player or is_player_dead or is_on_floor() or grinding or hang:
 			return false
 		# airspin in the air takes off straight into an air boost (hold it to keep boosting),
 		# airup (up + airspin) just takes off into flight
@@ -2267,7 +2345,10 @@ func _super_fly(delta: float) -> bool:
 			return false   # down + airspin is the stomp
 		if not (inp_just_pressed("airspin") or up_go) or my_meter < Test.meter_cost(SUPER_FLY_METER, self):
 			return false
+		if natural and not up_go:
+			return false   # not super, his airspin's his psychokinesis: up + airspin takes off
 		super_flying = true
+		my_meter -= Test.meter_cost(SUPER_FLY_METER, self)   # taking off costs it
 		_fly_t = 0.0
 		_fly_started = Time.get_ticks_msec() / 1000.0
 		ball = false
@@ -2277,16 +2358,17 @@ func _super_fly(delta: float) -> bool:
 		finish_spinning = false
 		ap.stop()
 		$Sprite2D.rotation = 0.0
-		_afterimage(Color(1.0, 0.9, 0.4, 0.6))
+		_afterimage(Color(1.0, 0.9, 0.4, 0.6) if is_super else Color(0.55, 1.0, 0.95, 0.6))   # gold super, his own cyan otherwise
 		if is_instance_valid(_super_fx_node):
 			_super_fx_node.burst()
 		_fly_boosting = false   # so the boost below starts with its burst
 		_fly_no_boost = up_go
 	# Jump to drop out, or out of meter, or land
-	if not is_super or is_player_dead or grinding or hang or inp_just_pressed("ui_accept") or my_meter <= 0.0:
+	if (not is_super and not NATURAL_FLIERS.has(get_meta("character_id", ""))) or is_player_dead or grinding or hang or inp_just_pressed("ui_accept") or my_meter <= 0.0:
 		_stop_super_fly()
 		return false
-	my_meter = maxf(my_meter - Test.meter_cost(SUPER_FLY_DRAIN * delta, self), 0.0)
+	var climbing: bool = inp_pressed("ui_up") and not inp_pressed("ui_down")   # up, or up and to the side
+	my_meter = maxf(my_meter - Test.meter_cost(SUPER_FLY_DRAIN * (SUPER_FLY_UP_DRAIN if climbing else 1.0) * delta, self), 0.0)
 	var dir := Vector2(
 		float(inp_pressed("ui_right")) - float(inp_pressed("ui_left")),
 		float(inp_pressed("ui_down")) - float(inp_pressed("ui_up"))).normalized()
@@ -2363,7 +2445,7 @@ func _super_fly(delta: float) -> bool:
 	return true
 
 
-# The transform: a flash, a beat of stillness, a burst of gold, and the glow from then on
+# The transform: a short cutscene (super_fx.transform_show), then the glow from then on
 func _super_entrance(big: bool) -> void:
 	if is_instance_valid(_super_fx_node):
 		_super_fx_node.queue_free()
@@ -2373,20 +2455,7 @@ func _super_entrance(big: bool) -> void:
 	if not big:
 		return   # the secret code: every floor starts super, no show each time
 	if is_player:
-		await _super_fx_node.transform_show()
-		if not is_inside_tree():
-			return
-		var layer := CanvasLayer.new()
-		layer.layer = 90
-		var flash := ColorRect.new()
-		flash.color = Color(1.0, 0.95, 0.7, 0.8)
-		flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		layer.add_child(flash)
-		get_tree().current_scene.add_child(layer)
-		var tw := flash.create_tween()
-		tw.tween_property(flash, "color:a", 0.0, 0.5)
-		tw.tween_callback(layer.queue_free)
+		await _super_fx_node.transform_show()   # the cutscene, flash and all (super_fx.gd)
 	else:
 		_super_fx_node.burst()
 
@@ -2557,10 +2626,11 @@ func _go_super() -> void:
 			$Sprite2D.texture = SUPER2_SHEETS[id] if is_super2 else SUPER_SHEETS[id]
 		_super_fx(true)
 		_super_entrance(not _carry_super)
+	var showed := SUPER_SHEETS.has(id) and not _carry_super and is_player
 	_carry_super = false
 	_super_drain = 0.0
-	if is_hyper:
-		_hyper_flash()
+	if is_hyper and not showed:
+		_hyper_flash()   # (the transformation has its own flash)
 
 
 
@@ -2735,7 +2805,7 @@ func _play_down_death(hide_after := true) -> void:
 	set_physics_process(false)
 	velocity = Vector2.ZERO
 	await get_tree().create_timer(DOWN_DEATH_SHOW).timeout
-	if hide_after and is_inside_tree():
+	if hide_after and is_inside_tree() and is_player_dead:   # (not if someone brought you back already)
 		visible = false
 
 # Everything the death animation is about to change, to put back after
@@ -2753,12 +2823,70 @@ func _death_changes() -> Dictionary:
 			out[str(path)] = [n, prop, n.get(prop)]
 	return out
 
+var _down_before := {}
+var _mask_before := 0
+
+# Local co-op: your partner brought you back (coop_team.gd), right where they are
+func coop_revive(at: Vector2) -> void:
+	if not has_meta("downed"):
+		return
+	remove_meta("downed")
+	for key in _down_before:   # undo what the death animation changed
+		var n = _down_before[key][0]
+		if is_instance_valid(n):
+			n.set(_down_before[key][1], _down_before[key][2])
+	sprite.z_index = _sprite_z_before
+	sprite.offset = _offset_before
+	sprite.rotation = 0.0
+	sprite.modulate = Color.WHITE
+	global_position = at
+	visible = true
+	is_player_dead = false
+	_down_dying = false
+	collision_layer = _layer_before
+	collision_mask = _mask_before
+	for a in find_children("*", "Area2D", true, false):
+		a.set_deferred("monitoring", true)
+		a.set_deferred("monitorable", true)
+	velocity = Vector2.ZERO
+	motion = Vector2(0, -600)
+	ap.play("jump")
+	set_physics_process(true)
+	$invincibity.start()
+	invincible = true
+
+
+# Online: someone brought you back (net.gd revive_me)
+func net_revive_at(at: Vector2) -> void:
+	for key in _down_before:
+		var n = _down_before[key][0]
+		if is_instance_valid(n):
+			n.set(_down_before[key][1], _down_before[key][2])
+	sprite.z_index = _sprite_z_before
+	sprite.offset = _offset_before
+	sprite.rotation = 0.0
+	sprite.modulate = Color.WHITE
+	global_position = at
+	visible = true
+	is_player_dead = false
+	_down_dying = false
+	velocity = Vector2.ZERO
+	motion = Vector2(0, -600)
+	ap.play("jump")
+	set_physics_process(true)
+	$invincibity.start()
+	invincible = true
+
+
 # Local co-op: if the other player is still going
 func _coop_down() -> bool:
 	if Net.online or not is_in_group("coop_players"):
 		return false
 	for p in get_tree().get_nodes_in_group("coop_players"):
 		if p != self and is_instance_valid(p) and not p.has_meta("downed"):
+			_down_before = _death_changes()
+			_mask_before = collision_mask
+			set_meta("down_at", global_position)   # where the ghost waits for your partner (coop_team.gd)
 			set_meta("downed", true)
 			_play_down_death()   # the death everyone sees, then gone
 			set_physics_process(false)
@@ -2789,7 +2917,8 @@ func emit_rings():
 	if my_rings < 6:
 		loss = Test.rings_lost(my_rings, self)
 	else:
-		loss = Test.rings_lost(round((float)(my_rings) / 2), self)
+		var share := minf(0.5 * Test.boss_hurt_scale(), 0.85)   # half, more from bosses further down
+		loss = Test.rings_lost(round((float)(my_rings) * share), self)
 	my_rings -= loss
 		
 	
@@ -2836,8 +2965,8 @@ func hurt(from: Node2D = null):
 	# Trigger damage response
 	if insta_on or is_hyper:
 		return   # Hyper: nothing at all
-	# Super forms only get hurt by Super Silver; anything else just pushes them away
-	if (is_super or is_in_group("super_form")) and get_tree().get_first_node_in_group("super_silver") == null:
+	# Super forms only get hurt by Super Silver, and by Fleetway's own attacks; anything else just pushes them away
+	if (is_super or is_in_group("super_form")) and get_tree().get_first_node_in_group("super_silver") == null and not _from_super_hurter(from):
 		_super_push(from)
 		return
 	if is_player and int(Test.upv(self, "shields_left")) > 0 and not invincible:
@@ -2852,7 +2981,7 @@ func hurt(from: Node2D = null):
 		lost_item.knock_off(away)
 	if is_player == true:
 		emit_rings()
-		my_meter -= 50
+		my_meter -= 50 * Test.boss_hurt_scale()   # bosses further down take more
 		if my_meter <= 0:
 			my_meter = 0
 		var rand : float = randf()
@@ -2869,6 +2998,57 @@ func hurt(from: Node2D = null):
 	$invincibity.start()
 	invincible = true
 	
+# Airspin moves count as tricks, and multiply the more you use them in one go in the air: 2, 4, 8, 16...
+const AIRSPIN_TRICKS := 2        ## the first airspin move in the air
+const AIRSPIN_TRICKS_MAX := 16   ## the most one can be worth
+var _airspins := 0               # airspin moves since you last touched the ground
+
+func count_airspin() -> void:
+	if is_on_floor():
+		_airspins = 0
+	count_tricks(mini(AIRSPIN_TRICKS << _airspins, AIRSPIN_TRICKS_MAX))
+	_airspins += 1
+
+
+# Co-op: while your partner's still in the air close by, you share one trick chain: landing doesn't end it,
+# and everything counts double (so 2011X gets angry twice as fast)
+const TEAM_CHAIN_RANGE := 900.0
+
+func team_chain_alive() -> bool:
+	if Net.online:
+		return is_player and Net.team.others_in_air_near(global_position)   # online: anyone close by in the air
+	if not is_in_group("coop_players"):
+		return false
+	for p in get_tree().get_nodes_in_group("coop_players"):
+		if p != self and is_instance_valid(p) and not p.has_meta("downed") and not p.is_on_floor() \
+				and p.global_position.distance_to(global_position) < TEAM_CHAIN_RANGE:
+			return true
+	return false
+
+
+# Adds to the trick chain and the run's trick total
+func count_tricks(n: int) -> void:
+	if not is_player:
+		return
+	if team_chain_alive():
+		n *= 2   # a shared chain
+	GlobalCanvasLayer.tricks += n
+	if input_prefix == "p2_":
+		Test.p2_tricks_done += n   # co-op: Player 2's own score
+	else:
+		Test.tricks_done += n
+
+
+# Is this hit from something that can hurt Super forms (group "hurts_super", e.g. Fleetway and its lasers)?
+func _from_super_hurter(from: Node) -> bool:
+	var n := from
+	while n != null:
+		if n.is_in_group("hurts_super"):
+			return true
+		n = n.get_parent()
+	return false
+
+
 func _super_push(from: Node2D) -> void:
 	var now := Time.get_ticks_msec()
 	if now - _super_push_t < SUPER_PUSH_WAIT * 1000.0:

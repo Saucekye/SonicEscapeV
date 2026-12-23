@@ -10,7 +10,6 @@
 [ext_resource type="Resource" path="res://Scenes/Salvage/Items/cash_register.tres" id="s6"]
 [ext_resource type="Resource" path="res://Scenes/Salvage/Items/large_axle.tres" id="s7"]
 [ext_resource type="Resource" path="res://Scenes/Salvage/Items/fancy_lamp.tres" id="s8"]
-[ext_resource type="Resource" path="res://Scenes/Salvage/Items/chao_plushie.tres" id="s9"]
 [ext_resource type="Resource" path="res://Scenes/Salvage/Items/old_cartridge.tres" id="s10"]
 [ext_resource type="Resource" path="res://Scenes/Salvage/Items/spring_shoe.tres" id="s11"]
 [ext_resource type="Resource" path="res://Scenes/Salvage/Items/soap_bubble.tres" id="s12"]
@@ -31,4 +30,4 @@ slender_texture = ExtResource("h_slender")
 freddy_texture = ExtResource("h_freddy")
 tails_doll_texture = ExtResource("h_tails_doll")
 room_texture = ExtResource("h_room")
-item_kinds = Array[ExtResource("2_kind")]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("s12"), ExtResource("s13"), ExtResource("s14"), ExtResource("s15"), ExtResource("s16")])
+item_kinds = Array[ExtResource("2_kind")]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8"), ExtResource("s10"), ExtResource("s11"), ExtResource("s12"), ExtResource("s13"), ExtResource("s14"), ExtResource("s15"), ExtResource("s16")])

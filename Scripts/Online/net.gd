@@ -62,6 +62,7 @@ const BOSS_SYNC := preload("res://Scripts/Online/boss_sync.gd")
 var boss_sync: Node
 var voice: Node             # voice.gd: proximity voice chat
 var custom_sync: Node       # custom_sync.gd
+var team: Node             # net_team.gd
 # Always through the server
 const SERVER_ONLY := ["host", "join", "list", "pick", "start", "rtc_sdp", "rtc_ice", "catchup", "resume"]
 const CHAT_LENGTH := 120
@@ -109,6 +110,10 @@ func _ready() -> void:
 	voice = preload("res://Scripts/Online/voice.gd").new()
 	voice.name = "Voice"
 	add_child(voice)
+	team = preload("res://Scripts/Online/net_team.gd").new()   # online team throw, revive, race, ring steal...
+	team.name = "Team"
+	add_child(team)
+	team.setup(self)
 	custom_sync = preload("res://Scripts/Online/custom_sync.gd").new()
 	custom_sync.name = "CustomSync"
 	add_child(custom_sync)
@@ -597,6 +602,7 @@ func _handle(m: Dictionary) -> void:
 		"bmsg":
 			boss_sync.on_boss_message(m)
 		"st":
+			team.note_state(m)
 			_on_state(m)
 		"next":
 			_on_next(m)
@@ -665,6 +671,9 @@ func _handle(m: Dictionary) -> void:
 			# The host picked Continue on the results screen
 			if online and not is_host:
 				Test.level = int(m.get("level", 24))
+				Test.runs_beaten += 1   # emeralds from Super Metal Sonic and Super Silver from here on
+				Test.final = false
+				Test.end = false
 				get_tree().change_scene_to_file("res://Scenes/Level/test3.tscn")
 		"vc":
 			voice.receive(m)
@@ -694,7 +703,12 @@ func _handle(m: Dictionary) -> void:
 						heard_sound(s, pup.node)
 			else:
 				lobby_message.emit(m)   # Salvage plays them at their sprite
+		"up":
+			_down.erase(int(m.get("from", 0)))   # brought back by someone
 		_:
+			if str(m.get("t", "")).begins_with("tm_"):
+				team.on_message(m)
+				return
 			lobby_message.emit(m)
 
 
@@ -1259,7 +1273,8 @@ func _update_game(delta: float) -> void:
 					"r": snappedf(me.rotation, 0.01), "tx": sp.texture.resource_path, "h": sp.hframes, "v": sp.vframes,
 					"f": sp.frame, "fh": sp.flip_h, "px": sp.position.x, "py": sp.position.y, "sx": sp.scale.x, "sy": sp.scale.y,
 					"sr": snappedf(sp.rotation, 0.01), "vis": me.visible and (not spectating or bool(me.get("_down_dying"))), "fx": _visible_effects(me),
-					"fl": bool(me.get("flying"))}   # flying or gliding
+					"fl": bool(me.get("flying")),   # flying or gliding
+					"air": me is CharacterBody2D and not (me as CharacterBody2D).is_on_floor()}   # for the shared trick chain
 			# The death moves the picture by its offset and flashes it red, so those go too (only when used)
 			if sp.offset != Vector2.ZERO:
 				st.ox = snappedf(sp.offset.x, 0.1)
@@ -1606,6 +1621,33 @@ func revive_all() -> void:
 		player.net_revive()
 	elif player.has_method("revive"):
 		player.revive()
+
+
+# Someone brought just us back (net_team.gd): back in the game where they found our ghost
+func revive_me(at: Vector2) -> void:
+	if not online or not spectating:
+		return
+	_down.erase(my_id)
+	send({"t": "up"})
+	var saved := _spectate_saved
+	_spectate_saved = {}
+	spectating = false
+	_spectate_cam = null
+	var player = saved.get("player")
+	if player == null or not is_instance_valid(player):
+		return
+	var cam = saved.get("cam")
+	if cam != null and is_instance_valid(cam):
+		cam.reparent(player)
+		cam.position = saved.get("cam_pos", Vector2.ZERO)
+		cam.process_mode = saved.get("cam_mode", Node.PROCESS_MODE_INHERIT)
+		if cam is Camera2D:
+			(cam as Camera2D).make_current()
+	player.visible = true
+	if player is CollisionObject2D and saved.has("layer"):
+		(player as CollisionObject2D).collision_layer = int(saved["layer"])
+	if player.has_method("net_revive_at"):
+		player.net_revive_at(at)
 
 
 func _all_down() -> bool:

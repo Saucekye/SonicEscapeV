@@ -155,7 +155,9 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(_event: InputEvent) -> void:
-	# Only the balloon is allowed to handle input while it's showing.
+	# Only the balloon is allowed to handle input while it's showing (hidden: let pause through)
+	if not (balloon and balloon.is_visible_in_tree()):
+		return
 	get_viewport().set_input_as_handled()
 
 

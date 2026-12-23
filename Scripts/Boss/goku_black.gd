@@ -71,7 +71,10 @@ var idle_float_time : float = 0.0
 @export var kick_texture : Texture2D = preload("res://Sprites/Boss/Goku Black & Caine/goku_black_kick.png")
 @export_range(0.0, 1.0) var kick_chance : float = 0.35   ## chance a teleport turns into the kick
 @export var kick_windup : float = 0.55       ## off screen this long before he comes in
-@export var kick_time : float = 0.85         ## seconds to cross the screen
+@export var kick_time : float = 0.9          ## seconds to cross the screen (0.6 was too fast)
+@export var kick_track : float = 520.0       ## he steers up/down toward you this fast as he comes (px a second)
+@export_range(0.0, 1.0) var kick_back_chance : float = 0.5   ## chance he turns round and kicks back across
+@export var kick_back_pause : float = 0.25   ## off screen this long before the kick back
 @export var kick_height : float = -30.0      ## up / down from the player he aims at
 @export var kick_frame_time : float = 0.06   ## the two kick frames swap this fast
 @export var kick_margin : float = 260.0      ## how far past the screen edge he starts and ends
@@ -299,7 +302,7 @@ func _make_kick() -> void:
 	kick_hit.monitorable = false
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
-	rect.size = Vector2(170, 60)
+	rect.size = Vector2(170, 90)
 	shape.shape = rect
 	kick_hit.add_child(shape)
 	add_child(kick_hit)
@@ -329,11 +332,25 @@ func _flying_kick() -> void:
 	$Hitbox.set_deferred("monitoring", true)    # you can still hit him on the way past
 	$Hitbox.set_deferred("monitorable", true)
 	$AudioStreamPlayer2D.play()
-	_kick_tween = create_tween()
-	_kick_tween.tween_property(self, "global_position:x", to_x, kick_time)
-	await _kick_tween.finished
+	await _kick_across(from_x, to_x, dir)
 	if state != BossState.KICK:
 		return
+	# and sometimes straight back the other way
+	if randf() < kick_back_chance:
+		kick_sprite.visible = false
+		await (Engine.get_main_loop() as SceneTree).create_timer(kick_back_pause, false).timeout
+		if state != BossState.KICK:
+			return
+		target = _get_current_player()
+		global_position.y = (target.global_position.y if target else global_position.y) + kick_height
+		dir = -dir
+		kick_sprite.flip_h = dir < 0.0
+		kick_sprite.visible = true
+		(kick_hit.get_child(0) as CollisionShape2D).position = Vector2(dir * 20.0, sprite.position.y)
+		$AudioStreamPlayer2D.play()
+		await _kick_across(to_x, from_x, dir)
+		if state != BossState.KICK:
+			return
 	_end_kick()
 	# Then teleports back in and idles
 	state = BossState.IDLE
@@ -344,6 +361,19 @@ func _flying_kick() -> void:
 	current_pos_idx = idx
 	new_pos = positions[idx].global_position
 	move_end_behavior()
+
+
+# Across the screen, steering toward your height as he comes
+func _kick_across(from_x: float, to_x: float, dir: float) -> void:
+	global_position.x = from_x
+	var speed := absf(to_x - from_x) / maxf(kick_time, 0.1)
+	while state == BossState.KICK and is_inside_tree() and (to_x - global_position.x) * dir > 0.0:
+		var d := get_process_delta_time()
+		global_position.x += dir * speed * d
+		var t := _get_current_player()
+		if t:
+			global_position.y = move_toward(global_position.y, t.global_position.y + kick_height, kick_track * d)
+		await (Engine.get_main_loop() as SceneTree).process_frame
 
 
 func _end_kick() -> void:
@@ -404,8 +434,9 @@ func _on_hitbox_area_entered(area: Area2D) -> void:
 		update_health_bar.emit(health - Test.boss_damage, max_health)
 		await flash_sprite()
 		if is_instance_valid(area) and area.is_in_group("Player") and is_instance_valid(area.get_parent()):
-			area.get_parent().can_stomp = true
-			area.get_parent().bounce = 0
+			if "can_stomp" in area.get_parent():   # not every attack belongs to a character (Amy's hammer pound)
+				area.get_parent().can_stomp = true
+				area.get_parent().bounce = 0
 		take_damage(Test.boss_damage)
 
 # DAMAGE

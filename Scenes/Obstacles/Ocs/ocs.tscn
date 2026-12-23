@@ -87,7 +87,7 @@ size = Vector2(0.27999997, 0.6)
 size = Vector2(4.24, 6.24)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_m7idx"]
-size = Vector2(1.04, 1.3599998)
+size = Vector2(0.64, 0.8)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_vk4aa"]
 size = Vector2(0.6, 0.76)
@@ -156,7 +156,7 @@ target_position = Vector2(-7.31848, 0)
 collision_mask = 4
 hit_from_inside = true
 
-[node name="Area2DFacePlayer" type="Area2D" parent="." unique_id=1473394919 groups=["item"]]
+[node name="Area2DFacePlayer" type="Area2D" parent="." unique_id=1473394919]
 collision_layer = 255
 collision_mask = 255
 
@@ -169,7 +169,7 @@ collision_layer = 255
 collision_mask = 255
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D2Pickup" unique_id=1018461718]
-position = Vector2(-0.04000001, -0.36000007)
+position = Vector2(-0.02, -0.14)
 shape = SubResource("RectangleShape2D_m7idx")
 
 [node name="Attackbox" type="Area2D" parent="." unique_id=1777283513 groups=["Playerattack"]]

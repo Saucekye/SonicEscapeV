@@ -39,7 +39,7 @@ func _idle_attack_loop() -> void:
 			break
 
 		anim.play("attack2")
-		await get_tree().create_timer(0.5, false).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(0.5, false).timeout
 		$LightningEffect/AnimationTree.play("Left")
 		await anim.animation_finished
 

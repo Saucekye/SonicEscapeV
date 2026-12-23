@@ -206,6 +206,18 @@ func _add_zoom_setting():
 	co_toggle.toggled.connect(func(on): Test.save_coop(on))
 	co_row.add_child(co_toggle)
 	settings.add_child(co_row)
+	# Co-op: boosting into your partner steals a few of their rings
+	var rs_row := HBoxContainer.new()
+	rs_row.name = "RingStealBox"
+	var rs_label := Label.new()
+	rs_label.text = "Co-op Ring Steal"
+	rs_row.add_child(rs_label)
+	var rs_toggle := CheckButton.new()
+	rs_toggle.focus_mode = Control.FOCUS_ALL
+	rs_toggle.button_pressed = Test.coop_ring_steal
+	rs_toggle.toggled.connect(func(on): Test.save_coop_ring_steal(on))
+	rs_row.add_child(rs_toggle)
+	settings.add_child(rs_row)
 	# Salvage from above instead of first person
 	var td_row := HBoxContainer.new()
 	td_row.name = "TopDownBox"
@@ -620,6 +632,7 @@ func _on_resume_pressed():
 	visible = false
 	get_tree().call_group("hidden_while_paused", "show")
 	get_tree().paused = false
+	_keep_music(false)
 	if current_scene == "Salvage" and not Test.mobile and not Test.salvage_top_down:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # back to looking around
 	emit_signal("resume_game")
@@ -656,6 +669,7 @@ func _unhandled_input(event):
 			$Panel/Keybind.visible = false
 			# Online the game keeps going for everyone else
 			get_tree().paused = not Net.online
+			_keep_music(true)
 			if current_scene == "Salvage":
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			# Set focus to first button when opening menu
@@ -707,6 +721,7 @@ func _on_button_3_pressed() -> void:
 		$Panel/Menu.visible = true
 		$Panel/Settings.visible = false
 		get_tree().paused = not Net.online
+		_keep_music(true)
 		# Set focus when opening
 		if has_node("Panel/Menu/Resume"):
 			$Panel/Menu/Resume.grab_focus()
@@ -717,6 +732,15 @@ const SFX_USUAL := 0.8333
 const MUSIC_USUAL := 0.8125
 var music_db := 0.0
 var sfx_db := 0.0
+# A mix on top of the sliders (boss fights: the music and the sounds balanced for that fight)
+var mix_music_db := 0.0
+var mix_sfx_db := 0.0
+
+func set_mix(music: float, sfx: float) -> void:
+	mix_music_db = music
+	mix_sfx_db = sfx
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), music_db + mix_music_db)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), sfx_db + mix_sfx_db)
 
 static func _slider_db(value: float, usual: float) -> float:
 	return linear_to_db(maxf(value * value, 0.000001)) - linear_to_db(usual * usual)
@@ -732,7 +756,7 @@ func _on_volume_value_changed(value: float) -> void:
 
 func _on_sfx_value_changed(value: float) -> void:
 	sfx_db = _slider_db(value, SFX_USUAL)
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), sfx_db)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), sfx_db + mix_sfx_db)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("SFX"), value <= 0.01)
 	if not _loading_settings:
 		Test.save_setting("sfx_volume", value)
@@ -741,7 +765,7 @@ func _on_music_value_changed(value: float) -> void:
 	# The slider turns the whole Music bus (the level music, bosses, rest areas, cutscenes...)
 	# up or down from where the level music normally sits
 	music_db = _slider_db(value, MUSIC_USUAL)
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), music_db)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), music_db + mix_music_db)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), value <= 0.01)
 	if not _loading_settings:
 		Test.save_setting("music_volume", value)
@@ -833,9 +857,10 @@ func _on_restart_run_pressed() -> void:
 	Test.super_kept = {}
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # in case it's from Salvage
 	visible = false
-	get_tree().call_group("hidden_while_paused", "show")
-	get_tree().paused = false
-	get_tree().change_scene_to_file("res://Scenes/Level/test3.tscn")
+	(Engine.get_main_loop() as SceneTree).call_group("hidden_while_paused", "show")
+	(Engine.get_main_loop() as SceneTree).paused = false
+	_keep_music(false)
+	(Engine.get_main_loop() as SceneTree).change_scene_to_file("res://Scenes/Level/test3.tscn")
 
 
 # Arachnophobia mode: the Spider in Salvage is just the word SPIDER
@@ -1096,3 +1121,18 @@ func _fit_box(st: Control) -> void:
 	st.pivot_offset = Vector2.ZERO
 	st.scale = Vector2(k, k)
 	st.position = Vector2(-w * k * 0.5, -need.y * k * 0.5)   # the Panel sits in the middle of the screen
+
+
+# The music keeps playing while you're paused (the boss fights' own songs too)
+func _keep_music(on: bool) -> void:
+	if on:
+		for n in get_tree().root.find_children("*", "", true, false):
+			if (n is AudioStreamPlayer or n is AudioStreamPlayer2D or n is VideoStreamPlayer) and n.bus == &"Music" \
+					and n.process_mode != Node.PROCESS_MODE_ALWAYS:
+				n.set_meta("pause_mode_was", n.process_mode)
+				n.process_mode = Node.PROCESS_MODE_ALWAYS
+	else:
+		for n in get_tree().root.find_children("*", "", true, false):
+			if n.has_meta("pause_mode_was"):
+				n.process_mode = n.get_meta("pause_mode_was")
+				n.remove_meta("pause_mode_was")

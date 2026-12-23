@@ -1,11 +1,16 @@
 extends Node2D
 # I hate my life this shit is ass
 
-enum BossState {INTRO, FLY, ATTACK1, ATTACK2, ATTACK3, ATTACK4, FALLING, PHASE2TRANSITION, DEAD}
+enum BossState {INTRO, FLY, ATTACK1, ATTACK2, ATTACK3, ATTACK4, FALLING, PHASE2TRANSITION, DEAD, RUN}
 signal end
 signal dialogue2
 signal over
 
+@export var phase3_music_at := 111.0   ## phase 3 starts, the music skips to here (seconds: 1:51)
+@export var phase3_start := 0.35   ## seconds from the white flash to the run starting (was 1.6 with black bars)
+@export var hit_volume_db := -15.0   ## the sound when you hit him (was -8: too loud)
+@export var move_ease_in := 0.3      ## moving to a spot: seconds to get up to speed
+@export var move_ease_out_px := 220.0 ## and he slows down over this last stretch
 @export var base_projectile_lifetime : float = 6.0
 @export var max_projectile_lifetime : float = 10.0
 
@@ -23,6 +28,11 @@ var health = 50
 var max_health = 50
 ## Phase 2 health, times phase 1's (1.5 = 50% more)
 @export var phase2_health_boost := 1.5
+## Phase 3 (the running part) health, times phase 2's
+@export var phase3_health := 0.8
+## Phase 3: the rain comes down this much faster
+@export var phase3_rain := 2.5
+var _run: Node2D   # phase 3 (super_silver_run.gd)
 var start = false
 var begin = false
 
@@ -48,8 +58,14 @@ signal playcutscene
 signal dialogue
 
 @onready var sprite = $Sprite2D
+const DEATH_FRAME := 73                ## his knocked-back pose (his own sheet)
+@export var hurt_hold := 0.8           ## beaten: he holds his hurt pose this long before he's flung away
+@export var after_defeat_wait := 3.0   ## after he's off screen, this long before the next thing
+var _hurt_left := 0.0
+var _hurt_x := 0.0
+var _gone := false
 @onready var anim = $Sprite2D/AnimationPlayer
-@onready var lightning_anim = $Node/LightningEffect/AnimationTree
+@onready var lightning_anim = get_node_or_null("Node/LightningEffect/AnimationTree")   # (not in every arena)
 @onready var sprite_mat = $Sprite2D.material as ShaderMaterial
 
 @onready var fly_center: Node2D = get_parent().get_node("Marker2D")
@@ -81,7 +97,7 @@ func _start():
 		get_parent().get_node("AnimatedSprite2D").visible = true
 		emit_signal("playcutscene")
 		emit_signal("dialogue")
-		await get_tree().create_timer(40, false).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(40, false).timeout
 		if begin: return
 
 		anim.play("intro_2")
@@ -89,7 +105,7 @@ func _start():
 		if begin: return
 
 		anim.play("intro_3")
-		await get_tree().create_timer(7, false).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(7, false).timeout
 		if begin: return
 
 		anim.play("intro_4")
@@ -97,7 +113,7 @@ func _start():
 		if begin: return
 
 		anim.play("intro_5")
-		await get_tree().create_timer(3.5, false).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(3.5, false).timeout
 		if begin: return
 
 		anim.play("intro_6")
@@ -111,6 +127,10 @@ func _start():
 
 func _ready():
 	add_to_group("super_silver")   # the one boss that can hurt Super forms
+	$hitsfx.volume_db = hit_volume_db
+	$hitsfx2.volume_db = -8.0
+	add_child(preload("res://Scenes/LevelChunks/super_silver_power.gd").new())   # his psychic power all over the fight
+	add_child(preload("res://Scenes/LevelChunks/super_silver_cinema.gd").new())  # bars and the camera on him for the big moments
 	max_health = Test.boss_health(max_health)
 	health = max_health
 	$Sprite2D/CanvasLayer/RED.visible = false
@@ -139,6 +159,17 @@ func _process(delta):
 	if start:
 		if state == BossState.DEAD:
 			anim.stop()
+			if _hurt_left > 0.0:
+				# beaten: he holds his hurt pose a moment (shaking a pixel) before he's flung away
+				_hurt_left -= delta
+				sprite.frame = DEATH_FRAME
+				sprite.position.x = _hurt_x + (1.0 if int(_hurt_left * 30.0) % 2 == 0 else -1.0)
+				if _hurt_left <= 0.0:
+					sprite.position.x = _hurt_x
+					var end_fx := get_parent().get_node_or_null("TextureRect/AnimationPlayer") as AnimationPlayer
+					if end_fx:
+						end_fx.play("end")
+				return
 			Engine.time_scale = 0.25
 
 			velocity.y += gravity * delta
@@ -148,9 +179,11 @@ func _process(delta):
 			await get_tree().create_timer(0.35, true).timeout
 			Engine.time_scale = 1.0
 			
-			if sprite.global_position.y > get_viewport_rect().size.y + 200:
+			if sprite.global_position.y > get_viewport_rect().size.y + 200 and not _gone:
+				_gone = true   # (once)
+				# he's gone: a moment of quiet before whatever's next
+				await (Engine.get_main_loop() as SceneTree).create_timer(after_defeat_wait, false).timeout
 				if Test.level < 24:
-					await get_tree().create_timer(2, false).timeout
 					GlobalSignals.emit_signal("complete")
 				else:
 					emit_signal("end")
@@ -172,7 +205,7 @@ func _process(delta):
 				start_phase2()
 				return
 
-			await get_tree().create_timer(0.35, true).timeout
+			await (Engine.get_main_loop() as SceneTree).create_timer(0.35, true).timeout
 			Engine.time_scale = 1.0
 
 			return
@@ -188,7 +221,7 @@ func _process(delta):
 		if active_player == null or not is_instance_valid(active_player):
 			return
 
-		if state == BossState.FLY:
+		if state == BossState.FLY and phase != 3:   # phase 3 moves him itself
 			fly_behavior(delta)
 
 # MAIN LOOP
@@ -197,15 +230,15 @@ func start_attack_loop():
 
 	while state != BossState.DEAD or BossState.FALLING:
 
-		if state != BossState.FLY:
-			await BossTargets.frame(get_tree())
+		if state != BossState.FLY or phase == 3:
+			await BossTargets.frame(Engine.get_main_loop())
 			continue
 
 		var wait_time = randf_range(3, 4)
-		await get_tree().create_timer(wait_time, false).timeout
+		await (Engine.get_main_loop() as SceneTree).create_timer(wait_time, false).timeout
 
-		if state != BossState.FLY:
-			continue
+		if state != BossState.FLY or phase == 3:
+			continue   # (phase 3 can start while he waits: its attacks are its own)
 
 		if phase == 1:
 			if next_attack == 0:
@@ -268,14 +301,15 @@ func fly_behavior(delta):
 
 func move_to_position(target_pos: Vector2, speed: float) -> void:
 
-	while global_position.distance_to(target_pos) > 5:
-
-		global_position = global_position.move_toward(
-			target_pos,
-			speed * get_process_delta_time()
-		)
-
-		await BossTargets.frame(get_tree())
+	# eases in and out like Flowery (speeds up, then slows into place), not a robot slide at one speed
+	var t := 0.0
+	while global_position.distance_to(target_pos) > 3 and phase != 3:   # (phase 3 moves him itself)
+		var dt := get_process_delta_time()
+		t += dt
+		var ramp := smoothstep(0.0, move_ease_in, t)
+		var slow := clampf(global_position.distance_to(target_pos) / move_ease_out_px, 0.12, 1.0)
+		global_position = global_position.move_toward(target_pos, speed * ramp * slow * dt + 0.5)
+		await BossTargets.frame(Engine.get_main_loop())
 
 # FACE PLAYER
 
@@ -302,7 +336,7 @@ func start_punch_attack() -> void:
 	elif marker.name == "Marker2D1":
 		sprite.flip_h = false
 		$TextureRect2/AnimationPlayer.play("left")
-	await get_tree().create_timer(0.15, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.15, false).timeout
 
 	# attack1 START
 	anim.play("Attack1")
@@ -337,7 +371,7 @@ func start_punch_attack() -> void:
 		BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())   # every player, online too
 
 		t += get_process_delta_time()
-		await BossTargets.frame(get_tree())
+		await BossTargets.frame(Engine.get_main_loop())
 
 	# attack1end (KEEP SUCKING UNTIL ANIMATION ENDS)
 	anim.play("Attack1end")
@@ -350,7 +384,7 @@ func start_punch_attack() -> void:
 		if active_player != null and is_instance_valid(active_player):
 			BossTargets.pull_everyone(get_tree(), global_position, pull_strength, get_process_delta_time())   # every player, online too
 
-			await BossTargets.frame(get_tree())
+			await BossTargets.frame(Engine.get_main_loop())
 
 		# If boss falls/dies while the sucking animation is happening, bail out
 		if state == BossState.FALLING or state == BossState.DEAD:
@@ -363,12 +397,12 @@ func start_punch_attack() -> void:
 
 # Online: phase 1 running out isn't the end
 func net_more_phases() -> bool:
-	return phase == 1
+	return phase < 3
 
 
 # After an attack: back to flying, unless he was beaten during it (then he has to fall)
 func _back_to_fly() -> void:
-	if state in [BossState.FALLING, BossState.PHASE2TRANSITION, BossState.DEAD]:
+	if state in [BossState.FALLING, BossState.PHASE2TRANSITION, BossState.DEAD, BossState.RUN] or phase == 3:
 		return
 	state = BossState.FLY
 
@@ -385,7 +419,7 @@ func start_follow_attack() -> void:
 	var rush_time = 1.5
 	var t = 0.0
 
-	while t < rush_time:
+	while t < rush_time and phase != 3:
 
 		_resync_active_player()
 
@@ -394,11 +428,11 @@ func start_follow_attack() -> void:
 
 		global_position = global_position.move_toward(
 			active_player.global_position,
-			1200 * get_process_delta_time()
+			1200 * smoothstep(0.0, move_ease_in, t) * get_process_delta_time()   # builds up speed
 		)
 
 		t += get_process_delta_time()
-		await BossTargets.frame(get_tree())
+		await BossTargets.frame(Engine.get_main_loop())
 
 	var locked_pos = global_position
 
@@ -406,12 +440,13 @@ func start_follow_attack() -> void:
 
 		_resync_active_player()
 
-		global_position = locked_pos
+		if phase != 3:
+			global_position = locked_pos
 
 		if active_player != null and is_instance_valid(active_player):
 			face_player()
 
-		await BossTargets.frame(get_tree())
+		await BossTargets.frame(Engine.get_main_loop())
 
 	anim.play("Idle")
 	_back_to_fly()
@@ -433,26 +468,28 @@ func start_attack2():
 
 		anim.play("Attack2")
 		await anim.animation_finished
+		if phase == 3:
+			return   # phase 3 started during the windup: its moves are its own
 
 		anim.play("Attack2to")
 
-		var tween = create_tween()
+		var tween = _move_tween()
 
 		if marker.name == "Marker2D1":
 			dash_direction = 1
-			tween.tween_property(self, "global_position:x", self.global_position.x + 550, 0.45)
+			tween.tween_property(self, "global_position:x", self.global_position.x + 550, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 		elif marker.name == "Marker2D2":
 			dash_direction = -1
-			tween.tween_property(self, "global_position:x", self.global_position.x - 550, 0.45)
+			tween.tween_property(self, "global_position:x", self.global_position.x - 550, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 		await tween.finished
 
 		anim.play("Attack2end")
 
-		var end_tween = create_tween()
-		end_tween.tween_property(self, "global_position:x", self.global_position.x + (dash_direction * 120), 0.025)
-		end_tween.set_ease(Tween.EASE_OUT)
+		var end_tween = _move_tween()
+		end_tween.tween_property(self, "global_position:x", self.global_position.x + (dash_direction * 120), 0.22) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)   # glides to a stop (was a 0.025 s snap)
 
 		await anim.animation_finished
 
@@ -480,7 +517,9 @@ func start_attack3() -> void:
 	anim.play("Attack3")  # swap to your actual animation name
 	$Sprite2D.visible = true
 	$TextureRect3.visible = true
-	await get_tree().create_timer(3.3, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(3.3, false).timeout
+	if phase == 3:
+		return   # phase 2 ended during the windup
 
 	# Resync here: the player may have switched characters during the
 	# long windup above, and we're about to aim using their position.
@@ -494,10 +533,8 @@ func start_attack3() -> void:
 	var direction = (active_player.global_position - self.global_position).normalized()
 	var target_position = self.global_position + direction * 900
 
-	var tween = create_tween()
-	tween.tween_property(self, "global_position", target_position, 0.35)
-	tween.set_trans(Tween.TRANS_SINE)
-	tween.set_ease(Tween.EASE_OUT)
+	var tween = _move_tween()
+	tween.tween_property(self, "global_position", target_position, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	await tween.finished
 
@@ -519,7 +556,9 @@ func flash_sprite(duration: float = 0.1) -> void:
 	if health <= 0:
 		if phase == 1:
 			start_fall_phase1()
-		else:
+		elif phase == 2:
+			start_phase3()
+		elif not dying:
 			emit_signal("over")
 			start_death()
 
@@ -557,6 +596,8 @@ func take_damage(amount = 1):
 	if health <= 0:
 		if phase == 1:
 			start_fall_phase1()
+		elif phase == 2:
+			start_phase3()
 		else:
 			start_death()
 
@@ -587,7 +628,7 @@ func start_phase2() -> void:
 	health = max_health
 
 	
-	await get_tree().create_timer(9, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(9, false).timeout
 	update_health_bar.emit(health, max_health)
 	var display = get_parent().get_node("BossHPDisplay")
 	display._set_new_boss(self, "Silver")
@@ -602,20 +643,77 @@ func start_phase2() -> void:
 	start_attack3()
 	$Sprite2D/CanvasLayer/RED.visible = true
 
-	await get_tree().create_timer(14, false).timeout
+	await (Engine.get_main_loop() as SceneTree).create_timer(14, false).timeout
 
 # --------------------------------------------------
-# REAL DEATH (Phase 2 only)
+# PHASE 3: a running fight (super_silver_run.gd)
+# --------------------------------------------------
+
+# His phase 1/2 moves' tweens, so phase 3 can stop them (one left going would fly him off, then he'd snap back)
+var _moves: Array = []
+func _move_tween() -> Tween:
+	var tw := create_tween()
+	_moves = _moves.filter(func(t): return t.is_valid())
+	_moves.append(tw)
+	return tw
+
+func start_phase3() -> void:
+	for tw in _moves:
+		if tw.is_valid():
+			tw.kill()
+	_moves.clear()
+	if phase == 3 or dying:
+		return
+	state = BossState.PHASE2TRANSITION   # can't be hurt while it starts
+	phase = 3                            # super_silver_power.gd sees this: a flash, a shake, bursts of power
+	GlobalCanvasLayer.tricks = 10
+	anim.play("Idle")
+	sprite.rotation = 0
+	sprite.position = Vector2.ZERO
+	sprite.visible = true
+	$TextureRect3.visible = false
+	# his last words, over the run
+	var talk := get_parent().get_node_or_null("AnimatedSprite2D")
+	if talk and talk.has_method("phase3_talk"):
+		talk.phase3_talk()
+	# the song jumps to its phase 3 part
+	var mus := $AudioStreamPlayer as AudioStreamPlayer
+	if mus.stream and mus.stream.get_length() > phase3_music_at:
+		mus.play(phase3_music_at)
+	max_health = maxi(roundi(max_health * phase3_health), 1)
+	health = max_health
+	update_health_bar.emit(health, max_health)
+	var rain := $TextureRect2.material as ShaderMaterial
+	if rain:
+		rain.set_shader_parameter("base_rain_speed", phase3_rain)
+	await get_tree().create_timer(phase3_start, false).timeout   # under the white flash
+	if dying:
+		return
+	_run = preload("res://Scenes/LevelChunks/super_silver_run.gd").new()
+	add_child(_run)
+	$Sprite2D/HitBox.monitorable = true
+	$Sprite2D/HitBox.monitoring = true
+	$Sprite2D/AttackBox.monitorable = false
+	$Sprite2D/AttackBox.monitoring = false
+	state = BossState.RUN
+
+# --------------------------------------------------
+# REAL DEATH (Phase 3)
 # --------------------------------------------------
 
 func start_death():
+	if dying:
+		return
 	GlobalCanvasLayer.tricks = 10
 	dying = true
+	Test.award_emerald(get_tree())   # after beating the run: an emerald
+	if is_instance_valid(_run):
+		_run.stop()
 	state = BossState.DEAD
 	$AudioStreamPlayer.stop()
 	anim.play("death")
-	
-	get_parent().get_node("TextureRect/AnimationPlayer").play("end")
+	_hurt_left = hurt_hold   # (the end effect plays once he's held his hurt pose)
+	_hurt_x = sprite.position.x
 	velocity.y = -600
 	velocity.x = randf_range(-200, 200)
 
@@ -633,8 +731,9 @@ func _on_hit_box_area_entered(area: Area2D) -> void:
 		update_health_bar.emit(health - Test.boss_damage, max_health)
 		await flash_sprite()
 		if is_instance_valid(area) and area.is_in_group("Player") and is_instance_valid(area.get_parent()):
-			area.get_parent().can_stomp = true
-			area.get_parent().bounce = 0
+			if "can_stomp" in area.get_parent():   # not every attack belongs to a character (Amy's hammer pound)
+				area.get_parent().can_stomp = true
+				area.get_parent().bounce = 0
 
 func _on_animated_sprite_2d_music() -> void:
 	$AudioStreamPlayer.play()

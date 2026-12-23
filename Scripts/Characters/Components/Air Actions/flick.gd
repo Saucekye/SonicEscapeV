@@ -14,6 +14,12 @@ func action() -> void:
 	if player.wall_cast.is_colliding() or player.wall_cast_2.is_colliding():
 		return
 	
+	do_flick(player, launch_y, min_launch_x, sparkle, sparkle_time)
+	shake_a_little()
+
+
+# The flick itself (Amy's third jump uses it too, after her double jump)
+static func do_flick(player, launch_y: float, min_launch_x: float, sparkle := true, sparkle_time := 0.5) -> void:
 	player.can_dash = false
 	player.can_stomp = true
 	player.ap.play("flick")
@@ -30,7 +36,6 @@ func action() -> void:
 	player.smokeemit()
 	if sparkle:
 		SPARKLES.start(player, true, sparkle_time)
-	shake_a_little()
 	player.sfx.pitch_scale = 2
 	player.sfx.stream = load("res://Sounds/SonicSFX/SA_113.wav")
 	player.sfx.play()
@@ -42,7 +47,9 @@ func action() -> void:
 		player.acc = 5000
 		player.motion.x = min_launch_x * sign(player.direction) if player.direction != 0 else min_launch_x * (1 if player.sprite.flip_h == false else -1)
 	
-	await get_tree().create_timer(0.13).timeout
+	await player.get_tree().create_timer(0.13).timeout
+	if not is_instance_valid(player):
+		return
 	player.fall_gravity = player.default   # Restore gravity after dash hang
 	player.dashx = true
 	player.can_dash = false

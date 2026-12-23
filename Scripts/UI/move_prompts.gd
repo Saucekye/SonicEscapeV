@@ -206,6 +206,8 @@ func _moves(p: Node) -> Array:
 			out.append(["Spin Dash", ["ui_accept"], false])   # down's already held
 		elif up and has.has("peelout") and absf(p.motion.x) < 1.0:
 			out.append(["Peel Out", ["ui_accept"], false])
+		elif up and has.has("meter_charge") and absf(p.motion.x) < 1.0:
+			out.append(["Charge Meter", ["ui_accept"], true])   # hold it
 		elif absf(p.motion.x) > 300.0 and has.has("ground_boost") and meter >= _cost(has.ground_boost) and not p.get("is_boosting"):
 			out.append(["Boost", ["airspin"], true])   # running: you could boost
 		return out

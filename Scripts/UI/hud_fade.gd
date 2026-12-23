@@ -14,7 +14,7 @@ var _moving_for := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	await get_tree().process_frame
-	var scene := get_tree().current_scene
+	var scene := (Engine.get_main_loop() as SceneTree).current_scene
 	for p in TARGETS:
 		var n := scene.get_node_or_null(p) as CanvasItem
 		if n:

@@ -10,6 +10,9 @@ extends Components_Action
 @export var push_y_speed := 650.0      ## upward pop
 @export var push_hang := 0.13          ## seconds with no gravity
 @export var push_max_speed := 1100
+## The swipe reaches further than a normal hit: its hitbox, times this, while swiping (and it hits bosses
+## twice as hard, Test.SWIPE_BOSS_HITS)
+@export var reach := 1.7
 
 func action() -> void:
 	if not (player.inp_just_pressed("airspin") and not player.inp_pressed("ui_down") and not player.dashed and not player.swipe):
@@ -31,7 +34,21 @@ func action() -> void:
 		player.get_parent().add_child(c)
 		c.global_position = player.global_position + Vector2(c.heading.x * 30, -20)
 	var pushed := _push()
+	var box := player.get_node_or_null("Attackbox/CollisionShape2D") as CollisionShape2D
+	var was: Shape2D = box.shape if box else null
+	if box and was:
+		var big := was.duplicate() as Shape2D   # a bigger copy for the swipe (the animations move and scale the box, not its shape)
+		if big is RectangleShape2D:
+			big.size *= reach
+		elif big is CircleShape2D:
+			big.radius *= reach
+		elif big is CapsuleShape2D:
+			big.radius *= reach
+			big.height *= reach
+		box.shape = big
 	await get_tree().create_timer(0.25).timeout  # Attack active window
+	if box and was and is_instance_valid(box):
+		box.shape = was
 	player.dashed = false
 	player.falling = false
 	player.swipe = false

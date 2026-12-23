@@ -1368,7 +1368,7 @@ func airup():
 	smokeemit()
 	await get_tree().create_timer(0.13).timeout
 	fall_gravity = default
-	await get_tree().create_timer(0.3).timeout  # Small delay before entering "falling" state
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout  # Small delay before entering "falling" state
 	falling = true
 	ap.play("falling")
 	
