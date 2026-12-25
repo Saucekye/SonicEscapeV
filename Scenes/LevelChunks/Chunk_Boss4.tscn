@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://dbtqsaf35m10b" path="res://Scripts/Level/chunk_boss.gd" id="1_kknbe"]
 [ext_resource type="PackedScene" uid="uid://cnlvwymtvcnxr" path="res://Scenes/Boss/Boss HP.tscn" id="2_p4bxd"]
-[ext_resource type="Resource" uid="uid://c513rbj0rbvuo" path="res://dialogue/flowery/floweryDialogue.dialogue" id="2_wlc76"]
 [ext_resource type="AudioStream" uid="uid://b17rw8pmc72ox" path="res://Sounds/BossSFX/NeoMetal/stormsfx.MP3" id="3_wua6y"]
 [ext_resource type="Texture2D" uid="uid://cefsq4s7kav4n" path="res://dialogue/flowery/talk_m_002.png" id="3_ytnb2"]
 [ext_resource type="Texture2D" uid="uid://w2bbrtcc5hn" path="res://dialogue/flowery/talk_m_004.png" id="4_1x5kb"]
@@ -186,7 +185,7 @@ void fragment() {
 
 [node name="Node2D" type="Node2D" unique_id=139127787]
 script = ExtResource("1_kknbe")
-dark_room_intro = true
+intro_cutscene = true
 portraits = {
 "Flowery": ExtResource("10_oqs0q"),
 "Flowery_blush": ExtResource("12_oo6dy"),
@@ -201,6 +200,7 @@ portraits = {
 "Sonic_wonder": ExtResource("4_1x5kb")
 }
 intro_music = ExtResource("14_oqs0q")
+dark_room_intro = true
 
 [node name="BossHPDisplay" parent="." unique_id=2083186901 node_paths=PackedStringArray("boss") instance=ExtResource("2_p4bxd")]
 boss = NodePath("../Flowery")
@@ -234,8 +234,8 @@ zoom = Vector2(1.1, 1.1)
 
 [node name="Flowery" parent="." unique_id=14096194 node_paths=PackedStringArray("lyrics") instance=ExtResource("4_2gt5l")]
 position = Vector2(19, 507.00003)
+phase2_health_fraction = 0.35
 lyrics = NodePath("../CanvasLayer/FloweryLyrics")
-intro_players_fly_in = false
 intro_voice = ExtResource("7_od4oe")
 jarona1Count = 6
 jarona1StartSpeed = 1500.0
@@ -259,10 +259,9 @@ bomb_flower_count = 6
 bomb_bullet_count = 10
 word_wall_count = 4
 ricochet_count = 5
-rise_row_count = 2
-phase2_health_fraction = 0.35
 ricochet_start_speed = 700.0
 ricochet_max_speed = 1400.0
+rise_row_count = 2
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1182778161]
 position = Vector2(1336, 8)

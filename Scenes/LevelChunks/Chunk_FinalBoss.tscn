@@ -2571,6 +2571,7 @@ anchor_bottom = 0.0
 offset_left = 8.0
 offset_right = 8.0
 offset_bottom = 236.0
+grow_vertical = 1
 
 [node name="Miku" parent="ExampleBalloon/Balloon" index="0" unique_id=834904185]
 visible = false

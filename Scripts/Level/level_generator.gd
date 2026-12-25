@@ -665,6 +665,7 @@ func _spawn_miku_on_ground():
 	# Always Miku here, OCs are for rest areas and boss fights
 	var miku = preload("res://Scripts/Effects/miku_saved.gd").rescue_scene(miku_scene, Net.shared_rng("ground_miku") if Net.online else rng, false).instantiate()
 	add_child(miku)
+	_wait_for_pickup(miku)
 	miku.scale = Vector2(125, 125)
 
 	var valid_chunks := []
@@ -723,3 +724,124 @@ func _spawn_miku_on_ground():
 	if(spawned == false):
 		print("Failed to spawn Miku in middle chunks far from player")
 		miku.global_position = first_chunk_offset
+
+
+# Picking Miku up: spawns the elevator and the arrow to it
+const PICKUP_DISTANCE := 60.0   # match this to Miku's pickup range
+
+func _wait_for_pickup(miku: Node2D) -> void:
+	while is_inside_tree() and is_instance_valid(miku):
+		await get_tree().physics_frame
+		if not is_instance_valid(miku):
+			return
+		for p in get_tree().get_nodes_in_group("all_characters"):
+			if p is Node2D and p.global_position.distance_to(miku.global_position) < PICKUP_DISTANCE:
+				_spawn_white_square()
+				if not str(p.name).begins_with("OnlinePlayer"):   # only on your own screen
+					_run_elevator_arrow(p, miku)
+				return
+
+
+# The elevator (a white square for now)
+const SQUARE_SIZE := Vector2(100, 200)
+
+func _spawn_white_square() -> void:
+	if not is_inside_tree() or chunks.size() < 3:
+		return   # the level is closing, or there are no middle chunks
+	# Online: same spot for every player
+	var r: RandomNumberGenerator = Net.shared_rng("white_square") if Net.online else rng
+
+	var indices: Array = range(1, chunks.size() - 1)   # skip the start and end chunks
+	while not indices.is_empty():
+		var chunk := chunks[indices.pop_at(r.randi_range(0, indices.size() - 1))]
+		var solids := _chunk_solids(chunk, false)
+		var candidates := solids.duplicate()
+		while not candidates.is_empty():
+			var tile: Rect2 = candidates.pop_at(r.randi_range(0, candidates.size() - 1))
+			var spot := Vector2(tile.get_center().x, tile.position.y)   # top of this tile
+			if not _square_fits(solids, spot):
+				continue
+			var left := _floor_y(spot + Vector2(-SQUARE_SIZE.x / 2.0 + 1.0, 0))
+			var middle := _floor_y(spot)
+			var right := _floor_y(spot + Vector2(SQUARE_SIZE.x / 2.0 - 1.0, 0))
+			# Only flat ground, so no corner floats on a slope or step
+			if middle < INF and absf(left - middle) < 0.5 and absf(right - middle) < 0.5:
+				_place_white_square(Vector2(spot.x, middle))
+				return
+	print("No floor spot found for the white square")
+
+
+func _square_fits(solids: Array, spot: Vector2) -> bool:
+	var half := SQUARE_SIZE.x / 2.0
+	# Nothing solid where the square goes
+	var area := Rect2(spot - Vector2(half, SQUARE_SIZE.y), SQUARE_SIZE).grow(-1.0)
+	for s: Rect2 in solids:
+		if s.intersects(area):
+			return false
+	# Ground under both bottom corners, so it doesn't hang off a ledge
+	for dx in [-half + 1.0, half - 1.0]:
+		var point := spot + Vector2(dx, 1.0)
+		if not solids.any(func(s: Rect2): return s.has_point(point)):
+			return false
+	return true
+
+
+# Height of the real collision surface near this point (INF if there's none)
+func _floor_y(point: Vector2) -> float:
+	var query := PhysicsRayQueryParameters2D.create(point + Vector2(0, -1), point + Vector2(0, TILE))
+	var hit := get_world_2d().direct_space_state.intersect_ray(query)
+	if hit and hit.collider is TileMapLayer:
+		return hit.position.y
+	return INF
+
+
+func _place_white_square(spot: Vector2) -> void:
+	var square := Polygon2D.new()
+	square.name = "WhiteSquare"
+	var half := SQUARE_SIZE.x / 2.0
+	square.polygon = PackedVector2Array([
+		Vector2(-half, -SQUARE_SIZE.y), Vector2(half, -SQUARE_SIZE.y),
+		Vector2(half, 0), Vector2(-half, 0)])
+	square.color = Color.WHITE
+	square.z_index = -1   # behind the player
+	add_child(square)
+	square.global_position = spot
+
+
+# The arrow circling the player, pointing at the elevator
+const ARROW_RADIUS := 80.0     # distance from the player
+const HOLD_DISTANCE := 150.0   # further than this means they're not holding her
+
+func _find_elevator() -> Node2D:
+	return get_node_or_null("WhiteSquare") as Node2D
+
+
+func _run_elevator_arrow(player: Node2D, miku: Node2D) -> void:
+	var elevator := _find_elevator()
+	var arrow := Polygon2D.new()
+	arrow.name = "ElevatorArrow"
+	arrow.polygon = PackedVector2Array([   # points right, so rotation 0 = right
+		Vector2(18, 0), Vector2(-10, -13), Vector2(-4, 0), Vector2(-10, 13)])
+	arrow.color = Color.WHITE
+	arrow.z_index = 100
+	add_child(arrow)
+
+	while is_inside_tree() and is_instance_valid(player) and is_instance_valid(miku) and is_instance_valid(elevator):
+		arrow.visible = player.global_position.distance_to(miku.global_position) < HOLD_DISTANCE
+		var dir := player.global_position.direction_to(elevator.global_position)
+		arrow.global_position = player.global_position + dir * ARROW_RADIUS
+		arrow.rotation = dir.angle()
+		var front := Rect2(elevator.global_position - Vector2(SQUARE_SIZE.x / 2.0, SQUARE_SIZE.y), SQUARE_SIZE)
+		if arrow.visible and front.has_point(player.global_position):
+			_deliver_miku(miku)
+			break
+		await get_tree().process_frame
+
+	if is_instance_valid(arrow):
+		arrow.queue_free()
+
+
+# Miku reached the elevator: she leaves, and you pick a perk (same as beating a boss)
+func _deliver_miku(miku: Node2D) -> void:
+	miku.queue_free()
+	preload("res://Scripts/Level/boss_perk.gd").choose(get_tree(), 1)   # pick 1 of 3
