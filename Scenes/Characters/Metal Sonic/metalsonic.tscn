@@ -2312,7 +2312,6 @@ keep_airspin = true
 
 [node name="Airspin" parent="." unique_id=1041590892 instance=ExtResource("3_hopts")]
 can_when_flying = true
-max_speed_startup = 1800
 max_speed_after_action = 1200
 y_sped = 400
 x_speed = 1600

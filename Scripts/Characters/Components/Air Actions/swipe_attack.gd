@@ -62,7 +62,7 @@ func _push() -> bool:
 		return false
 	if player.wall_cast.is_colliding() or player.wall_cast_2.is_colliding():
 		return false
-	if player.is_player and player.my_meter < Test.meter_cost(push_cost, player):
+	if !player.is_player or player.my_meter < Test.meter_cost(push_cost, player):
 		return false
 	if player.is_player:
 		player.my_meter -= Test.meter_cost(push_cost, player)

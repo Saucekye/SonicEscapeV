@@ -84,6 +84,9 @@ var _gone := false
 	get_parent().get_node("Marker2D3")
 ]
 
+# Extra rings for player
+@onready var ring_strand_2: Node2D = $"../Ring Strand2"
+
 func _start():
 	randomize()
 	if Test.level < 24:
@@ -534,7 +537,7 @@ func start_attack3() -> void:
 	var target_position = self.global_position + direction * 900
 
 	var tween = _move_tween()
-	tween.tween_property(self, "global_position", target_position, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "global_position", target_position, 0.75).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	await tween.finished
 
@@ -627,6 +630,8 @@ func start_phase2() -> void:
 	max_health = roundi(max_health * phase2_health_boost)   # phase 2 is tougher (more with more players too)
 	health = max_health
 
+	var ring_tween : Tween = get_tree().create_tween()
+	ring_tween.tween_property(ring_strand_2, "global_position", Vector2(1086.584, 967.6416), 2.0)
 	
 	await (Engine.get_main_loop() as SceneTree).create_timer(9, false).timeout
 	update_health_bar.emit(health, max_health)
@@ -662,6 +667,7 @@ func start_phase3() -> void:
 		if tw.is_valid():
 			tw.kill()
 	_moves.clear()
+
 	if phase == 3 or dying:
 		return
 	state = BossState.PHASE2TRANSITION   # can't be hurt while it starts

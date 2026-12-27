@@ -297,7 +297,7 @@ func _process(_delta):
 		handle_stick_input()	
 	if debug_prevent_death and inp_just_pressed("debug"):
 		my_rings = 999
-		Test.level = 3
+		Test.level = 18
 	
 func handle_stick_input():
 	# Translate the Y axis of the virtual stick into ui_up / ui_down action events
@@ -1206,8 +1206,10 @@ func handle_floor_logic(delta):
 
 		trail.visible = abs(motion.x) > 500
 		
-		if ball:
+		if ball and is_on_floor():
+			print(slopefactor)
 			trail.offset = trail_ball_position
+			trail.offset.x += slopefactor * trail_ball_position.x * 2
 			apply_friction(delta)
 		elif ap.current_animation == "Dash max":
 			trail.offset = trail_dash_max_position

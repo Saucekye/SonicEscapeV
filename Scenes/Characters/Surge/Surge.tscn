@@ -1,11 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ou3xsivvwa1p"]
 
-[ext_resource type="Script" path="res://Scripts/Characters/Surge/surge.gd" id="1_vuqnu"]
-[ext_resource type="Texture2D" path="res://Sprites/Characters/Surge/icon.png" id="30_surgeicon"]
+[ext_resource type="Script" uid="uid://ohjlk0mhfxsx" path="res://Scripts/Characters/Surge/surge.gd" id="1_vuqnu"]
 [ext_resource type="Script" uid="uid://847tj84js4yt" path="res://addons/trail_2d/trail_2d.gd" id="2_vuqnu"]
-[ext_resource type="Texture2D" path="res://Sprites/Characters/Surge/surge.png" id="3_yxy1h"]
+[ext_resource type="Texture2D" uid="uid://bygtqke7jppiw" path="res://Sprites/Characters/Surge/surge.png" id="3_yxy1h"]
 [ext_resource type="Texture2D" uid="uid://2wk484nscrmx" path="res://trailer/goatku.png" id="4_xqug3"]
-[ext_resource type="Texture2D" path="res://Sprites/UI/Icon/UI Icon Yellow.png" id="5_bxdx6"]
+[ext_resource type="Texture2D" uid="uid://10m122r0757x" path="res://Sprites/UI/Icon/UI Icon Yellow.png" id="5_bxdx6"]
 [ext_resource type="AudioStream" uid="uid://bxr05thd4shmn" path="res://Sounds/SonicSFX/step2.MP3" id="5_levbm"]
 [ext_resource type="AudioStream" uid="uid://jqr25otgqtj8" path="res://Sounds/SonicSFX/step4.MP3" id="6_k0gmh"]
 [ext_resource type="PackedScene" uid="uid://yg38kkqyqbea" path="res://Scenes/Characters/Components/Air Actions/homing_attack.tscn" id="6_lrgak"]
@@ -23,8 +22,9 @@
 [ext_resource type="PackedScene" uid="uid://cigx0ij4736vq" path="res://Scenes/Characters/Components/Air Actions/trick.tscn" id="13_k0gmh"]
 [ext_resource type="PackedScene" uid="uid://ccc1pg0upayca" path="res://Scenes/Characters/Components/Ground Actions/ground_boost.tscn" id="14_n0mdj"]
 [ext_resource type="Texture2D" uid="uid://boo0x73oplsu5" path="res://misc/pickup.png" id="16_uvhn0"]
-[ext_resource type="Texture2D" path="res://Sprites/Characters/Surge/surgeboosteffect.png" id="25_blaa6"]
-[ext_resource type="Texture2D" path="res://Sprites/Characters/Surge/surgeshockwave.png" id="26_pr16m"]
+[ext_resource type="Texture2D" uid="uid://dnk0f73hi7j21" path="res://Sprites/Characters/Surge/surgeboosteffect.png" id="25_blaa6"]
+[ext_resource type="Texture2D" uid="uid://sywyywmflhtj" path="res://Sprites/Characters/Surge/surgeshockwave.png" id="26_pr16m"]
+[ext_resource type="Texture2D" uid="uid://778qwxjlbots" path="res://Sprites/Characters/Surge/icon.png" id="30_surgeicon"]
 
 [sub_resource type="Curve" id="Curve_7xxox"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.528571, 0.505263), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
@@ -361,23 +361,6 @@ tracks/11/keys = {
 "values": [false]
 }
 
-[sub_resource type="Animation" id="Animation_5ncpa"]
-resource_name = "chargestart"
-length = 0.16
-step = 0.03
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("Sprite2D:frame")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.025, 0.05, 0.075, 0.1, 0.125),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [82, 83, 84, 85, 86, 87]
-}
-
 [sub_resource type="Animation" id="Animation_5q45k"]
 resource_name = "airspin"
 length = 0.2
@@ -537,6 +520,100 @@ tracks/3/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [true]
+}
+
+[sub_resource type="Animation" id="Animation_pnajv"]
+resource_name = "charge"
+length = 0.16
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.08, 0.12),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [74, 75, 76, 77]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite2D:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0.009, 0.009)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Attackbox:monitorable")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Attackbox:monitoring")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Hitbox:monitoring")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Hitbox:monitorable")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+
+[sub_resource type="Animation" id="Animation_5ncpa"]
+resource_name = "chargestart"
+length = 0.16
+step = 0.03
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.025, 0.05, 0.075, 0.1, 0.125),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [82, 83, 84, 85, 86, 87]
 }
 
 [sub_resource type="Animation" id="Animation_x4ndc"]
@@ -1028,83 +1105,6 @@ tracks/3/type = "value"
 tracks/3/imported = false
 tracks/3/enabled = true
 tracks/3/path = NodePath("Attackbox:monitorable")
-tracks/3/interp = 1
-tracks/3/loop_wrap = true
-tracks/3/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("Hitbox:monitoring")
-tracks/4/interp = 1
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-tracks/5/type = "value"
-tracks/5/imported = false
-tracks/5/enabled = true
-tracks/5/path = NodePath("Hitbox:monitorable")
-tracks/5/interp = 1
-tracks/5/loop_wrap = true
-tracks/5/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-
-[sub_resource type="Animation" id="Animation_pnajv"]
-resource_name = "charge"
-length = 0.16
-loop_mode = 1
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("Sprite2D:frame")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.04, 0.08, 0.12),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 1,
-"values": [74, 75, 76, 77]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("Sprite2D:scale")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector2(0.009, 0.009)]
-}
-tracks/2/type = "value"
-tracks/2/imported = false
-tracks/2/enabled = true
-tracks/2/path = NodePath("Attackbox:monitorable")
-tracks/2/interp = 1
-tracks/2/loop_wrap = true
-tracks/2/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/3/type = "value"
-tracks/3/imported = false
-tracks/3/enabled = true
-tracks/3/path = NodePath("Attackbox:monitoring")
 tracks/3/interp = 1
 tracks/3/loop_wrap = true
 tracks/3/keys = {
@@ -2182,10 +2182,11 @@ _data = {
 &"Dash": SubResource("Animation_lptbc"),
 &"Dash max": SubResource("Animation_5mqmw"),
 &"RESET": SubResource("Animation_5rf2i"),
-&"chargestart": SubResource("Animation_5ncpa"),
 &"airspin": SubResource("Animation_5q45k"),
 &"airup": SubResource("Animation_yad77"),
 &"ball": SubResource("Animation_k0a64"),
+&"charge": SubResource("Animation_pnajv"),
+&"chargestart": SubResource("Animation_5ncpa"),
 &"death": SubResource("Animation_x4ndc"),
 &"falling": SubResource("Animation_amwug"),
 &"flick": SubResource("Animation_ciihv"),
@@ -2193,7 +2194,6 @@ _data = {
 &"hurt": SubResource("Animation_7rqim"),
 &"jump": SubResource("Animation_qd7by"),
 &"onwallair": SubResource("Animation_1wlta"),
-&"charge": SubResource("Animation_pnajv"),
 &"ready": SubResource("Animation_4xa78"),
 &"revcharge": SubResource("Animation_c8ha6"),
 &"revdown": SubResource("Animation_qnopc"),
@@ -2357,8 +2357,9 @@ floor_block_on_wall = false
 floor_max_angle = 1.55334
 script = ExtResource("1_vuqnu")
 voice_echo = false
-icon_background = ExtResource("5_bxdx6")
+music_color = Color(0.6, 0.8509804, 1, 0.46666667)
 icon_character = ExtResource("30_surgeicon")
+icon_background = ExtResource("5_bxdx6")
 trail_position = Vector2(0, 3)
 trail_ball_position = Vector2(-10, 15)
 trail_dash_max_position = Vector2(0, 8)
@@ -2398,8 +2399,8 @@ length = 20
 z_index = 1
 position = Vector2(0, 0.02)
 scale = Vector2(0.009, 0.009)
-offset = Vector2(0, -4.5)
 texture = ExtResource("3_yxy1h")
+offset = Vector2(0, -4.5)
 hframes = 10
 vframes = 9
 frame = 13

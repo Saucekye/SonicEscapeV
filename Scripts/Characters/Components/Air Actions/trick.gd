@@ -125,4 +125,3 @@ func _confetti(tricks: int) -> void:
 		layer.add_child(p)
 		p.emitting = true
 	get_tree().create_timer(2.6).timeout.connect(layer.queue_free)
-

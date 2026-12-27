@@ -2506,6 +2506,9 @@ volume_db = -20.0
 [node name="Ring Strand" parent="." unique_id=1816167019 instance=ExtResource("16_koqma")]
 position = Vector2(1274, 637)
 
+[node name="Ring Strand2" parent="." unique_id=600923815 instance=ExtResource("16_koqma")]
+position = Vector2(1273, 938)
+
 [node name="Marker2D" type="Marker2D" parent="." unique_id=632107680]
 position = Vector2(1280, 440)
 scale = Vector2(1.1999999, 1.1999999)

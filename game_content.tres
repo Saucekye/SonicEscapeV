@@ -136,7 +136,7 @@
 [ext_resource type="Texture2D" uid="uid://cog30eq5mawwy" path="res://Sprites/Characters/Sage/icon.png" id="211_sage"]
 [ext_resource type="Texture2D" uid="uid://cy5q26cpn8fcu" path="res://Sprites/Characters/Sage/highlight.png" id="212_sage"]
 [ext_resource type="Texture2D" uid="uid://dday5ja045cnm" path="res://Sprites/UI/Icon/UI Icon Dark Neon.png" id="213_sage"]
-[ext_resource type="PackedScene" path="res://Scenes/Characters/Surge/Surge.tscn" id="220_surge"]
+[ext_resource type="PackedScene" uid="uid://ou3xsivvwa1p" path="res://Scenes/Characters/Surge/Surge.tscn" id="220_surge"]
 [ext_resource type="Texture2D" uid="uid://778qwxjlbots" path="res://Sprites/Characters/Surge/icon.png" id="221_surge"]
 [ext_resource type="Texture2D" uid="uid://bse6f4fdgkpht" path="res://Sprites/Characters/Surge/highlight.png" id="222_surge"]
 [ext_resource type="PackedScene" uid="uid://c1ey21w67kk3l" path="res://Scenes/LevelChunks/Chunk_41.tscn" id="941_chunk41"]

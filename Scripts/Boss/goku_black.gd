@@ -71,8 +71,8 @@ var idle_float_time : float = 0.0
 @export var kick_texture : Texture2D = preload("res://Sprites/Boss/Goku Black & Caine/goku_black_kick.png")
 @export_range(0.0, 1.0) var kick_chance : float = 0.35   ## chance a teleport turns into the kick
 @export var kick_windup : float = 0.55       ## off screen this long before he comes in
-@export var kick_time : float = 0.9          ## seconds to cross the screen (0.6 was too fast)
-@export var kick_track : float = 520.0       ## he steers up/down toward you this fast as he comes (px a second)
+@export var kick_time : float = 0.95          ## seconds to cross the screen (0.6 was too fast)
+@export var kick_track : float = 175.0       ## he steers up/down toward you this fast as he comes (px a second)
 @export_range(0.0, 1.0) var kick_back_chance : float = 0.5   ## chance he turns round and kicks back across
 @export var kick_back_pause : float = 0.25   ## off screen this long before the kick back
 @export var kick_height : float = -30.0      ## up / down from the player he aims at
@@ -367,6 +367,8 @@ func _flying_kick() -> void:
 func _kick_across(from_x: float, to_x: float, dir: float) -> void:
 	global_position.x = from_x
 	var speed := absf(to_x - from_x) / maxf(kick_time, 0.1)
+	# Decrease the speed by 10%
+	speed -= sign(speed) * speed / 15
 	while state == BossState.KICK and is_inside_tree() and (to_x - global_position.x) * dir > 0.0:
 		var d := get_process_delta_time()
 		global_position.x += dir * speed * d
