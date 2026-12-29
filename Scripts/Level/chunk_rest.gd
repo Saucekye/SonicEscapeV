@@ -24,6 +24,12 @@ func _ready():
 	# Character 1 has a 50% chance to also be enabled
 	if randi() % 2 == 0:
 		enable_character(character1)
+	
+	# DIsable music in rest area of boss rush
+	if Test.boss_rush:
+		Test.boss_rush_count += 1
+		GlobalSignals.disable_music_player.emit(true)
+		Test.music_locked = true
 
 
 func disable_character(character: CharacterBody2D):

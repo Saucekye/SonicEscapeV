@@ -846,7 +846,8 @@ func note_salvage_escapes(n: int) -> void:
 
 
 # BOSS RUSH: every boss back to back, then Neo Metal Sonic and Super Silver
-var boss_rush := false
+@export var boss_rush := false
+@export var boss_rush_count : int = 0 ## Count the number bosses defeated.
 var rush_step := 0           # which boss you're on
 var rush_rested := -1        # the boss you've had the rest area before
 # The order, easiest first (by their arena). Bosses not listed here come after these, before Neo Metal Sonic
@@ -872,6 +873,7 @@ func boss_floor() -> int:
 
 func start_boss_rush() -> void:
 	boss_rush = true
+	boss_rush_count = 0
 	rush_step = 0
 	rush_rested = -1
 	level = RUSH_FLOOR

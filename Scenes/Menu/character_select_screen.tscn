@@ -37,8 +37,8 @@
 [ext_resource type="Texture2D" uid="uid://cjr4dukic68mv" path="res://Sprites/Characters/Knuckles/knucklesheet.png" id="29_xlc5t"]
 [ext_resource type="VideoStream" uid="uid://bsn1ohtu7m1rv" path="res://Videos/tutorial - salvage video.ogv" id="36_h6cti"]
 [ext_resource type="Texture2D" uid="uid://cog30eq5mawwy" path="res://Sprites/Characters/Sage/icon.png" id="40_sage"]
-[ext_resource type="Texture2D" path="res://Sprites/Characters/Surge/icon.png" id="42_surge"]
 [ext_resource type="Texture2D" uid="uid://dday5ja045cnm" path="res://Sprites/UI/Icon/UI Icon Dark Neon.png" id="41_sage_icon"]
+[ext_resource type="Texture2D" uid="uid://778qwxjlbots" path="res://Sprites/Characters/Surge/icon.png" id="42_surge"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_cmxlk"]
 shader = ExtResource("10_4o5oy")
@@ -565,13 +565,13 @@ sprite2_texture = ExtResource("9_cgfmd")
 hover_color = Color(0.38, 1, 1, 1)
 
 [node name="Tails" parent="Charborder" unique_id=1308870552 instance=ExtResource("2_d8uyd")]
-position = Vector2(-331, -140)
+position = Vector2(-334, -140)
 texture = ExtResource("4_0van7")
 sprite2_texture = ExtResource("7_a5rpx")
 hover_color = Color(1, 0.931, 0.31, 1)
 
 [node name="Knuckles" parent="Charborder" unique_id=145722423 instance=ExtResource("2_d8uyd")]
-position = Vector2(-503, 9)
+position = Vector2(-507, 9)
 texture = ExtResource("3_vwxb7")
 sprite2_texture = ExtResource("8_2i687")
 hover_color = Color(1, 0.45, 0.45, 1)
@@ -584,7 +584,7 @@ hover_color = Color(1, 0.25, 0.77499986, 1)
 
 [node name="Shadow" type="AnimatedSprite2D" parent="Charborder" unique_id=559292765]
 modulate = Color(0.41568628, 0.41568628, 0.41568628, 1)
-position = Vector2(-496, 144)
+position = Vector2(-507, 144)
 scale = Vector2(3, 3)
 sprite_frames = SubResource("SpriteFrames_sml2w")
 autoplay = "default"
@@ -594,26 +594,8 @@ position = Vector2(-8.000002, -10.666671)
 scale = Vector2(0.06, 0.06)
 texture = ExtResource("11_2kwsm")
 
-[node name="Silver" parent="Charborder" unique_id=1752855487 instance=ExtResource("2_d8uyd")]
-position = Vector2(-512, 448)
-texture = ExtResource("12_h7w7x")
-sprite2_texture = ExtResource("13_dhxux")
-hover_color = Color(0.62, 1, 0.93, 1)
-
-[node name="Sage" parent="Charborder" unique_id=1635988817 instance=ExtResource("2_d8uyd")]
-position = Vector2(-352, 600)
-texture = ExtResource("41_sage_icon")
-sprite2_texture = ExtResource("40_sage")
-hover_color = Color(0.55, 1, 0.92, 1)
-
-[node name="Surge" parent="Charborder" unique_id=1635988818 instance=ExtResource("2_d8uyd")]
-position = Vector2(-512, 600)
-texture = ExtResource("4_0van7")
-sprite2_texture = ExtResource("42_surge")
-hover_color = Color(1, 0.92, 0.35, 1)
-
 [node name="Rouge" parent="Charborder" unique_id=606043377 instance=ExtResource("2_d8uyd")]
-position = Vector2(-336, 150)
+position = Vector2(-334, 150)
 texture = ExtResource("13_g0mmr")
 sprite2_texture = ExtResource("14_8453p")
 hover_color = Color(0.74558026, 0.7455802, 0.74558014, 1)
@@ -625,16 +607,34 @@ sprite2_texture = ExtResource("14_v4rvu")
 hover_color = Color(0.47605157, 0.4804187, 1, 1)
 
 [node name="Cream" parent="Charborder" unique_id=684417750 instance=ExtResource("2_d8uyd")]
-position = Vector2(-336, 302)
+position = Vector2(-334, 302)
 texture = ExtResource("17_8453p")
 sprite2_texture = ExtResource("18_6j3rh")
 hover_color = Color(1, 0.70533335, 0.48000005, 1)
 
+[node name="Sage" parent="Charborder" unique_id=1635988817 instance=ExtResource("2_d8uyd")]
+position = Vector2(-507, 454)
+texture = ExtResource("41_sage_icon")
+sprite2_texture = ExtResource("40_sage")
+hover_color = Color(0.55, 1, 0.92, 1)
+
 [node name="MetalSonic" parent="Charborder" unique_id=74534221 instance=ExtResource("2_d8uyd")]
-position = Vector2(-344, 454)
+position = Vector2(-334, 454)
 texture = ExtResource("19_y1kjk")
 sprite2_texture = ExtResource("19_phoin")
 hover_color = Color(0.64, 0.68799996, 1, 1)
+
+[node name="Silver" parent="Charborder" unique_id=1752855487 instance=ExtResource("2_d8uyd")]
+position = Vector2(-507, 600)
+texture = ExtResource("12_h7w7x")
+sprite2_texture = ExtResource("13_dhxux")
+hover_color = Color(0.62, 1, 0.93, 1)
+
+[node name="Surge" parent="Charborder" unique_id=1635988818 instance=ExtResource("2_d8uyd")]
+position = Vector2(-334, 600)
+texture = ExtResource("4_0van7")
+sprite2_texture = ExtResource("42_surge")
+hover_color = Color(1, 0.92, 0.35, 1)
 
 [node name="Highlight1" type="ColorRect" parent="Charborder" unique_id=1063026518]
 clip_children = 2
