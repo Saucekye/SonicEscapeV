@@ -407,6 +407,8 @@ static func _build(data: GameContent, id: String, files: Dictionary, dir: String
 		node.icon_character = _fit_picture(hud, _size_of(node.icon_character, Vector2i(2654, 1758)))
 	if "character_id" in node:
 		node.character_id = id
+	# Set the color of the custom character's trail as the hover color
+	node.override_trail_color = e.hover_color
 	# Speed and jump, a little either way
 	var speed := clampf(float(info.get("speed", "1")), 0.5, 1.5) if str(info.get("speed", "1")).is_valid_float() else 1.0
 	var jump := clampf(float(info.get("jump", "1")), 0.5, 1.6) if str(info.get("jump", "1")).is_valid_float() else 1.0

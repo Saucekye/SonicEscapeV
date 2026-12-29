@@ -1,7 +1,6 @@
 extends Components_Action
 
 @export var carry_x_speed :  bool = false
-@export var drag_x_speed : float = 0	## Slow down player if they're bouncing and carrying x speed
 @export var speed_y : int = 1000
 @export var fall_gravity : int = 10500
 @export var bounce_one : float = 750
@@ -15,8 +14,6 @@ func _physics_process(delta: float) -> void:
 	if player.next_bounce and abs(player.motion.x) > MAX_CARRY_X_SPEED:
 		#player.motion.x /= 1.005
 		player.motion.x -= lerp(player.motion.x, sign(player.motion.x) * MAX_CARRY_X_SPEED, delta)/100
-		print(player.motion.x)
-		print("bounce")
 		
 	# Prevent player from doing action while on wall
 	if player.wall_cast.is_colliding() or player.wall_cast_2.is_colliding():

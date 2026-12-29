@@ -246,6 +246,9 @@ var _follow_side := 1.0
 @export var trail_position : Vector2 = Vector2.ZERO		## Default trail  position when running
 @export var trail_ball_position : Vector2 = Vector2(0, 15)	## Trail position for rolling
 @export var trail_dash_max_position : Vector2 = trail_position	## Trail position when running with top speed animation (If you want this and trail_positoin to be the same, keep it as the zero vector)
+@export var small_height := 0.6   ## crouched or in a ball, your collision and hitbox are this much of your standing height
+@export var override_trail_color : Color = Color.BLACK	## This will override the set trail color using _ready if it's not default value, mainly used for custom characters
+const OVEERRIDE_TRAIL_DEFAULT_COLOR : Color = Color.BLACK
 
 var texture = "res://Sprites/Characters/Sonic/sonicsheetsonic-sheetmakeup2-sheet.png"  ## Unused texture path
 var stickdir = Vector2(0,0)         ## Virtual joystick input direction (mobile only)
@@ -254,7 +257,6 @@ var player: Player         ## Reference to the followed player, resolved from pl
 # Hanging / Rail State
 var hang = false        ## True while attached to a flying player (disables move_and_slide)
 var hangable = false    ## Whether attachment is currently allowed (cleared on ground contact)
-
 
 func _ready():
 	_setup_small_box()
@@ -272,6 +274,9 @@ func _ready():
 	timer.wait_time = 12        # Wall-exit speed reset delay
 	$Sprite2D.visible = true
 	$Sprite2D2.visible = false  # Secondary sprite hidden by default (alternate costume/state)
+	if override_trail_color != OVEERRIDE_TRAIL_DEFAULT_COLOR:
+		trail.default_color = override_trail_color
+		trail.default_color.a = 0.5
 	if trail_dash_max_position == Vector2.ZERO:
 		trail_dash_max_position = trail_position
 	if not is_player:
@@ -2063,6 +2068,7 @@ var _texture_before: Texture2D
 # Flying uses meter; run out and you drop and can't fly again till you have SUPER_FLY_METER again. Jump, or land, to stop
 const NATURAL_FLIERS := ["Silver"]   # these fly like super forms do without going super (up + airspin takes off)
 const SUPER_FLY_FRAMES := {"Sonic": [88, 89], "Silver": [76, 77, 78, 79, 80, 81, 78, 77], "MetalSonic": [75, 76, 77], "Blaze": [80, 81]}   # the flying frames in their super sheet (Silver: his levitating)
+@export_group("Super Forms")
 @export var super_fly_speed := 950.0        ## flying speed
 @export var super_fly_accel := 1700.0       ## how quickly you get up to speed and turn (low: floaty, like swimming)
 @export var super_fly_drag := 1100.0        ## how quickly you drift to a stop / ease off a stroke
@@ -2131,6 +2137,7 @@ var _after_t := 0.0
 var _super_frame := -1
 
 # LIGHT SPEED DASH, like Sonic Adventure 1 & 2
+@export_group("Lightspeed Dash")
 @export var can_light_dash := true       ## up + trick near rings zips you along them
 @export var light_dash_reach := 170.0    ## how near a ring has to be to start
 @export var light_dash_gap := 150.0      ## how far apart rings can be and still be one line
@@ -3135,8 +3142,6 @@ func _on_animation_player_animation_finished(anim_name: StringName) -> void:
 
 
 # SMALLER WHEN CROUCHED, IN A BALL OR JUMPING
-
-@export var small_height := 0.6   ## crouched or in a ball, your collision and hitbox are this much of your standing height
 var _small_shape: CollisionShape2D
 var _small_off := 0.0             # how far down the small box sits, so your feet stay put
 var _hitbox_home := []            # [position, scale]
