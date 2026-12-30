@@ -537,7 +537,7 @@ func start_attack3() -> void:
 	var target_position = self.global_position + direction * 900
 
 	var tween = _move_tween()
-	tween.tween_property(self, "global_position", target_position, 0.75).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "global_position", target_position, 0.95).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	await tween.finished
 

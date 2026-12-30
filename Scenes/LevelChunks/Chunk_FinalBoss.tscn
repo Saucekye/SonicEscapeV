@@ -2307,7 +2307,7 @@ size = Vector2(63.416016, 616.07324)
 script = ExtResource("1_48imp")
 
 [node name="BossHPDisplay" parent="." unique_id=551385776 node_paths=PackedStringArray("boss") instance=ExtResource("15_wo7un")]
-boss = NodePath("../Node2D")
+boss = NodePath("../SuperSilver")
 boss_name = "Silver"
 
 [node name="AudioStreamPlayer2" type="AudioStreamPlayer" parent="." unique_id=2035809079]
@@ -2345,7 +2345,7 @@ collision_mask = 4294967295
 position = Vector2(460.97595, 700)
 shape = SubResource("RectangleShape2D_yyfmi")
 
-[node name="Node2D" type="Node2D" parent="." unique_id=2084752224]
+[node name="SuperSilver" type="Node2D" parent="." unique_id=2084752224]
 z_index = 2
 position = Vector2(1632.0001, 618)
 scale = Vector2(1.25, 1.25)
@@ -2354,7 +2354,7 @@ base_projectile_lifetime = 4.0
 max_projectile_lifetime = 6.5
 attack1_projectile = ExtResource("7_gx7f5")
 
-[node name="TextureRect3" type="ColorRect" parent="Node2D" unique_id=2065524563]
+[node name="TextureRect3" type="ColorRect" parent="SuperSilver" unique_id=2065524563]
 z_index = -5
 material = SubResource("ShaderMaterial_p6ew8")
 anchors_preset = -1
@@ -2366,7 +2366,7 @@ rotation = 4.712389
 scale = Vector2(21.272728, 61.69091)
 color = Color(1, 1, 1, 0)
 
-[node name="TextureRect2" type="ColorRect" parent="Node2D" unique_id=809669596]
+[node name="TextureRect2" type="ColorRect" parent="SuperSilver" unique_id=809669596]
 material = SubResource("ShaderMaterial_a0tmq")
 anchors_preset = -1
 offset_left = -688.0001
@@ -2377,49 +2377,49 @@ rotation = 4.712389
 scale = Vector2(21.272728, 61.69091)
 color = Color(1, 1, 1, 0)
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Node2D/TextureRect2" unique_id=611919518]
+[node name="AnimationPlayer" type="AnimationPlayer" parent="SuperSilver/TextureRect2" unique_id=611919518]
 libraries/ = SubResource("AnimationLibrary_wo7un")
 
-[node name="Sprite2D" type="Sprite2D" parent="Node2D" unique_id=2117196748]
+[node name="Sprite2D" type="Sprite2D" parent="SuperSilver" unique_id=2117196748]
 material = SubResource("ShaderMaterial_58vct")
 texture = ExtResource("9_snxq0")
 hframes = 19
 vframes = 4
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Node2D/Sprite2D" unique_id=507886899]
+[node name="AnimationPlayer" type="AnimationPlayer" parent="SuperSilver/Sprite2D" unique_id=507886899]
 libraries/ = SubResource("AnimationLibrary_58vct")
 autoplay = &"intro"
 
-[node name="HitBox" type="Area2D" parent="Node2D/Sprite2D" unique_id=292135747 groups=["Enemy"]]
+[node name="HitBox" type="Area2D" parent="SuperSilver/Sprite2D" unique_id=292135747 groups=["Enemy"]]
 position = Vector2(-6.666768, -1.6666666)
 monitoring = false
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Node2D/Sprite2D/HitBox" unique_id=2053685211]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SuperSilver/Sprite2D/HitBox" unique_id=2053685211]
 position = Vector2(-3.33313, 16.666687)
 shape = SubResource("RectangleShape2D_al1vl")
 
-[node name="AttackBox" type="Area2D" parent="Node2D/Sprite2D" unique_id=1669490971 groups=["Enemy", "enemyattack"]]
+[node name="AttackBox" type="Area2D" parent="SuperSilver/Sprite2D" unique_id=1669490971 groups=["Enemy", "enemyattack"]]
 position = Vector2(53.333332, 0)
 monitoring = false
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Node2D/Sprite2D/AttackBox" unique_id=918362198]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SuperSilver/Sprite2D/AttackBox" unique_id=918362198]
 position = Vector2(-40.000122, 11.69397)
 shape = SubResource("RectangleShape2D_e3iy0")
 debug_color = Color(0.97221905, 0.13375625, 0.26391807, 0.41960785)
 
-[node name="CanvasLayer" type="CanvasLayer" parent="Node2D/Sprite2D" unique_id=1968440152]
+[node name="CanvasLayer" type="CanvasLayer" parent="SuperSilver/Sprite2D" unique_id=1968440152]
 layer = -1
 
-[node name="Castle" type="Sprite2D" parent="Node2D/Sprite2D/CanvasLayer" unique_id=1868282602]
+[node name="Castle" type="Sprite2D" parent="SuperSilver/Sprite2D/CanvasLayer" unique_id=1868282602]
 modulate = Color(0.46, 0.46, 0.46, 1)
 z_index = -101
 position = Vector2(827, 503)
 scale = Vector2(2, 2)
 texture = ExtResource("13_4ermd")
 
-[node name="ColorRect6" type="ColorRect" parent="Node2D/Sprite2D/CanvasLayer" unique_id=621196762]
+[node name="ColorRect6" type="ColorRect" parent="SuperSilver/Sprite2D/CanvasLayer" unique_id=621196762]
 z_index = -5
 offset_left = -384.0
 offset_top = 605.0
@@ -2427,7 +2427,7 @@ offset_right = 7400.0
 offset_bottom = 1285.0
 color = Color(0.12223644, 0.08949488, 0.26809186, 1)
 
-[node name="ColorRect7" type="ColorRect" parent="Node2D/Sprite2D/CanvasLayer" unique_id=1692046396]
+[node name="ColorRect7" type="ColorRect" parent="SuperSilver/Sprite2D/CanvasLayer" unique_id=1692046396]
 z_index = -5
 offset_left = -352.0
 offset_top = 621.0
@@ -2435,7 +2435,7 @@ offset_right = 7432.0
 offset_bottom = 1301.0
 color = Color(0.18039216, 0.22352941, 0.5529412, 1)
 
-[node name="ColorRect8" type="ColorRect" parent="Node2D/Sprite2D/CanvasLayer" unique_id=1504296774]
+[node name="ColorRect8" type="ColorRect" parent="SuperSilver/Sprite2D/CanvasLayer" unique_id=1504296774]
 z_index = -5
 offset_left = -368.0
 offset_top = 653.0
@@ -2443,7 +2443,7 @@ offset_right = 7416.0
 offset_bottom = 1333.0
 color = Color(0.18039216, 0.3764706, 0.67058825, 1)
 
-[node name="ColorRect9" type="ColorRect" parent="Node2D/Sprite2D/CanvasLayer" unique_id=1316529437]
+[node name="ColorRect9" type="ColorRect" parent="SuperSilver/Sprite2D/CanvasLayer" unique_id=1316529437]
 z_index = -5
 offset_left = -392.0
 offset_top = 677.0
@@ -2451,7 +2451,7 @@ offset_right = 7392.0
 offset_bottom = 1357.0
 color = Color(0.21960784, 0.6784314, 0.827451, 1)
 
-[node name="ColorRect" type="ColorRect" parent="Node2D/Sprite2D/CanvasLayer" unique_id=1011284269]
+[node name="ColorRect" type="ColorRect" parent="SuperSilver/Sprite2D/CanvasLayer" unique_id=1011284269]
 anchors_preset = -1
 offset_left = -472.0
 offset_top = -512.00006
@@ -2460,19 +2460,19 @@ offset_bottom = -472.00006
 scale = Vector2(93.18001, 45.59333)
 color = Color(1, 1, 1, 0)
 
-[node name="Rockwater2" type="Sprite2D" parent="Node2D/Sprite2D/CanvasLayer" unique_id=447172082]
+[node name="Rockwater2" type="Sprite2D" parent="SuperSilver/Sprite2D/CanvasLayer" unique_id=447172082]
 z_index = -5
 position = Vector2(358.125, 679.5)
 scale = Vector2(1.25, 1.25)
 texture = ExtResource("14_koqma")
 
-[node name="Rockwater" type="Sprite2D" parent="Node2D/Sprite2D/CanvasLayer" unique_id=1278024946]
+[node name="Rockwater" type="Sprite2D" parent="SuperSilver/Sprite2D/CanvasLayer" unique_id=1278024946]
 z_index = -5
 position = Vector2(1315.1251, 677.5)
 scale = Vector2(1.25, 1.25)
 texture = ExtResource("15_rnhnv")
 
-[node name="RED" type="ColorRect" parent="Node2D/Sprite2D/CanvasLayer" unique_id=467182996]
+[node name="RED" type="ColorRect" parent="SuperSilver/Sprite2D/CanvasLayer" unique_id=467182996]
 material = SubResource("ShaderMaterial_kofwu")
 offset_left = -6.0
 offset_top = -430.99997
@@ -2480,26 +2480,26 @@ offset_right = 50.244446
 offset_bottom = -390.44443
 scale = Vector2(45, 45)
 
-[node name="RED" type="CanvasModulate" parent="Node2D/Sprite2D/CanvasLayer/RED" unique_id=37963001]
+[node name="RED" type="CanvasModulate" parent="SuperSilver/Sprite2D/CanvasLayer/RED" unique_id=37963001]
 z_index = 10
 position = Vector2(0.13333334, 9.577777)
 scale = Vector2(0.022222223, 0.022222223)
 color = Color(1, 0, 0.016666412, 1)
 
-[node name="CanvasModulate" type="CanvasModulate" parent="Node2D/Sprite2D" unique_id=1599625422]
+[node name="CanvasModulate" type="CanvasModulate" parent="SuperSilver/Sprite2D" unique_id=1599625422]
 
-[node name="AttackSpawnMarker" type="Marker2D" parent="Node2D/Sprite2D" unique_id=1239557654]
+[node name="AttackSpawnMarker" type="Marker2D" parent="SuperSilver/Sprite2D" unique_id=1239557654]
 position = Vector2(-6.400093, 17.599998)
 
-[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="Node2D" unique_id=1851548464]
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="SuperSilver" unique_id=1851548464]
 stream = ExtResource("14_6fo3o")
 volume_db = -10.0
 
-[node name="hitsfx" type="AudioStreamPlayer" parent="Node2D" unique_id=1054558997]
+[node name="hitsfx" type="AudioStreamPlayer" parent="SuperSilver" unique_id=1054558997]
 stream = ExtResource("10_ohs0x")
 volume_db = -20.0
 
-[node name="hitsfx2" type="AudioStreamPlayer" parent="Node2D" unique_id=933389758]
+[node name="hitsfx2" type="AudioStreamPlayer" parent="SuperSilver" unique_id=933389758]
 stream = ExtResource("10_ohs0x")
 volume_db = -20.0
 
@@ -2641,22 +2641,22 @@ shape = SubResource("RectangleShape2D_snxq0")
 stream = ExtResource("25_6omj1")
 volume_db = -10.0
 
-[connection signal="area_entered" from="Area2D" to="Node2D" method="_on_area_2d_area_entered"]
-[connection signal="dialogue" from="Node2D" to="ExampleBalloon" method="_on_node_2d_dialogue"]
-[connection signal="dialogue2" from="Node2D" to="AnimatedSprite2D" method="_on_node_2d_dialogue_2"]
-[connection signal="end" from="Node2D" to="." method="_on_node_2d_end"]
-[connection signal="over" from="Node2D" to="Node" method="_on_node_2d_over"]
-[connection signal="playcutscene" from="Node2D" to="AnimatedSprite2D" method="_on_node_2d_playcutscene"]
-[connection signal="update_health_bar" from="Node2D" to="BossHPDisplay" method="_on_node_2d_update_health_bar"]
-[connection signal="area_entered" from="Node2D/Sprite2D/HitBox" to="Node2D" method="_on_hit_box_area_entered"]
-[connection signal="area_entered" from="Node2D/Sprite2D/AttackBox" to="Node2D" method="_on_attack_box_area_entered"]
-[connection signal="music" from="AnimatedSprite2D" to="Node2D" method="_on_animated_sprite_2d_music"]
-[connection signal="music2" from="AnimatedSprite2D" to="Node2D" method="_on_animated_sprite_2d_music_2"]
+[connection signal="area_entered" from="Area2D" to="SuperSilver" method="_on_area_2d_area_entered"]
+[connection signal="dialogue" from="SuperSilver" to="ExampleBalloon" method="_on_node_2d_dialogue"]
+[connection signal="dialogue2" from="SuperSilver" to="AnimatedSprite2D" method="_on_node_2d_dialogue_2"]
+[connection signal="end" from="SuperSilver" to="." method="_on_node_2d_end"]
+[connection signal="over" from="SuperSilver" to="Node" method="_on_node_2d_over"]
+[connection signal="playcutscene" from="SuperSilver" to="AnimatedSprite2D" method="_on_node_2d_playcutscene"]
+[connection signal="update_health_bar" from="SuperSilver" to="BossHPDisplay" method="_on_node_2d_update_health_bar"]
+[connection signal="area_entered" from="SuperSilver/Sprite2D/HitBox" to="SuperSilver" method="_on_hit_box_area_entered"]
+[connection signal="area_entered" from="SuperSilver/Sprite2D/AttackBox" to="SuperSilver" method="_on_attack_box_area_entered"]
+[connection signal="music" from="AnimatedSprite2D" to="SuperSilver" method="_on_animated_sprite_2d_music"]
+[connection signal="music2" from="AnimatedSprite2D" to="SuperSilver" method="_on_animated_sprite_2d_music_2"]
 [connection signal="next" from="AnimatedSprite2D" to="ExampleBalloon" method="_on_animated_sprite_2d_next"]
-[connection signal="music" from="AnimatedSprite2D2" to="Node2D" method="_on_animated_sprite_2d_music"]
-[connection signal="music2" from="AnimatedSprite2D2" to="Node2D" method="_on_animated_sprite_2d_music_2"]
+[connection signal="music" from="AnimatedSprite2D2" to="SuperSilver" method="_on_animated_sprite_2d_music"]
+[connection signal="music2" from="AnimatedSprite2D2" to="SuperSilver" method="_on_animated_sprite_2d_music_2"]
 [connection signal="next" from="AnimatedSprite2D2" to="ExampleBalloon" method="_on_animated_sprite_2d_next"]
-[connection signal="pressed" from="ExampleBalloon/Button" to="Node2D" method="_on_button_pressed"]
+[connection signal="pressed" from="ExampleBalloon/Button" to="SuperSilver" method="_on_button_pressed"]
 [connection signal="pressed" from="ExampleBalloon/Button" to="AnimatedSprite2D" method="_on_button_pressed"]
 [connection signal="pressed" from="ExampleBalloon/Button" to="AnimatedSprite2D2" method="_on_button_pressed"]
 [connection signal="pressed" from="ExampleBalloon/Button" to="ExampleBalloon" method="_on_button_pressed"]
