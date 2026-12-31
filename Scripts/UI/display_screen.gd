@@ -44,6 +44,9 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 40)
 	page.add_child(title)
 
+	_choice(page, "Language", DS.LANGUAGE_NAMES, DS.LANGUAGES.find(d.language), func(i: int) -> void: d.save("language", DS.LANGUAGES[i]))
+	_pickers[-1].auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # each language in its own words
+
 	# Low runs much better on phones
 	_choice(page, "Graphics", DS.GRAPHICS, d.level(), func(i: int) -> void: d.save("graphics", i))
 	if DS.has_window():

@@ -20,7 +20,7 @@ static func pick(host: Node, types: Array, what: String, done: Callable, multipl
 		return
 	var d := _get_dialog(host)
 	d.file_mode = FileDialog.FILE_MODE_OPEN_FILES if multiple else FileDialog.FILE_MODE_OPEN_FILE
-	d.title = "Pick " + what
+	d.title = str(TranslationServer.translate("Pick ")) + what
 	_set_filters(d, types, what)
 	_connect(d, func(paths: PackedStringArray) -> void: done.call(_copy_in(paths, types)))
 	d.popup_centered_ratio(0.7)
@@ -41,7 +41,7 @@ static func save(host: Node, bytes: PackedByteArray, file_name: String, done: Ca
 		return
 	var d := _get_dialog(host)
 	d.file_mode = FileDialog.FILE_MODE_SAVE_FILE
-	d.title = "Save " + file_name
+	d.title = str(TranslationServer.translate("Save ")) + file_name
 	d.current_file = file_name
 	_set_filters(d, [ext], ext.to_upper())
 	_connect(d, func(paths: PackedStringArray) -> void:

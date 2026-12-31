@@ -134,7 +134,7 @@ static func create(char_name: String, base_id: String, sheet_path: String, portr
 	if sheet == null or sheet.is_empty():
 		return "%s isn't a picture the game can read" % sheet_path.get_file()
 	if sheet.get_width() > MAX_PICTURE or sheet.get_height() > MAX_PICTURE:
-		return "That sheet is too big (%d pixels at most)" % MAX_PICTURE
+		return str(TranslationServer.translate("That sheet is too big (%d pixels at most)")) % MAX_PICTURE
 	var fitted := check_sheet(sheet, base_id, pixel)   # fixed up to fit, so it plays right
 	sheet = fitted.image
 	var portrait: Image = null
@@ -985,8 +985,8 @@ static func _fit_grid(img: Image, tpl: Image, hf: int, vf: int, cell: Vector2i, 
 				feet = Vector2(dst.size) * 0.5 + (Vector2(u.position.x + u.size.x * 0.5, u.end.y) - Vector2(cx * uc.x, cy * uc.y) - Vector2(uc) * 0.5)
 			_place(out, img.get_region(u), 1.0, dst, feet)
 	if canvas != cell:
-		notes.append("Squares %d x %d" % [canvas.x, canvas.y])
-	notes.append("Fitted to the %d x %d grid, %dx detail" % [hf, vf, p])
+		notes.append(str(TranslationServer.translate("Squares %d x %d")) % [canvas.x, canvas.y])
+	notes.append(str(TranslationServer.translate("Fitted to the %d x %d grid, %dx detail")) % [hf, vf, p])
 	return _finish(out, canvas, p, notes)
 
 

@@ -33,7 +33,7 @@ func _ready() -> void:
 	page.add_child(title)
 
 	var records := Label.new()
-	records.text = "Best floor time: %s\nDeepest floor reached: %s\nTimes beaten: %d" % [
+	records.text = tr("Best floor time: %s\nDeepest floor reached: %s\nTimes beaten: %d") % [
 		Test.bestTimeText.trim_prefix("BEST TIME: ") if Test.bestTimeFloat < INF else "-",
 		str(Test.deepest_floor) if Test.deepest_floor > 0 else "-",
 		Test.times_beaten]
@@ -75,7 +75,7 @@ func _download() -> void:
 
 
 func _upload() -> void:
-	_note.text = "Pick your save file (%s)..." % SaveFile.DOWNLOAD_NAME
+	_note.text = tr("Pick your save file (%s)...") % SaveFile.DOWNLOAD_NAME
 	SaveFile.upload(func(message: String, loaded: bool) -> void:
 		_note.text = message
 		if loaded:

@@ -2006,7 +2006,7 @@ func _keys_for(actions: Array) -> String:
 				var k: Key = e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode
 				mine.append(OS.get_keycode_string(k))
 			elif e is InputEventMouseButton:
-				mine.append("Left click" if e.button_index == MOUSE_BUTTON_LEFT else ("Right click" if e.button_index == MOUSE_BUTTON_RIGHT else "Mouse %d" % e.button_index))
+				mine.append("Left click" if e.button_index == MOUSE_BUTTON_LEFT else ("Right click" if e.button_index == MOUSE_BUTTON_RIGHT else tr("Mouse %d") % e.button_index))
 		if actions.size() > 1:
 			names.append(mine[0] if not mine.is_empty() else "?")   # movement: one key each
 		else:
@@ -4951,7 +4951,7 @@ func _count_mikus() -> void:
 	Test.p2_mikus_saved += by_p2
 	for p in players:
 		if in_escape(p.global_position):
-			p.prompt.text = "+%d" % (saved * Test.MIKU_SCORE)
+			p.prompt.text = tr("+%d") % (saved * Test.MIKU_SCORE)
 			p.prompt.modulate = Color(0.55, 1.0, 0.95)
 
 
@@ -5144,7 +5144,7 @@ func _salvage_mode_banner() -> void:
 	layer.layer = 90
 	add_child(layer)
 	var l := Label.new()
-	l.text = "ESCAPE %d" % Test.salvage_round
+	l.text = tr("ESCAPE %d") % Test.salvage_round
 	l.add_theme_font_override("font", preload("res://Scenes/Salvage/salvage_player.gd").GAME_OVER_FONT)
 	l.add_theme_font_size_override("font_size", 72)
 	l.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92))
@@ -5155,7 +5155,7 @@ func _salvage_mode_banner() -> void:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(l)
 	var sub := Label.new()
-	sub.text = "Best: %d" % Test.salvage_best()
+	sub.text = tr("Best: %d") % Test.salvage_best()
 	sub.add_theme_font_size_override("font_size", 28)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)

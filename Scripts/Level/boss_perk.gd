@@ -57,7 +57,7 @@ static func _cards(tree: SceneTree, round_i: int, rounds: int):
 	dim.size = view
 	layer.add_child(dim)
 	var title := Label.new()
-	title.text = "Pick a bonus" + ("  (%d of %d - you kept Miku safe!)" % [round_i + 1, rounds] if rounds > 1 else "")
+	title.text = str(TranslationServer.translate("Pick a bonus")) + (str(TranslationServer.translate("  (%d of %d - you kept Miku safe!)")) % [round_i + 1, rounds] if rounds > 1 else "")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -77,7 +77,7 @@ static func _cards(tree: SceneTree, round_i: int, rounds: int):
 	var left := [ONLINE_TIME]
 	var base_title := title.text
 	if timed:
-		title.text = base_title + "  %d" % int(ceil(left[0]))
+		title.text = base_title + str(TranslationServer.translate("  %d")) % int(ceil(left[0]))
 	for item in offer:
 		var b := Button.new()
 		b.theme = theme
@@ -109,7 +109,7 @@ static func _cards(tree: SceneTree, round_i: int, rounds: int):
 		await tree.process_frame
 		if timed:
 			left[0] -= tree.root.get_process_delta_time()
-			title.text = base_title + "  %d" % maxi(int(ceil(left[0])), 0)
+			title.text = base_title + str(TranslationServer.translate("  %d")) % maxi(int(ceil(left[0])), 0)
 			if left[0] <= 0.0:
 				done[0] = true
 				picked[0] = offer.pick_random()   # out of time: one of them for you

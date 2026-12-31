@@ -82,11 +82,12 @@ func _make_board() -> void:
 func mark_clear() -> void:
 	if title_label == null:
 		return
-	title_label.text = title + "   CLEAR"
+	title_label.text = tr(title) + tr("   CLEAR")
 	title_label.add_theme_color_override("font_color", RED)
 
 
 static func fill_keys(t: String) -> String:
+	t = String(TranslationServer.translate(t))
 	for action in [["jump", "ui_accept"], ["left", "ui_left"], ["right", "ui_right"], ["up", "ui_up"],
 			["down", "ui_down"], ["airspin", "airspin"], ["trick", "trick"], ["switch", "switch"]]:
 		t = t.replace("{" + action[0] + "}", key_name(action[1]))

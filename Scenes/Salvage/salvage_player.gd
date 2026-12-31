@@ -709,7 +709,7 @@ func _update_interact() -> void:
 			_close_sign()
 	elif looking_at and looking_at.has_meta("sign"):
 		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
-		prompt.text = key + "Read"
+		prompt.text = key + tr("Read")
 		prompt.modulate = Color(1, 1, 1)
 		if Input.is_action_just_pressed(actions + "interact") and not game.menu_open():
 			_open_sign(looking_at.get_meta("sign"))
@@ -717,13 +717,13 @@ func _update_interact() -> void:
 		# A fog latch: pull it to clear that area's fog
 		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
 		var pulled: bool = game.latch_pulled(looking_at)
-		prompt.text = "" if pulled else key + "Pull"
+		prompt.text = "" if pulled else key + tr("Pull")
 		prompt.modulate = Color(1, 1, 1)
 		if not pulled and Input.is_action_just_pressed(actions + "interact") and not game.menu_open():
 			game.pull_latch(looking_at)
 	elif looking_at and looking_at.has_meta("miku"):
 		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
-		prompt.text = key + "Follow"
+		prompt.text = key + tr("Follow")
 		prompt.modulate = Color(0.55, 1.0, 0.95)
 		if Input.is_action_just_pressed(actions + "interact") and not game.menu_open():
 			game.take_miku(self, looking_at)
@@ -739,7 +739,7 @@ func _update_interact() -> void:
 		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
 		prompt.modulate = Color(1, 0.5, 0.45)
 		if has_emerald and game.can_put_back():
-			prompt.text = key + "Put it back"
+			prompt.text = key + tr("Put it back")
 			if Input.is_action_just_pressed(actions + "interact") and not game.menu_open():
 				game.put_emerald_back(self)
 		else:
@@ -756,7 +756,7 @@ func _update_interact() -> void:
 		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
 		prompt.modulate = Color(1, 0.5, 0.45)
 		if has_emerald and game.can_put_back():
-			prompt.text = key + "Put it back"
+			prompt.text = key + tr("Put it back")
 			if Input.is_action_just_pressed(actions + "interact") and not game.menu_open():
 				game.put_emerald_back(self)
 		else:
@@ -766,7 +766,7 @@ func _update_interact() -> void:
 	elif looking_at and looking_at.has_meta("button"):
 		# The exit elevator's ESCAPE button
 		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
-		prompt.text = "" if game.departing else key + "Press ESCAPE"
+		prompt.text = "" if game.departing else key + tr("Press ESCAPE")
 		prompt.modulate = Color(1, 0.5, 0.45)
 		if not game.departing and Input.is_action_just_pressed(actions + "interact") and not game.menu_open():
 			game.press_escape(self)
@@ -790,7 +790,7 @@ func _update_interact() -> void:
 		prompt.text = ""
 	elif game.can_chaos_control(self):
 		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
-		prompt.text = key + "Chaos Control"
+		prompt.text = key + tr("Chaos Control")
 		prompt.modulate = Color(0.45, 1.0, 0.5)
 		if Input.is_action_just_pressed(actions + "interact") and not game.menu_open():
 			game.chaos_control(self)
@@ -799,14 +799,14 @@ func _update_interact() -> void:
 		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
 		var holding: bool = Input.is_action_pressed(actions + "interact") and not game.menu_open()
 		_revive_held = _revive_held + get_physics_process_delta_time() if holding else 0.0
-		prompt.text = "Reviving %d" % ceili(game.revive_time - _revive_held) if holding else key + "Revive"   # counts down to them being back up
+		prompt.text = tr("Reviving %d") % ceili(game.revive_time - _revive_held) if holding else key + tr("Revive")   # counts down to them being back up
 		prompt.modulate = Color(0.5, 1.0, 0.55)
 		if _revive_held >= game.revive_time:
 			_revive_held = 0.0
 			game.revive(down)
 	elif game.near_tv(self):
 		var key := "" if Test.mobile else ("[E] " if use_mouse else "[X] ")
-		prompt.text = key + "Play"
+		prompt.text = key + tr("Play")
 		prompt.modulate = Color(1.0, 0.8, 0.35)
 		if Input.is_action_just_pressed(actions + "interact") and not game.menu_open():
 			game.start_rhythm(self)
@@ -1109,7 +1109,7 @@ func show_result(made_it: bool) -> void:
 	label.text = "ESCAPED" if made_it else "DIDN'T ESCAPE"
 	if Test.salvage_mode:
 		var got := Test.salvage_round if made_it else Test.salvage_round - 1
-		label.text = ("ESCAPED %d" % got) if made_it else ("ESCAPED %d TIME%s" % [got, "" if got == 1 else "S"])
+		label.text = (tr("ESCAPED %d") % got) if made_it else (("ESCAPED %d TIME" if got == 1 else "ESCAPED %d TIMES") % got)
 	label.add_theme_font_override("font", GAME_OVER_FONT)
 	label.add_theme_font_size_override("font_size", int(hud.size.y * (0.08 if _game_over else 0.12)))
 	label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92) if made_it else Color(0.75, 0.1, 0.1))

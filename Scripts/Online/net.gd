@@ -178,7 +178,7 @@ func host_on_my_pc(name := "", max_players := MAX_PLAYERS, public := true) -> St
 	var err: int = local_relay.start()
 	if err != OK:
 		stop_local_relay()
-		return "Couldn't host on this PC: port %d is in use (is another copy hosting?)" % LOCAL_RELAY.PORT
+		return tr("Couldn't host on this PC: port %d is in use (is another copy hosting?)") % LOCAL_RELAY.PORT
 	_session_url = "ws://127.0.0.1:%d" % LOCAL_RELAY.PORT
 	host_room(name, max_players, public)
 	return ""
@@ -213,7 +213,7 @@ func _wrong_version(who: int, ver: String) -> bool:
 
 func _version_mismatch(theirs: String) -> void:
 	leave()
-	net_error.emit("That room is on a different version of the game (%s, you have %s).\nUpdate so you're both on the same one." % [theirs if theirs != "" else "older", game_version()])
+	net_error.emit(tr("That room is on a different version of the game (%s, you have %s).\nUpdate so you're both on the same one.") % [theirs if theirs != "" else "older", game_version()])
 
 
 func host_room(name := "", max_players := MAX_PLAYERS, public := true) -> void:
@@ -335,7 +335,7 @@ func _open_socket() -> void:
 	print("[Net] connecting to %s%s" % [url, " (skipping the certificate check)" if _tls_relaxed else ""])
 	if err != OK:
 		print("[Net] connect_to_url(%s) failed: %s" % [server_url(), error_string(err)])
-		net_error.emit("Couldn't reach the online server\n%s (%s)" % [server_url(), error_string(err)])
+		net_error.emit(tr("Couldn't reach the online server\n%s (%s)") % [server_url(), error_string(err)])
 		_ws = null
 
 
@@ -438,7 +438,7 @@ func _process(delta: float) -> void:
 					_handle(data)
 		elif state == WebSocketPeer.STATE_CLOSED and _ws_state != WebSocketPeer.STATE_CLOSED:
 			var was_in_room := room_code != ""
-			var why := "closed, code %d %s" % [_ws.get_close_code(), _ws.get_close_reason()]
+			var why := tr("closed, code %d %s") % [_ws.get_close_code(), _ws.get_close_reason()]
 			print("[Net] connection to %s %s (was %s)" % [server_url(), why, ["connecting", "open", "closing", "closed"][_ws_state]])
 			_ws = null
 			if was_in_room:
@@ -462,7 +462,7 @@ func _process(delta: float) -> void:
 			else:
 				_first_msg = {}
 				_diagnose()
-				last_error = "Couldn't reach the online server\n%s (%s)" % [server_url(), why]
+				last_error = tr("Couldn't reach the online server\n%s (%s)") % [server_url(), why]
 				net_error.emit(last_error)
 			_reset()
 			disconnected.emit()

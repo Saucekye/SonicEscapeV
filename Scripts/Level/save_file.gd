@@ -28,12 +28,12 @@ static func import_text(text: String) -> String:
 			continue   # only the game's own files, nothing else
 		var check := ConfigFile.new()
 		if check.parse(str(data.files[f])) != OK:
-			return "That save file is damaged (%s)." % f
+			return str(TranslationServer.translate("That save file is damaged (%s).")) % f
 	for f in data.files:
 		if f in FILES:
 			var out := FileAccess.open("user://" + f, FileAccess.WRITE)
 			if out == null:
-				return "Couldn't write the save (%s)." % error_string(FileAccess.get_open_error())
+				return str(TranslationServer.translate("Couldn't write the save (%s).")) % error_string(FileAccess.get_open_error())
 			out.store_string(str(data.files[f]))
 			out.close()
 	return ""
@@ -44,7 +44,7 @@ static func download(done: Callable) -> void:
 	var text := export_text()
 	if OS.has_feature("web"):
 		JavaScriptBridge.download_buffer(text.to_utf8_buffer(), DOWNLOAD_NAME, "application/json")
-		done.call("Downloaded %s. Load it on another browser or computer with Load Save." % DOWNLOAD_NAME)
+		done.call(str(TranslationServer.translate("Downloaded %s. Load it on another browser or computer with Load Save.")) % DOWNLOAD_NAME)
 		return
 	var folder := _documents()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
@@ -68,10 +68,10 @@ static func _documents() -> String:
 static func _write(path: String, text: String) -> String:
 	var out := FileAccess.open(path, FileAccess.WRITE)
 	if out == null:
-		return "Couldn't save to %s." % path
+		return str(TranslationServer.translate("Couldn't save to %s.")) % path
 	out.store_string(text)
 	out.close()
-	return "Saved to %s" % path
+	return str(TranslationServer.translate("Saved to %s")) % path
 
 
 # Ask the player for a save file and load it
@@ -84,7 +84,7 @@ static func upload(done: Callable) -> void:
 		if FileAccess.file_exists(path):
 			_loaded(FileAccess.get_file_as_string(path), done)
 		else:
-			done.call("Put %s in your Documents folder, then press Load Save again." % DOWNLOAD_NAME, false)
+			done.call(str(TranslationServer.translate("Put %s in your Documents folder, then press Load Save again.")) % DOWNLOAD_NAME, false)
 		return
 	DisplayServer.file_dialog_show("Load a Sonic Escape save", _documents(), "", false,
 			DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, PackedStringArray(["*.json ; Save file"]),

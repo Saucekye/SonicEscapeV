@@ -786,7 +786,7 @@ static func run_floor(levels: Array, floor_number: int) -> Array:
 static func run_problem(run: Dictionary) -> String:
 	var n: int = (run.get("levels", []) as Array).size()
 	if n < run_min():
-		return "A run needs at least %d levels (one for each floor of the story). It has %d." % [run_min(), n]
+		return str(TranslationServer.translate("A run needs at least %d levels (one for each floor of the story). It has %d.")) % [run_min(), n]
 	for d in run.levels:
 		var p := problem(d)
 		if p != "":

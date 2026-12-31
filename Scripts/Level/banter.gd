@@ -357,6 +357,8 @@ func _beeps(text: String) -> String:
 func _say(who: Node2D, text: String) -> void:
 	if _id(who).to_lower().replace(" ", "").contains("metal") or str(who.scene_file_path).to_lower().contains("metalsonic"):
 		text = _beeps(text)   # Metal Sonic only ever beeps
+	else:
+		text = tr(text)
 	if _bubble:
 		_bubble.queue_free()
 	var px := _px(who)
@@ -371,6 +373,7 @@ func _say(who: Node2D, text: String) -> void:
 	bubble.add_child(pic)
 	var words := Label.new()
 	words.text = "\n".join(lines)
+	words.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # already translated
 	words.add_theme_font_override("font", FONT)
 	words.add_theme_font_size_override("font_size", size)
 	words.add_theme_color_override("font_color", Color(0.06, 0.06, 0.1))
@@ -445,8 +448,11 @@ func _close(bubble: Node2D) -> void:
 func _wrap(text: String, size: int) -> Array:
 	var lines: Array = []
 	var line := ""
-	for w in text.split(" "):
-		var test := w if line == "" else line + " " + w
+	# Japanese has no spaces, so it can break between any two letters
+	var gap = "" if TranslationServer.get_locale().begins_with("ja") else " "
+	var words = text.split(gap) if gap != "" else Array(text.split(""))
+	for w in words:
+		var test = w if line == "" else line + gap + w
 		if FONT.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > WRAP * TEXT_PX and line != "":
 			lines.append(line)
 			line = w

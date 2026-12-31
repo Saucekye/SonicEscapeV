@@ -272,7 +272,7 @@ func _draw() -> void:
 		var held: bool = _touch_button.values().has(i)
 		var label: String = b.get("label", "")
 		if b.get("only_with_stuns", false):
-			label = "STUN %d" % game.stuns_left(player)
+			label = tr("STUN %d") % game.stuns_left(player)
 		if label != "":
 			var cc := _button_center(i)
 			var opl := OPACITY_PRESSED if held else _op_idle()

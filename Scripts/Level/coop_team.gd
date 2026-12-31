@@ -335,14 +335,14 @@ func _goal_check() -> void:
 	var t1: int = _tricks_of(a) - stats[a].tricks
 	var t2: int = _tricks_of(b) - stats[b].tricks
 	if t1 != t2:
-		lines.append(["Most Tricks: %s (%d)" % [_tag(a if t1 > t2 else b), maxi(t1, t2)], Color.WHITE])
+		lines.append([tr("Most Tricks: %s (%d)") % [_tag(a if t1 > t2 else b), maxi(t1, t2)], Color.WHITE])
 	if a.my_rings != b.my_rings:
-		lines.append(["Ring Hoarder: %s (%d)" % [_tag(a if a.my_rings > b.my_rings else b), maxi(a.my_rings, b.my_rings)], Color.WHITE])
+		lines.append([tr("Ring Hoarder: %s (%d)") % [_tag(a if a.my_rings > b.my_rings else b), maxi(a.my_rings, b.my_rings)], Color.WHITE])
 	for p in players:
 		if stats[p].saves > 0:
-			lines.append(["Saved Your Friend: %s" % _tag(p), Color(0.5, 1.0, 0.7)])
+			lines.append([tr("Saved Your Friend: %s") % _tag(p), Color(0.5, 1.0, 0.7)])
 		if stats[p].steals > 0:
-			lines.append(["Ring Thief: %s (%d)" % [_tag(p), stats[p].steals], Color(1.0, 0.85, 0.3)])
+			lines.append([tr("Ring Thief: %s (%d)") % [_tag(p), stats[p].steals], Color(1.0, 0.85, 0.3)])
 	# the run's totals for the results screen
 	var run: Dictionary = Test.get_meta("coop_mvp", {})
 	for i in 2:

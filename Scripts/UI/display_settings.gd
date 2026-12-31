@@ -7,6 +7,8 @@ const SIZES := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), V
 const MODES := ["Windowed", "Fullscreen", "Exclusive Fullscreen"]
 const FPS := [0, 30, 60, 120, 144, 165, 240]   # 0 = no cap
 const GRAPHICS := ["High", "Medium", "Low"]
+const LANGUAGES = ["en", "es", "pt_BR", "fr", "ja"]
+const LANGUAGE_NAMES = ["English", "Español", "Português (Brasil)", "Français", "日本語"]
 
 var window_mode := 1                  # MODES
 var window_size := Vector2i(1600, 900)
@@ -29,6 +31,7 @@ var invert_look := false
 var fov := 80.0                       # Salvage's first-person view, side to side
 var salvage_ps1 := true              # Salvage's PS1 filter
 var move_prompts := true              # the moves you can do right now, down the right side
+var language = "en"
 var lively_chats := true              # standing around chatting, the team moves about and acts it out (off: they stay idle)
 
 var _bright_layer: CanvasLayer
@@ -71,6 +74,9 @@ func load_saved() -> void:
 	fov = clampf(float(cfg.get_value(SECTION, "fov", fov)), 60.0, 110.0)
 	move_prompts = bool(cfg.get_value(SECTION, "move_prompts", move_prompts))
 	lively_chats = bool(cfg.get_value(SECTION, "lively_chats", lively_chats))
+	language = str(cfg.get_value(SECTION, "language", language))
+	if not LANGUAGES.has(language):
+		language = "en"
 	salvage_ps1 = bool(cfg.get_value(SECTION, "salvage_ps1", salvage_ps1))
 	graphics = clampi(int(cfg.get_value(SECTION, "graphics", graphics)), -1, GRAPHICS.size() - 1)
 	auto_drop = clampi(int(cfg.get_value(SECTION, "auto_drop", 2 if cfg.get_value(SECTION, "auto_low", false) else 0)), 0, 2)
@@ -96,6 +102,7 @@ func apply() -> void:
 	_scale_mode()
 	Engine.max_fps = max_fps if (max_fps > 0 or level() == 0) else 60
 	_apply_brightness()
+	TranslationServer.set_locale(language)
 
 
 # 0 High, 1 Medium, 2 Low
@@ -157,7 +164,7 @@ func _process(delta: float) -> void:
 		_slow = 0.0
 		_dropped_in = scene
 		save("auto_drop", level() + 1)
-		_tell("Graphics set to %s so the game runs smoother. Change it in Display & Controls." % GRAPHICS[level()])
+		_tell(tr("Graphics set to %s so the game runs smoother. Change it in Display & Controls.") % tr(GRAPHICS[level()]))
 
 
 # A short note at the bottom of the screen

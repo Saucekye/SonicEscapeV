@@ -112,7 +112,7 @@ func _ready() -> void:
 	# Back into the room you were in when the game closed
 	var seat := Net.saved_seat()
 	if not seat.is_empty():
-		_rejoin_btn = _button("REJOIN %s" % str(seat.code), _on_rejoin)
+		_rejoin_btn = _button(tr("REJOIN %s") % str(seat.code), _on_rejoin)
 		_rejoin_btn.add_theme_color_override("font_color", Color(0.45, 0.95, 0.55))
 		find.add_child(_rejoin_btn)
 
@@ -355,11 +355,11 @@ func _show_room() -> void:
 func _refresh() -> void:
 	if not _room.visible:
 		return
-	_code_label.text = ("%s     CODE:  %s" % [Net.room_name.to_upper(), Net.room_code]) if Net.room_name != "" else "ROOM CODE:  " + Net.room_code
+	_code_label.text = ("%s     CODE:  %s" % [Net.room_name.to_upper(), Net.room_code]) if Net.room_name != "" else tr("ROOM CODE:  ") + Net.room_code
 	_address_label.visible = Net.hosting_on_my_pc()
 	if Net.hosting_on_my_pc():
 		var addrs := Net.LOCAL_RELAY.local_addresses()
-		_address_label.text = "Friends type this in SERVER, then the code:\n%s%s" % [
+		_address_label.text = tr("Friends type this in SERVER, then the code:\n%s%s") % [
 			"   or   ".join(addrs) if not addrs.is_empty() else "(no network found)", _router_line]
 	for i in _slots.size():
 		var id := i + 1
@@ -377,11 +377,11 @@ func _refresh() -> void:
 			name_l.add_theme_color_override("font_color", Color(0.4, 0.4, 0.45))
 			icon.texture = null
 	var direct := Net.direct_status()
-	_direct_label.text = ("Direct connections: " + direct) if direct != "" else ""
+	_direct_label.text = (tr("Direct connections: ") + direct) if direct != "" else ""
 	_start_btn.disabled = not Net.is_host
 	_start_btn.text = "START" if Net.is_host else "1P STARTS"
 	if _mode_btn:
-		_mode_btn.text = "MODE: " + str(Net.RUN_MODE_NAMES.get(Net.run_mode, "RUN"))
+		_mode_btn.text = tr("MODE: ") + str(Net.RUN_MODE_NAMES.get(Net.run_mode, "RUN"))
 		_mode_btn.disabled = not Net.is_host
 
 
@@ -474,8 +474,8 @@ func _on_host_pc() -> void:
 		return
 	if Net.local_relay:
 		Net.local_relay.router_result.connect(func(ip: String) -> void:
-			_router_line = ("\nOver the internet:  %s   (the router opened port %d)" % [ip, Net.LOCAL_RELAY.PORT]) if ip != "" \
-				else "\nFriends outside your home: use Tailscale or Radmin VPN (the router didn't open port %d)" % Net.LOCAL_RELAY.PORT
+			_router_line = ("\n" + tr("Over the internet:  %s   (the router opened port %d)") % [ip, Net.LOCAL_RELAY.PORT]) if ip != "" \
+				else "\n" + tr("Friends outside your home: use Tailscale or Radmin VPN (the router didn't open port %d)") % Net.LOCAL_RELAY.PORT
 			_refresh())
 
 

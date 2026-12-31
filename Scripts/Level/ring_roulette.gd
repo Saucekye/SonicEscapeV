@@ -110,7 +110,7 @@ func _price(i: int) -> int:
 
 func _refresh() -> void:
 	var names := ["Small bet", "Big bet", "All in"]
-	_have.text = "You have %d rings" % rings
+	_have.text = tr("You have %d rings") % rings
 	for i in bets.size():
 		_buttons[i].text = "%s  -  %d rings" % [names[i], _price(i)]
 		_buttons[i].disabled = _busy or rings < _price(i)
@@ -163,7 +163,7 @@ func _spin(i: int) -> void:
 		1:
 			var back := bet / 2
 			rings += back
-			_show("+%d rings back" % back, Color.WHITE)
+			_show(tr("+%d rings back") % back, Color.WHITE)
 			_play(RING_SOUND)
 		2, 3:
 			var item = _pick(what == 3)
@@ -176,7 +176,7 @@ func _spin(i: int) -> void:
 			rings += bet * 2
 			if item:
 				_give(item)
-			_show("Jackpot: +%d rings%s" % [bet * 2, (", " + item.says()) if item else ""], Color(1.0, 0.85, 0.3))
+			_show(tr("Jackpot: +%d rings%s") % [bet * 2, (", " + item.says()) if item else ""], Color(1.0, 0.85, 0.3))
 			_play(WIN_SOUND, 1.5)
 	_busy = false
 	_refresh()

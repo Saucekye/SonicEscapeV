@@ -222,7 +222,7 @@ func _fill(title: String, keys: Array, at: Vector2) -> void:
 			name.text = MOVES[key][0]
 			_list.add_child(name)
 			var how := _rich()
-			how.text = _keys(MOVES[key][1])
+			how.text = _keys(tr(MOVES[key][1]))
 			_list.add_child(how)
 	_panel.visible = true
 	_panel.position = at
@@ -296,7 +296,7 @@ func _keys(text: String) -> String:
 			["{up}", "ui_up", "Up"], ["{down}", "ui_down", "Down"]]:
 		if text.contains(pair[0]):
 			var key := _key_name(pair[1])
-			var chip := "[b]%s[/b]" % pair[2]
+			var chip := "[b]%s[/b]" % tr(pair[2])
 			if key != "" and key.to_lower() != pair[2].to_lower():
 				chip += " [bgcolor=#ffffff2a][color=#ffe066] %s [/color][/bgcolor]" % key
 			text = text.replace(pair[0], chip)

@@ -2,7 +2,7 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c8h61l11psy8"
+uid="uid://daojbjsxtokl"
 path="res://.godot/imported/diest64.ttf-b8c128b465ce4c34fba939e791fc4bc1.fontdata"
 
 [deps]
@@ -22,8 +22,8 @@ msdf_size=48
 allow_system_fallback=true
 force_autohinter=false
 modulate_color_glyphs=false
-hinting=1
-subpixel_positioning=1
+hinting=3
+subpixel_positioning=4
 keep_rounding_remainders=true
 oversampling=0.0
 Fallbacks=null

@@ -83,10 +83,10 @@ func award_emerald(tree: SceneTree) -> void:
 	var text := ""
 	if chaos_emeralds < SUPER_EMERALDS:
 		chaos_emeralds += 1
-		text = "Chaos Emerald!  %d/7" % chaos_emeralds
+		text = tr("Chaos Emerald!  %d/7") % chaos_emeralds
 	elif super_emeralds < SUPER_EMERALDS:
 		super_emeralds += 1
-		text = "Super Emerald!  %d/7" % super_emeralds + ("  HYPER!" if super_emeralds >= SUPER_EMERALDS else "")
+		text = tr("Super Emerald!  %d/7") % super_emeralds + (tr("  HYPER!") if super_emeralds >= SUPER_EMERALDS else "")
 	else:
 		return
 	preload("res://Scripts/Level/boss_perk.gd")._note(tree, text)
@@ -592,7 +592,7 @@ func add_version_label(to: Node) -> void:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var label := Label.new()
-	label.text = "V. " + str(ProjectSettings.get_setting("application/config/version", ""))
+	label.text = tr("V. ") + str(ProjectSettings.get_setting("application/config/version", ""))
 	label.add_theme_font_size_override("font_size", 16)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 6)

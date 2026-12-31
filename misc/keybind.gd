@@ -321,7 +321,7 @@ func _update_button_texts() -> void:
 					b.text = OS.get_keycode_string(e.keycode if e.keycode != 0 else _from_physical(e.physical_keycode))
 					break
 				if e is InputEventMouseButton:
-					b.text = ["", "Left Click", "Right Click", "Middle Click"][e.button_index] if e.button_index <= 3 else "Mouse %d" % e.button_index
+					b.text = ["", "Left Click", "Right Click", "Middle Click"][e.button_index] if e.button_index <= 3 else tr("Mouse %d") % e.button_index
 					break
 	if _who_row:
 		(_who_row.get_node("Button") as Button).text = "Player 2" if p2 else "Player 1"

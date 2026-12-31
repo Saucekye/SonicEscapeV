@@ -188,7 +188,7 @@ func _songs_picked(paths: Array) -> void:
 	var n := MusicLibrary.add_files(paths)
 	_refresh_songs()
 	if n > 0:
-		_say("Added %d song%s (marked ♪)." % [n, "" if n == 1 else "s"])
+		_say((tr("Added %d song (marked ♪).") if n == 1 else tr("Added %d songs (marked ♪).")) % n)
 
 
 # Press twice to be sure
@@ -200,13 +200,13 @@ func _delete_song() -> void:
 	var id: String = _song_ids[sel[0]]
 	if _confirm != id:
 		_confirm = id
-		_say("Press DELETE again to delete %s." % MusicLibrary.name_of(id))
+		_say(tr("Press DELETE again to delete %s.") % MusicLibrary.name_of(id))
 		return
 	_confirm = ""
 	MusicLibrary.delete_song(id)
 	_refresh_songs()
 	_show_playlist()
-	_say("Deleted %s." % MusicLibrary.name_of(id))
+	_say(tr("Deleted %s.") % MusicLibrary.name_of(id))
 
 
 func _add_song() -> void:
@@ -223,7 +223,7 @@ func _add_song() -> void:
 	ids.append(_song_ids[sel[0]])
 	MusicLibrary.save_playlist(name, ids)
 	_show_playlist(ids.size() - 1)
-	_say("Added %s to %s." % [MusicLibrary.name_of(_song_ids[sel[0]]), name])
+	_say(tr("Added %s to %s.") % [MusicLibrary.name_of(_song_ids[sel[0]]), name])
 	_changed(name)
 
 
@@ -270,7 +270,7 @@ func _new_playlist() -> void:
 	var name := MusicLibrary.new_name()
 	MusicLibrary.save_playlist(name, [])
 	_refresh_playlists(name)
-	_say("Made %s. Add songs from the left, then pick it under PLAYING." % name)
+	_say(tr("Made %s. Add songs from the left, then pick it under PLAYING.") % name)
 
 
 func _rename() -> void:
@@ -279,7 +279,7 @@ func _rename() -> void:
 		return
 	if MusicLibrary.rename_playlist(old, _name_edit.text):
 		_refresh_playlists(_name_edit.text.strip_edges())
-		_say("Renamed to %s." % _current_list())
+		_say(tr("Renamed to %s.") % _current_list())
 	else:
 		_name_edit.text = old
 		_say("Pick a name that isn't empty or taken.")
@@ -291,7 +291,7 @@ func _delete_playlist() -> void:
 		return
 	MusicLibrary.delete_playlist(name)
 	_refresh_playlists()
-	_say("Deleted %s." % name)
+	_say(tr("Deleted %s.") % name)
 	MusicManager.apply_playlist()
 
 
@@ -332,7 +332,7 @@ func _on_playing_picked(i: int) -> void:
 	MusicLibrary.set_playing(name)
 	MusicManager.apply_playlist()
 	if name != MusicLibrary.GAME_SOUNDTRACK:
-		_say("Levels now play %s." % name)
+		_say(tr("Levels now play %s.") % name)
 	else:
 		_say("Levels now play the game's soundtrack.")
 

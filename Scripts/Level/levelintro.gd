@@ -18,9 +18,9 @@ var is_in_intro : bool = false
 
 func _ready() -> void:
 	if Test.boss_rush:
-		$Node2D/Label.text = "BOSS " + str(Test.boss_rush_count)
+		$Node2D/Label.text = tr("BOSS ") + str(Test.boss_rush_count)
 	else:
-		$Node2D/Label.text = "TRAINING" if Test.level == 1 else "FLOOR " + str(20 - Test.level)
+		$Node2D/Label.text = "TRAINING" if Test.level == 1 else tr("FLOOR ") + str(20 - Test.level)
 	if Test.music == false:
 		Test.music = true
 	# Set initial states for optional elements

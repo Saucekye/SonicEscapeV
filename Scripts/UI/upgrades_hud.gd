@@ -39,36 +39,36 @@ func _list() -> Array:
 	var here := get_tree().current_scene
 	if here == null or not here.scene_file_path.ends_with("test3.tscn"):
 		return out   # only in the side-scrolling levels
-	out.append(["Score %d" % Test.run_score(who).total, true, SCORE_SIZE])
+	out.append([tr("Score %d") % Test.run_score(who).total, true, SCORE_SIZE])
 	if score_only:
 		return out
 	if Test.meter_bonus > 0:
-		out.append(["+%d max meter" % Test.meter_bonus, true])
+		out.append([tr("+%d max meter") % Test.meter_bonus, true])
 	if Test.boost_bonus > 0:
-		out.append(["Boost +%d%%" % Test.boost_bonus, true])
+		out.append([tr("Boost +%d%%") % Test.boost_bonus, true])
 	if Test.speed_bonus > 0:
-		out.append(["Run +%d%%" % Test.speed_bonus, true])
+		out.append([tr("Run +%d%%") % Test.speed_bonus, true])
 	if Test.jump_bonus > 0:
-		out.append(["Jump +%d%%" % Test.jump_bonus, true])
+		out.append([tr("Jump +%d%%") % Test.jump_bonus, true])
 	if Test.meter_scale < 1.0:
-		out.append(["Moves use %d%% less meter" % roundi((1.0 - Test.meter_scale) * 100.0), true])
+		out.append([tr("Moves use %d%% less meter") % roundi((1.0 - Test.meter_scale) * 100.0), true])
 	if Test.ring_loss_scale < 1.0:
-		out.append(["Lose %d%% fewer rings" % roundi((1.0 - Test.ring_loss_scale) * 100.0), true])
+		out.append([tr("Lose %d%% fewer rings") % roundi((1.0 - Test.ring_loss_scale) * 100.0), true])
 	if Test.boss_hits > 1:
-		out.append(["Boss hits x%d" % Test.boss_hits, true])
+		out.append([tr("Boss hits x%d") % Test.boss_hits, true])
 	if Test.fly_bonus > 0:
-		out.append(["Fly %d%% longer" % Test.fly_bonus, true])
+		out.append([tr("Fly %d%% longer") % Test.fly_bonus, true])
 	if Test.trick_meter_bonus > 0:
-		out.append(["Tricks +%d%% meter" % Test.trick_meter_bonus, true])
+		out.append([tr("Tricks +%d%% meter") % Test.trick_meter_bonus, true])
 	if Test.salvage_stuns > 0:
-		out.append(["Stun hunters" if Test.salvage_stuns == 1 else "Stun hunters x%d" % Test.salvage_stuns, true])
+		out.append(["Stun hunters" if Test.salvage_stuns == 1 else tr("Stun hunters x%d") % Test.salvage_stuns, true])
 	if Test.salvage_saves > 0:
-		out.append(["Survive a hunter" if Test.salvage_saves == 1 else "Survive a hunter x%d" % Test.salvage_saves, true])
+		out.append(["Survive a hunter" if Test.salvage_saves == 1 else tr("Survive a hunter x%d") % Test.salvage_saves, true])
 	if Test.chaos_emeralds > 0:
-		out.append(["Chaos Emeralds %d/7" % Test.chaos_emeralds, true])
+		out.append([tr("Chaos Emeralds %d/7") % Test.chaos_emeralds, true])
 		out.append(["@gems", true, Test.chaos_emeralds])   # and the ones you have, each its own colour
 	if Test.super_emeralds > 0:
-		out.append(["Super Emeralds %d/7" % Test.super_emeralds + ("  HYPER!" if Test.super_emeralds >= Test.SUPER_EMERALDS else ""), true])
+		out.append([tr("Super Emeralds %d/7") % Test.super_emeralds + ("  HYPER!" if Test.super_emeralds >= Test.SUPER_EMERALDS else ""), true])
 		out.append(["@supergems", true, Test.super_emeralds])
 	if Test.shields_left > 0:
 		out.append(["Shield" if Test.shields_left == 1 else "%d shields" % Test.shields_left, true])

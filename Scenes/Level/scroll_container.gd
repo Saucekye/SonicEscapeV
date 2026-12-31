@@ -44,7 +44,7 @@ func _process(_delta: float) -> void:
 
 func _on_song_started(song_name: String) -> void:
 	var color_hex = title_color.to_html(false)
-	rich_text_label.text = "[font_size=12][color=#" + color_hex + "]" + "Now playing: " + song_name + "[/color][/font_size]"
+	rich_text_label.text = "[font_size=12][color=#" + color_hex + "]" + tr("Now playing: ") + song_name + "[/color][/font_size]"
 
 	rich_text_label.text = rich_text_label.text.lpad(rich_text_label.text.length() + int(size.x / 4))
 	rich_text_label.text = rich_text_label.text.rpad(rich_text_label.text.length() + int(size.x / 4))

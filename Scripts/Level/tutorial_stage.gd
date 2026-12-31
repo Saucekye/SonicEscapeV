@@ -80,7 +80,7 @@ func _update_ability_notes(p: Node) -> void:
 				can = true
 		s.note.visible = not can and not done.has(move)
 		if s.note.visible:
-			s.note.text = "This character can't do this. Switch with " + s.key_name("switch") + "."
+			s.note.text = tr("This character can't do this. Switch with ") + s.key_name("switch") + "."
 	# The shaft's helper spring is only there for characters that can't climb it
 	var can_climb := p.has_node("WallJump") or p.has_node("WallClimb") or p.has_node("Fly")
 	if helper_spring:

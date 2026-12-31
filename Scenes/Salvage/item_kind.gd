@@ -25,11 +25,11 @@ func says() -> String:
 		return description
 	match effect:
 		Effect.RINGS:
-			return "+%d rings" % amount
+			return tr("+%d rings") % amount
 		Effect.MAX_METER:
-			return "+%d max meter" % amount
+			return tr("+%d max meter") % amount
 		Effect.SKIP_FLOORS:
-			return "Skip %d floor%s" % [amount, "" if amount == 1 else "s"]
+			return (tr("Skip %d floor") if amount == 1 else tr("Skip %d floors")) % amount
 		Effect.FULL_METER_EACH_FLOOR:
 			return "Full meter every floor"
 		Effect.FASTER_BOOST:
@@ -49,13 +49,13 @@ func says() -> String:
 		Effect.SHIELD:
 			return "Shield"   # always one (more of them stack)
 		Effect.LONGER_FLIGHT:
-			return "Fly %d%% longer" % amount
+			return tr("Fly %d%% longer") % amount
 		Effect.TRICK_METER:
-			return "Tricks +%d%% meter" % amount
+			return tr("Tricks +%d%% meter") % amount
 		Effect.STUN:
-			return "Stun hunters (Q)" if amount <= 1 else "Stun hunters x%d (Q)" % amount
+			return "Stun hunters (Q)" if amount <= 1 else tr("Stun hunters x%d (Q)") % amount
 		Effect.SURVIVE:
-			return "Survive a hunter once" if amount <= 1 else "Survive a hunter %d times" % amount
+			return "Survive a hunter once" if amount <= 1 else tr("Survive a hunter %d times") % amount
 	return display_name
 
 

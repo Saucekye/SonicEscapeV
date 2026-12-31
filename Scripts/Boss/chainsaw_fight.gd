@@ -618,7 +618,7 @@ func _open_sub(kind: int) -> void:
 	else:
 		for i in ITEMS.size():
 			if _items[i] > 0:
-				_options.append("* %s x%d" % [ITEMS[i][0], _items[i]])
+				_options.append(tr("* %s x%d") % [ITEMS[i][0], _items[i]])
 	_typing = ""
 	_text.text = ""
 	for p in _locals():
@@ -650,7 +650,7 @@ func _refresh_sub() -> void:
 		for w in _votes:
 			if int(_votes[w]) == i:
 				votes += 1
-		_option_labels[i].text = _options[i] + ("   (%d)" % votes if votes > 0 else "")
+		_option_labels[i].text = _options[i] + (tr("   (%d)") % votes if votes > 0 else "")
 	var list := _locals()
 	for k in list.size():
 		var p = list[k]
@@ -1088,7 +1088,7 @@ func _do_item(k: int, tok: int) -> void:
 	for p in _locals():
 		if _alive(p):
 			p.my_rings = int(p.my_rings) + rings
-	_show_text_then("* You share the %s.\n* Everyone gets %d rings." % [ITEMS[k][0], rings], tok)
+	_show_text_then(tr("* You share the %s.\n* Everyone gets %d rings.") % [ITEMS[k][0], rings], tok)
 
 
 func _do_mercy(ok: bool, tok: int) -> void:

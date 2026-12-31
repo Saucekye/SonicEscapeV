@@ -50,9 +50,9 @@ func _calculate_score() -> void:
 		var m: Dictionary = Test.get_meta("coop_mvp")
 		var a: Dictionary = m.get("p1", {"wins": 0, "saves": 0, "steals": 0})
 		var b: Dictionary = m.get("p2", {"wins": 0, "saves": 0, "steals": 0})
-		rows.append(["Race Wins", "P1 %d   P2 %d" % [a.wins, b.wins]])
-		rows.append(["Saves", "P1 %d   P2 %d" % [a.saves, b.saves]])
-		rows.append(["Rings Stolen", "P1 %d   P2 %d" % [a.steals, b.steals]])
+		rows.append(["Race Wins", tr("P1 %d   P2 %d") % [a.wins, b.wins]])
+		rows.append(["Saves", tr("P1 %d   P2 %d") % [a.saves, b.saves]])
+		rows.append(["Rings Stolen", tr("P1 %d   P2 %d") % [a.steals, b.steals]])
 		var pts := 0
 		for k in [["wins", 1], ["saves", 1]]:
 			pts += signi(int(a[k[0]]) - int(b[k[0]]))
@@ -69,14 +69,14 @@ func _calculate_score() -> void:
 	# Co-op: each player's own points (time and items count for both)
 	if Test.coop_enabled:
 		var s2 := Test.run_score(2)
-		ring_bonus_score.text = "P1 %d   P2 %d" % [sc.rings, s2.rings]
+		ring_bonus_score.text = tr("P1 %d   P2 %d") % [sc.rings, s2.rings]
 		var miku_row := ring_bonus_score.get_parent().get_node_or_null("BonusScore0") as Label
 		var trick_row := ring_bonus_score.get_parent().get_node_or_null("BonusScore1") as Label
 		if miku_row:
-			miku_row.text = "P1 %d   P2 %d" % [sc.mikus, s2.mikus]
+			miku_row.text = tr("P1 %d   P2 %d") % [sc.mikus, s2.mikus]
 		if trick_row:
-			trick_row.text = "P1 %d   P2 %d" % [sc.tricks, s2.tricks]
-		final_score.text = "P1 %d   P2 %d" % [sc.total, s2.total]
+			trick_row.text = tr("P1 %d   P2 %d") % [sc.tricks, s2.tricks]
+		final_score.text = tr("P1 %d   P2 %d") % [sc.total, s2.total]
 		rank_rating.text = "%s  %s" % [sc.rank, s2.rank]
 
 # Extra bonus rows under Ring Bonus

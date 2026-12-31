@@ -302,7 +302,7 @@ func _apply(c: Vector2i, erasing: bool) -> void:
 				return
 			CustomLevel.stamp(data, _piece, c)
 			CustomLevel.paint_tiles(data, _map)
-			_say("Placed %s. Tap again for another, or Undo." % _piece_name)
+			_say(tr("Placed %s. Tap again for another, or Undo.") % _piece_name)
 		"piece":
 			if _piece.is_empty():
 				_open_pieces()
@@ -310,7 +310,7 @@ func _apply(c: Vector2i, erasing: bool) -> void:
 			CustomLevel.stamp(data, _piece, c)
 			CustomLevel.paint_tiles(data, _map)
 			_dirty_objects = true
-			_say("Placed %s. Tap again for another, or Undo." % _piece_name)
+			_say(tr("Placed %s. Tap again for another, or Undo.") % _piece_name)
 	_overlay.queue_redraw()
 
 
@@ -640,7 +640,7 @@ func _use_tile() -> void:
 func _open_selection() -> void:
 	var a := _sel_a
 	var b := _sel_b
-	var col := _popup("Selected %d x %d squares" % [absi(b.x - a.x) + 1, absi(b.y - a.y) + 1])
+	var col := _popup(tr("Selected %d x %d squares") % [absi(b.x - a.x) + 1, absi(b.y - a.y) + 1])
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 12)
@@ -698,8 +698,8 @@ func _end_select() -> void:
 # Turn: the angle things are placed at
 func _next_turn() -> void:
 	_turn = (_turn + 1) % TURNS.size()
-	_turn_btn.text = "Turn: %d" % int(TURNS[_turn])
-	_say("Springs and things you place now point %d degrees round." % int(TURNS[_turn]))
+	_turn_btn.text = tr("Turn: %d") % int(TURNS[_turn])
+	_say(tr("Springs and things you place now point %d degrees round.") % int(TURNS[_turn]))
 
 
 # TILES: every tile in the game's tileset, the same ones its own levels are built from
@@ -830,7 +830,7 @@ func _open_shapes() -> void:
 			_piece_name = sh[0]
 			_pick_tool_quiet("shape")
 			_close()
-			_say("Tap where the bottom left of %s goes." % sh[0]))
+			_say(tr("Tap where the bottom left of %s goes.") % sh[0]))
 		grid.add_child(b)
 	_btn(col, "Close", _close)
 
@@ -872,7 +872,7 @@ func _open_pieces() -> void:
 			for k in _tool_buttons:
 				_tool_buttons[k].button_pressed = k == "piece"
 			_close()
-			_say("Tap where %s should start." % pc[0])))
+			_say(tr("Tap where %s should start.") % pc[0])))
 		_small(_btn(row, "Open", func() -> void:
 			var d := CustomLevel.from_chunk(pc[1])
 			if d.is_empty():
@@ -881,7 +881,7 @@ func _open_pieces() -> void:
 			d.name = pc[0] + " copy"
 			_load(d)
 			_close()
-			_say("Opened a copy of %s. Change it however you like." % pc[0])))
+			_say(tr("Opened a copy of %s. Change it however you like.") % pc[0])))
 	_btn(col, "Close", _close)
 
 
@@ -907,7 +907,7 @@ func _save() -> void:
 	if str(data.name).strip_edges() == "":
 		data.name = "My Level"
 	CustomLevel.save(data)
-	_say("Saved \"%s\"." % data.name)
+	_say(tr("Saved \"%s\".") % data.name)
 
 
 func _new() -> void:
@@ -923,7 +923,7 @@ func _back() -> void:
 
 func _export_file() -> void:
 	FilePicker.save(self, CustomLevel.to_json(data).to_utf8_buffer(), CustomLevel.file_name(str(data.name)), func(err: String) -> void:
-		_say(err if err != "" else "Exported \"%s\"." % data.name))
+		_say(err if err != "" else tr("Exported \"%s\".") % data.name))
 
 
 func _import_file() -> void:
@@ -934,7 +934,7 @@ func _import_file() -> void:
 		var r := CustomLevel.run_from_json(text)
 		if not r.is_empty():
 			CustomLevel.save_run(r)
-			_say("Got the run \"%s\" (%d levels). It's in My runs." % [r.name, r.levels.size()])
+			_say(tr("Got the run \"%s\" (%d levels). It's in My runs.") % [r.name, r.levels.size()])
 			return
 		var d := CustomLevel.from_json(text)
 		if d.is_empty():
@@ -942,7 +942,7 @@ func _import_file() -> void:
 			return
 		_push_undo()
 		_load(d)
-		_say("Imported \"%s\". Save it to keep it." % d.name))
+		_say(tr("Imported \"%s\". Save it to keep it.") % d.name))
 
 
 # A window in the middle of the screen
@@ -1002,7 +1002,7 @@ func _open_code() -> void:
 		var r := CustomLevel.run_from_code(box.text)
 		if not r.is_empty():
 			CustomLevel.save_run(r)
-			_say("Got the run \"%s\" (%d levels). It's in My runs." % [r.name, r.levels.size()])
+			_say(tr("Got the run \"%s\" (%d levels). It's in My runs.") % [r.name, r.levels.size()])
 			_open_runs()
 			return
 		var d := CustomLevel.from_code(box.text)
@@ -1012,7 +1012,7 @@ func _open_code() -> void:
 		_push_undo()
 		_load(d)
 		_close()
-		_say("Loaded \"%s\". Save it to keep it." % d.name))
+		_say(tr("Loaded \"%s\". Save it to keep it.") % d.name))
 	_btn(row, "Close", _close)
 
 
@@ -1023,7 +1023,7 @@ var _run: Dictionary = {}
 func _open_runs() -> void:
 	var col := _popup("My runs")
 	var help := Label.new()
-	help.text = "A run is your levels in order, played as the floors of a whole run (the bosses, rest areas and Salvage stay). It needs at least %d levels, one for each floor of the story." % CustomLevel.run_min()
+	help.text = tr("A run is your levels in order, played as the floors of a whole run (the bosses, rest areas and Salvage stay). It needs at least %d levels, one for each floor of the story.") % CustomLevel.run_min()
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.add_theme_font_size_override("font_size", _fs() - 4)
 	col.add_child(help)
@@ -1049,7 +1049,7 @@ func _open_runs() -> void:
 		_small(_btn(row, "Code", func() -> void: _show_run_code(r)))
 		_small(_btn(row, "File", func() -> void:
 			FilePicker.save(self, CustomLevel.run_to_json(r).to_utf8_buffer(), CustomLevel.file_name(str(r.name) + " run"), func(err: String) -> void:
-				_say(err if err != "" else "Exported the run \"%s\"." % r.name))))
+				_say(err if err != "" else tr("Exported the run \"%s\".") % r.name))))
 		_small(_btn(row, "Delete", func() -> void:
 			CustomLevel.delete_run(str(r.name))
 			_open_runs()))
@@ -1104,7 +1104,7 @@ func _run_editor() -> void:
 		lcol.add_child(row)
 		var fl: int = CustomLevel.RUN_FLOORS[i % CustomLevel.RUN_FLOORS.size()]
 		var l := Label.new()
-		l.text = "Floor %d: %s" % [fl, _run.levels[i].name]
+		l.text = tr("Floor %d: %s") % [fl, _run.levels[i].name]
 		l.clip_text = true
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.add_theme_font_size_override("font_size", _fs() - 4)
@@ -1154,7 +1154,7 @@ func _run_editor() -> void:
 		if str(_run.name).strip_edges() == "":
 			_run.name = "My Run"
 		CustomLevel.save_run(_run)
-		_say("Saved the run \"%s\"." % _run.name)
+		_say(tr("Saved the run \"%s\".") % _run.name)
 		_open_runs())
 	_btn(bottom, "Play", func() -> void: _play_run(_run))
 	_btn(bottom, "Back", _open_runs)
@@ -1230,7 +1230,7 @@ func _open_levels() -> void:
 			_push_undo()
 			_load(d)
 			_close()
-			_say("Opened \"%s\"." % d.name))
+			_say(tr("Opened \"%s\".") % d.name))
 		_btn(row, "Delete", func() -> void:
 			CustomLevel.delete(str(d.name))
 			_open_levels())

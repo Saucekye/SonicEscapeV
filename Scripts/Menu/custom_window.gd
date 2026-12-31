@@ -269,7 +269,7 @@ func _pick(what: String) -> void:
 			var base := _base_pick.get_item_text(_base_pick.selected)
 			var png := CustomCharacters.template_png(base)
 			if png.is_empty():
-				_say(_status, "Couldn't read %s's sheet" % base, false)
+				_say(_status, tr("Couldn't read %s's sheet") % base, false)
 				return
 			FilePicker.save(self, png, "%s_sheet.png" % base, func(err: String):
 				_say(_status, "Saved %s_sheet.png" % base if err == "" else err, err == ""))
@@ -313,7 +313,7 @@ func _share() -> void:
 		return
 	var nm := _current.get_slice("~", 0)
 	FilePicker.save(self, zip, nm + ".zip", func(err: String):
-		_say(_list_note, "Saved %s.zip - send it, they IMPORT it" % nm if err == "" else err, err == ""))
+		_say(_list_note, tr("Saved %s.zip - send it, they IMPORT it") % nm if err == "" else err, err == ""))
 
 
 # Press twice to be sure
@@ -323,7 +323,7 @@ func _delete() -> void:
 	var nm: String = _cards[_current].text if _cards.has(_current) else _current
 	if _confirm_delete != _current:
 		_confirm_delete = _current
-		_say(_list_note, "Press DELETE again to delete %s" % nm, false)
+		_say(_list_note, tr("Press DELETE again to delete %s") % nm, false)
 		return
 	_confirm_delete = ""
 	CustomCharacters.delete(_current)
@@ -370,7 +370,7 @@ func _check_sheet() -> void:
 		node.free()
 	_preview.texture = ImageTexture.create_from_image(shown)
 	var notes: Array = out.notes
-	_say(_status, "Fits %s's layout" % base if notes.is_empty() else ". ".join(notes), true)
+	_say(_status, tr("Fits %s's layout") % base if notes.is_empty() else ". ".join(notes), true)
 
 
 # The base character standing, then yours, both in game pixels on the same floor

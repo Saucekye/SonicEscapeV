@@ -411,9 +411,9 @@ func _goal_step(me: CharacterBody2D) -> void:
 			lines.append([k[1] % [best, best_n], Color.WHITE])
 	for id in all:
 		if int(all[id].get("saves", 0)) > 0:
-			lines.append(["Saved Your Friend: %dP" % int(id), Color(0.5, 1.0, 0.7)])
+			lines.append([tr("Saved Your Friend: %dP") % int(id), Color(0.5, 1.0, 0.7)])
 		if int(all[id].get("steals", 0)) > 0:
-			lines.append(["Ring Thief: %dP (%d)" % [int(id), int(all[id].steals)], Color(1.0, 0.85, 0.3)])
+			lines.append([tr("Ring Thief: %dP (%d)") % [int(id), int(all[id].steals)], Color(1.0, 0.85, 0.3)])
 	_splash(lines)
 
 

@@ -336,7 +336,7 @@ Now go make more memories!"""
 			28:
 				$CanvasLayer/Label.text = """this really was a sonic escape ~ Neonocto"""
 			_:
-				$CanvasLayer/Label.text = "Current Floor: " + str(20 - Test.level)
+				$CanvasLayer/Label.text = tr("Current Floor: ") + str(20 - Test.level)
 
 	_center_page()
 
@@ -662,7 +662,7 @@ func _open_head_start() -> void:
 			continue   # boss floors
 		var cost: int = (f - 1) * Test.HEAD_START_SCORE
 		var pick := Button.new()
-		pick.text = "Floor %d   (%d score)" % [20 - f, cost]
+		pick.text = tr("Floor %d   (%d score)") % [20 - f, cost]
 		pick.add_theme_font_size_override("font_size", 22)
 		pick.pressed.connect(_head_start_to.bind(f, cost))
 		_market.add_child(pick)

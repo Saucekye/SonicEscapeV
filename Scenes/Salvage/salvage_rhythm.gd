@@ -457,8 +457,8 @@ func _accuracy() -> float:
 
 func _update_info() -> void:
 	var key := "[X] " if Test.mobile else ("[E] " if player and player.use_mouse else "[BACK] ")
-	_score_label.text = "Score %d     Rank %s" % [_score, _grade(_accuracy())]   # the rank you'd end on, as it stands
-	_info.text = "Misses %d    Accuracy %.1f%%      %sQuit" % [_misses, _accuracy(), key]
+	_score_label.text = tr("Score %d     Rank %s") % [_score, _grade(_accuracy())]   # the rank you'd end on, as it stands
+	_info.text = tr("Misses %d    Accuracy %.1f%%      %sQuit") % [_misses, _accuracy(), key]
 
 
 # Walk away: straight out, no results
@@ -489,7 +489,7 @@ func _finish() -> void:
 	_count.add_theme_font_size_override("font_size", int(_area.y * 0.09))
 	_count.text = "%s\n%d   max combo %d" % [grade, _score, _best_combo]
 	graded.emit(grade)
-	_info.text = "Misses %d    Accuracy %.1f%%" % [_misses, acc]
+	_info.text = tr("Misses %d    Accuracy %.1f%%") % [_misses, acc]
 	_judge.text = ""
 	_combo_label.text = ""
 	_ending = 4.0
